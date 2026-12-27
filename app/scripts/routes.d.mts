@@ -24,6 +24,7 @@ export interface RouteMap {
   LEARN_SIM: string;
   MONERO: string;
   FUTURE: string;
+  FUTURE_TREE: string;
   FUTURE_PROTOCOL: string;
   OPERATE_NODE: string;
   OPERATE_MINE: string;

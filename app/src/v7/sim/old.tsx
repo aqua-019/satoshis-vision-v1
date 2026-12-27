@@ -5,6 +5,7 @@ import { PROTOCOL_VIEWS } from "@/views/protocols";
 import { SIMS } from "./list";
 import { Model, More, hueOf } from "./more";
 import type { Opened } from "./open";
+import "./old.css";
 
 export default function Old({ id }: Opened) {
   const data = useMoneroLive(), { name, what } = SIMS.find((s) => s.id === id)!, View = PROTOCOL_VIEWS.find((v) => v.id === id)!.Component;

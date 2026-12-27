@@ -86,10 +86,8 @@ export function useChromeState(status: FeedStatusMap, keys: readonly FeedKey[]):
  *
  * `NO NODE RESPONSE` reads as "the NODE source returned nothing" because NODE
  * is already this site's provenance label for that data — not as a claim about
- * whose infrastructure is at fault, which the browser cannot know. Measured at
- * 390px before adoption: the NavTop pill goes 109px → 152px and the ticker
- * strip 202px → 245px with no reflow (height stays 25px) and no document
- * overflow.
+ * whose infrastructure is at fault, which the browser cannot know. The foot of
+ * every page says it in these words (layout/Footer.tsx).
  */
 export const CHROME_LABEL: Record<Exclude<ChromeState, "live">, string> = {
   offline: "OFFLINE",

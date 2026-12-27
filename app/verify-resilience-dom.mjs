@@ -65,9 +65,10 @@ const FIX = {
     adjusted_time: Math.floor(Date.now() / 1000),
   }),
   blocks: () => ({ blocks: blocks() }),
-  mempool: () => ({ txs: Array.from({ length: 9 }, (_, i) => ({
-    id_hash: String(i).repeat(64).slice(0, 64), blob_size: 1500 + i * 30,
-    weight: 1500 + i * 30, fee: 30000000 + i * 1000, receive_time: Math.floor(Date.now() / 1000) - i * 8,
+  // in the form that the site's server sends: without its list an answer counts as a miss
+  mempool: () => ({ pool_list: 'ok', tx_count: 9, bytes_total: 14580, recent_txs: Array.from({ length: 9 }, (_, i) => ({
+    txid: String(i).repeat(64), blob_size: 1500 + i * 30, fee: 30000000 + i * 1000, fee_rate: 20000 + i * 100,
+    receive_time: Math.floor(Date.now() / 1000) - i * 8,
   })) }),
   fees: () => ({ fee: 20000, fees: [20000, 80000, 320000, 4000000], quantization_mask: 10000 }),
   /* The §1 history envelope. Shape taken from api/xmr.js's buildHistoryEnvelope,
@@ -228,8 +229,9 @@ if (oldPage('/live/network', 'C: a panel that breaks is contained, and the other
   await mock(ctx);
   await ctx.addInitScript(() => { window.__XMR_PANEL_THROW__ = ['blocks']; });
   const page = await ctx.newPage();
-  await page.goto(BASE + '/live/network', { waitUntil: 'load' });
-  await page.waitForTimeout(1500);
+  // an address with a query is drawn anew. Where React takes over what the file has, a part that throws can stop it for good
+  await page.goto(BASE + '/live/network?failed', { waitUntil: 'load' });
+  await page.waitForSelector('main [role="alert"] button', { timeout: 10_000 }).catch(() => {});
 
   const seen = await page.evaluate(() => {
     const alerts = [...document.querySelectorAll('[role="alert"]')].map((n) => n.textContent || '');
@@ -238,7 +240,7 @@ if (oldPage('/live/network', 'C: a panel that breaks is contained, and the other
       panels: document.querySelectorAll('.panel').length,
       alerts,
       retryButtons: [...document.querySelectorAll('[role="alert"] button')].map((b) => b.textContent || ''),
-      bodyLen: (document.body.innerText || '').length,
+      bodyLen: (document.querySelector('main > .page-shell')?.innerText || '').length,
     };
   });
 

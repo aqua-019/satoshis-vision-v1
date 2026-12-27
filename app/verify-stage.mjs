@@ -22,7 +22,7 @@ import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { BASE, launchChromium, makeReporter } from './verify-lib.mjs';
+import { BASE, covered, launchChromium, makeReporter, noticeWrongs } from './verify-lib.mjs';
 import { FOLDERS } from './scripts/folders.mjs';
 import { createDistServer } from './scripts/serve-dist.mjs';
 
@@ -46,15 +46,29 @@ const tools = await browser.newPage();   // an empty page that decodes and measu
 
 /* ── one visit ─────────────────────────────────────────────────────────── */
 
-/** Runs before the page: counts what is drawn, and notes what the stage's own files ask the browser for. */
+/** Runs before the page: counts what is drawn, and notes what the stage's own files ask the browser for, and which of them. */
 const watch = (ours) => {
   window.__drawn = 0; window.__asked = []; window.__shift = 0; window.__size = null;
   Error.stackTraceLimit = 40;
-  const mine = () => { const s = new Error().stack; return ours.some((f) => s.includes(f)); };
+  const mine = () => { const s = new Error().stack; return ours.filter((f) => s.includes(f)); }, asks = (what, by) => { if (by.length) window.__asked.push({ what, by }); return by.length > 0; };
   for (const k of ['drawArrays', 'drawElements']) { const was = WebGL2RenderingContext.prototype[k]; WebGL2RenderingContext.prototype[k] = function (...a) { window.__drawn++; window.__size ??= [this.canvas.width, this.canvas.height]; return was.apply(this, a); }; }
-  for (const k of ['setTimeout', 'setInterval', 'requestAnimationFrame']) { const was = window[k]; window[k] = function (...a) { if (mine()) window.__asked.push(k); return was.apply(this, a); }; }
-  const T = EventTarget.prototype, [on, off] = [T.addEventListener, T.removeEventListener], ears = (window.__ears = new Set());
-  T.addEventListener = function (type, f, ...a) { if (/scroll|wheel|touchmove/.test(type) && mine()) { window.__asked.push(`listener on ${type}`); ears.add(f); } return on.call(this, type, f, ...a); };
+  // and what still stands of it: a timer that has not run out or been cleared, a worker that has not been ended
+  const stands = (window.__stands = new Map());
+  for (const k of ['setTimeout', 'setInterval', 'requestAnimationFrame']) {
+    const was = window[k];
+    window[k] = function (f, ...a) {
+      const by = mine();
+      asks(k, by);
+      if (k === 'requestAnimationFrame' || !by.length) return was.call(this, f, ...a);
+      const id = was.call(this, k === 'setInterval' || typeof f !== 'function' ? f : (...x) => { stands.delete(id); f.apply(window, x); }, ...a);
+      stands.set(id, { what: k, by });
+      return id;
+    };
+  }
+  for (const k of ['clearTimeout', 'clearInterval']) { const was = window[k]; window[k] = function (id) { stands.delete(id); return was.call(this, id); }; }
+  if (window.Worker) window.Worker = class extends window.Worker { constructor(...a) { super(...a); const by = mine(); if (by.length) stands.set(this, { what: 'Worker', by }); } terminate() { stands.delete(this); super.terminate(); } };
+  const T = EventTarget.prototype, [on, off] = [T.addEventListener, T.removeEventListener], ears = (window.__ears = new Map());
+  T.addEventListener = function (type, f, ...a) { const by = /scroll|wheel|touchmove/.test(type) ? mine() : []; if (asks(`listener on ${type}`, by)) ears.set(f, by); return on.call(this, type, f, ...a); };
   T.removeEventListener = function (type, f, ...a) { ears.delete(f); return off.call(this, type, f, ...a); };
   // what of the page changes its place. The header is the site's own: it finds other words when the feeds stay away.
   // hadRecentInput says nothing here: nobody has touched the page, and on an emulated phone it is true for half a second
@@ -127,13 +141,24 @@ const stage = () => {
 const near = (a, b, by) => a.length === b.length && a.every((p, i) => (!p && !b[i]) || (p && b[i] && Math.hypot(p[0] - b[i][0], p[1] - b[i][1]) <= by));
 const show = (ends) => ends.map((p) => (p ? p.map((v) => v.toFixed(1)).join(', ') : 'nowhere')).join(' · ');
 
-/** Nothing is drawn in two seconds, nothing is asked for to draw it, and nobody listens to the scrolling. */
-const rests = async (p) => {
+/** Nothing is drawn in two seconds, nothing is asked for to draw it, and nobody listens to the scrolling. `of`: only what these files ask for counts, where another page is open by now, and no timer and no worker of theirs may still be there. */
+const rests = async (p, of = null) => {
   await p.waitForFunction(() => { const [n, t] = [window.__drawn, performance.now()]; if (window.__was?.n !== n) window.__was = { n, t }; return t - window.__was.t > 300; }, null, { timeout: 20_000 }).catch(() => null);
-  const from = await p.evaluate(() => [window.__drawn, window.__asked.length]);
+  const look = () => p.evaluate((of) => { const counts = (by) => !of || by.some((f) => of.includes(f)), all = window.__asked.filter((a) => counts(a.by)); return [window.__drawn, all.length, all.slice(-3).map((a) => `${a.what} by ${a.by.join(' ')}`), [...window.__ears.values()].filter(counts).length, of ? [...window.__stands.values()].filter((a) => counts(a.by)).map((a) => `${a.what} by ${a.by.join(' ')}`) : []]; }, of);
+  const from = await look();
   await p.waitForTimeout(2000);
-  const now = await p.evaluate(() => [window.__drawn, window.__asked.length, window.__asked.slice(-3), window.__ears.size]);
-  return { ok: now[0] === from[0] && now[1] === from[1] && !now[3], drawn: now[0] - from[0], asked: now[1] - from[1], last: now[2], ears: now[3] };
+  const now = await look();
+  return { ok: now[0] === from[0] && now[1] === from[1] && !now[3] && !now[4].length, drawn: now[0] - from[0], asked: now[1] - from[1], last: now[2], ears: now[3], left: now[4] };
+};
+
+/** In the page, without the notice: the cards of the stage that begin under the header's second row, even where its words leave them free. The page of an unknown address belongs to no section, so it has no such row. */
+const tucked = () => {
+  const notice = document.querySelector('.degraded-banner'), was = notice?.className, row = document.querySelector('.n-row')?.getBoundingClientRect();
+  if (!row) return document.querySelector('[data-v7-page="gap"]') ? [] : ['there is no second row'];
+  if (notice) { notice.className = ''; notice.style.display = 'none'; }
+  const out = [...document.querySelectorAll('[data-stage] .over *')].filter((e) => { const r = e.getBoundingClientRect(); return e.checkVisibility() && getComputedStyle(e).backgroundColor !== 'rgba(0, 0, 0, 0)' && r.width > 30 && r.width < 700 && r.top < row.bottom && r.bottom > row.top; }).map((e) => `${e.textContent.slice(0, 30)} by ${Math.round(row.bottom - e.getBoundingClientRect().top)} px`);
+  if (notice) { notice.className = was; notice.style.display = ''; }
+  return out;
 };
 
 /* ── two measures of a picture ─────────────────────────────────────────── */
@@ -293,8 +318,8 @@ async function mockup(id, [w, h], t) {
   return got;
 }
 
-/** What a reader has in front of them, block by block. */
-const words = () => { const t = document.querySelector('main').innerText; return t.split(/\n+/).map((s) => s.trim()).filter(Boolean); };
+/** What a reader has in front of them, block by block. The door at the end, too: far from the window it is not laid out, and has no words yet. */
+const words = () => { document.querySelector('.n-door')?.style.setProperty('content-visibility', 'visible'); const t = document.querySelector('main').innerText; return t.split(/\n+/).map((s) => s.trim()).filter(Boolean); };
 
 for (const f of asked) {
   R.group(`${f.id} · ${f.at === '*' ? 'every address that the site does not know' : f.at}`);
@@ -317,7 +342,8 @@ for (const f of asked) {
   await posed(calm);
   const still = await calm.evaluate(stage), drawn = await one.evaluate(stage), pose = await one.evaluate((id) => window.__stills?.[id], f.id);
   R.ok(still.still && still.canvas === 0 && !fetched(calm, [...ENGINE, ...SCENES]).length, '§2 reduced motion: the still stands, and neither engine nor scene is fetched', JSON.stringify(still) + fetched(calm, [...ENGINE, ...SCENES]));
-  R.ok(still.pins === still.ends.length && near(still.ends, drawn.ends, 2), `§2 reduced motion: its ${still.pins} pins end where they do on the drawn picture (${show(still.ends)})`, show(drawn.ends));
+  // the stage is as high as the header leaves it, so it has another shape than the stills, and a still is cut to fit
+  R.ok(still.pins === still.ends.length && near(still.ends, drawn.ends, 4), `§2 reduced motion: its ${still.pins} pins end where they do on the drawn picture, within 4 px (${show(still.ends)})`, show(drawn.ends));
 
   // §3
   if (!pose) R.ok(false, `§3 the engine drew nothing: ${one.said.join(' · ')}`);
@@ -340,7 +366,9 @@ for (const f of asked) {
     if (two !== one) await close(two);
   }
   R.ok(!one.said.length && !calm.said.length, '§3 the console has no error, standing still', [...one.said, ...calm.said].slice(0, 3).join(' | '));
-  await close(calm, one);
+  const silent = await visit(to, { reducedMotion: 'reduce' }), wrongs = await noticeWrongs(silent);
+  R.ok(!wrongs.length, "§4 from 820 to 1920 px wide: the notice that the feeds are silent is one line, also with all four addresses in it, and hides no word of the picture and pushes no card onto a button", wrongs.slice(0, 6).join(' | '));
+  await close(calm, one, silent);
 
   // §4
   for (const [name, how] of [['1440 px', {}], ['a phone of 390 px', PHONE]]) {
@@ -356,6 +384,10 @@ for (const f of asked) {
     R.ok(first.late > 1 && first.shift <= 0.005, `§4 ${name}: nothing moves its place while the page comes, though ${first.late} fonts come after the first text (${first.shift.toFixed(4)})`);
     const edges = await page.evaluate(() => ({ h1: document.querySelectorAll('h1#page-title').length, wide: Math.max(document.documentElement.scrollWidth - innerWidth, document.querySelector('main.main').scrollWidth - document.querySelector('main.main').clientWidth), over: [...document.querySelectorAll('[data-v7-page] *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.right > innerWidth + 1 || r.left < -1) && !e.closest('.live, [data-wide]'); }).map((e) => `${e.tagName.toLowerCase()}.${e.className}`).slice(0, 4) }));
     R.ok(edges.h1 === 1 && edges.wide <= 1 && !edges.over.length, `§4 ${name}: one heading, and nothing reaches past the edge`, JSON.stringify(edges));
+    // no feed answers here, so the site's notice is up: it hangs under the row, and both lie over the top of the picture
+    const notice = await page.waitForSelector('.degraded-banner', { timeout: 20_000 }).then(() => true, () => false), under = await page.evaluate(covered), cards = await page.evaluate(tucked);
+    R.ok(notice && !under.length, `§4 ${name}: no word of the picture lies under the header's row or under the notice that the feeds are silent${name === '1440 px' ? ', and its buttons stay in the window' : ''}`, under.join(' | ') || 'the notice did not come');
+    R.ok(!cards.length, `§4 ${name}: and without the notice no card of the picture begins under the header's second row`, cards.join(' | '));
     for (const l of await legible(page, name === '1440 px' ? ['classic', 'indigo', 'phosphor'] : ['classic'])) {
       R.ok(l.title && !l.bad.length, `§4 ${name}, ${l.theme}: ${l.lines} lines of text, the headline among them, none under 12 px or under 4.5 to 1; the lowest has ${l.worst.ratio.toFixed(2)} (${l.worst.t})`, l.bad.slice(0, 5).join(' | '));
     }
@@ -381,25 +413,22 @@ async function engine() {
   const calm = await visit(gap, { reducedMotion: 'reduce' });
   await posed(calm);
   const at = await calm.evaluate(stage);
+  let page;
   {
     const less = [() => { const was = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (kind, ...a) { return kind === 'webgl2' ? null : was.call(this, kind, ...a); }; }];
     const save = [() => Object.defineProperty(Navigator.prototype, 'connection', { get: () => ({ saveData: true, addEventListener() {}, removeEventListener() {} }) })];
     const quiet = await Promise.all([less, save].map((b) => visit(gap, { before: [b] })));
+    // they would have begun by now: a page that was opened after them has its picture
+    await live(page = await visit(gap));
     for (const [i, name] of ['no WebGL2', 'saved data'].entries()) {
-      const page = quiet[i];
-      // it would have begun by now: the page is idle, and as long again
-      await page.waitForLoadState('networkidle');
-      await page.evaluate(() => new Promise((r) => requestIdleCallback(() => setTimeout(r, 1500))));
-      await posed(page);
-      const s = await page.evaluate(stage), got = fetched(page, [...ENGINE, ...SCENES]);
+      await posed(quiet[i]);
+      const s = await quiet[i].evaluate(stage), got = fetched(quiet[i], [...ENGINE, ...SCENES]);
       R.ok(s.still && s.canvas === 0 && !got.length && near(s.ends, at.ends, 0.1), `${name}: the still stands, neither engine nor scene is fetched, and the pin ends at ${show(s.ends)}`, JSON.stringify({ s, got }));
     }
     await close(calm, ...quiet);
   }
 
   // when it rests
-  const page = await visit(gap);
-  await live(page);
   {
     await page.evaluate(() => window.__hide(true));
     const hidden = await rests(page);
@@ -409,7 +438,7 @@ async function engine() {
     const past = await rests(page);
     await page.evaluate(() => document.querySelector('main.main').scrollTo({ top: 0, behavior: 'instant' }));
     R.ok(past.ok && await moves(page), 'with the stage scrolled out of view neither; afterwards it goes on', JSON.stringify(past));
-    const heard = await page.evaluate(() => window.__asked.filter((a) => a.startsWith('listener')));
+    const heard = await page.evaluate(() => window.__asked.map((a) => a.what).filter((a) => a.startsWith('listener')));
     R.ok(!heard.length, 'the stage listens to no scrolling at all', heard.join(', '));
   }
 
@@ -458,6 +487,13 @@ async function probe() {
   const press = (page, what) => page.click(`main [data-do="${what}"]`);
   const held = (page) => page.evaluate(() => Object.entries(window.__held).map(([k, n]) => `${n} ${k}`).join(', '));
   const pin = async (page) => (await page.evaluate(stage)).ends[0];
+  /** The browser has shown the page twice, so whoever watches a size or what is in view has been told. */
+  const shown = (page) => page.evaluate(() => new Promise((r) => { requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r))); }));
+  /** The flat drawing is there, with its letters. The page asked for them first, so it has drawn again before this goes on. */
+  const flat = async (page) => { await page.waitForFunction(() => window.__drawings > 0); await page.evaluate(() => document.fonts.ready.then(() => null)); await shown(page); };
+  const scripts = (page) => [...new Set(page.asked.map((u) => u.pathname).filter((f) => f.endsWith('.js')))];
+  /** What the page without a stage has by itself: these files may ask there for what they like. */
+  const theirs = await (async () => { const page = await open(FLAT); await flat(page); const all = scripts(page); await close(page); return all; })();
 
   // from page to page
   {
@@ -465,18 +501,24 @@ async function probe() {
     await live(page);
     const cv = await page.evaluateHandle(() => document.querySelector('[data-stage] canvas'));
     const same = () => page.evaluate((cv) => document.querySelector('[data-stage] canvas') === cv && document.querySelectorAll('canvas').length === 1, cv);
-    /** Follows a link, and notes picture by picture whose stage the canvas is on, whether it covers the still, and how much light stands above its ground, until `end`. */
+    /** Follows a link, and notes when the canvas moves, and then picture by picture, whose stage the canvas is on, whether it covers the still, and how much light stands above its ground, until `end`. */
     const way = (to, end) => page.evaluate(async ([to, end, src, cv]) => {
       const lit = new Function(`return ${src}`)(), over = new Function(`return ${end}`)(), out = [];
       const above = () => { const { g } = lit(cv), ground = [...g].sort((a, b) => a - b)[g.length >> 1]; return Math.round(g.reduce((a, v) => a + Math.max(0, v - ground), 0)); };
-      const note = () => { const now = { stage: cv.closest('[data-stage]')?.dataset.stage, on: cv.classList.contains('on'), g: above(), h1: document.querySelector('h1').textContent }; out.push(now); return now; };
+      const note = () => { const now = { stage: cv.closest('[data-stage]')?.dataset.stage, on: cv.classList.contains('on'), n: window.__drawn, g: above(), h1: document.querySelector('h1').textContent }; out.push(now); return now; };
       note();
+      const moved = new MutationObserver(() => { if (cv.closest('[data-stage]')?.dataset.stage !== out.at(-1).stage) note(); });
+      moved.observe(document.body, { childList: true, subtree: true });
       document.querySelector(`main a[href="${to}"]`).click();
-      for (const stop = performance.now() + 60_000; performance.now() < stop;) { await new Promise((r) => setTimeout(r, 30)); if (over(note(), out)) break; }
+      for (const stop = performance.now() + 60_000; performance.now() < stop;) { await new Promise((r) => requestAnimationFrame(r)); if (over(note(), out)) break; }
+      moved.disconnect();
       return out;
     }, [to, String(end), String(fields), cv]);
-    /** The canvas is on the stage `id`, and its picture has come to rest. */
-    const came = (id) => `(now, all) => now.stage === '${id}' && now.on && all.length > 12 && all.slice(-4).every((n) => n.stage === '${id}' && n.g > 1000 && Math.abs(n.g - now.g) < now.g * 0.04)`;
+    /** The canvas is on the stage `id`, the old picture is gone, and the new one has come to rest: four pictures, one drawn after the other, have the same light. */
+    const came = (id) => `(now, all) => {
+      const dark = all.findIndex((n) => n.stage === '${id}' && n.g < all[0].g * 0.2), last = dark < 0 ? [] : all.slice(dark).filter((n, i, rest) => n.n !== rest[i - 1]?.n).slice(-4);
+      return now.on && last.length === 4 && last.every((n) => n.g > 1000 && Math.abs(n.g - now.g) < now.g * 0.04);
+    }`;
 
     let send; const sent = new Promise((r) => { send = r; });
     await page.route('**/balls-*.js', async (r) => { await sent; await r.continue(); });
@@ -487,10 +529,12 @@ async function probe() {
     await live(page);
     const canvas = [await same()], once = await held(page);
 
+    // what is left there of the pages that had one: what the next page does itself is its own affair
+    const own = scripts(page).filter((f) => !theirs.includes(f));
     await go(page, FLAT);
     await page.waitForFunction(() => !document.querySelector('[data-stage]') && window.__held.Buffer === 0, null, { timeout: 20_000 }).catch(() => null);
-    const without = await held(page), idle = await rests(page);
-    R.ok(/^0 Buffer, 0 VertexArray, 2 Program, 0 Shader/.test(without) && idle.ok, `on a page without a stage nothing of a scene is left, and nothing runs (${without})`, JSON.stringify(idle));
+    const without = await held(page), idle = await rests(page, own);
+    R.ok(/^0 Buffer, 0 VertexArray, 2 Program, 0 Shader/.test(without) && ['engine', 'balls', 'Stage'].every((k) => own.some((f) => f.includes(`/${k}-`))) && idle.ok, `on a page without a stage nothing of a scene is left, and none of the ${own.length} scripts of stage, engine and scene asks for anything or has a timer or a worker there (${without})`, JSON.stringify({ idle, own }));
     await go(page, PHOTO);
     await live(page);
     canvas.push(await same());
@@ -514,7 +558,8 @@ async function probe() {
     const got = [], shares = [0, 0.25, 1, 0.25, 0];
     for (const share of shares) {
       const place = await page.evaluate((share) => {
-        const main = document.querySelector('main.main'), box = innerWidth < 769 ? document.scrollingElement : main, run = document.querySelector('.run'), st = run.firstElementChild, edge = box === main ? main.getBoundingClientRect().top : 0;
+        // it stays under the words of the header, which are in view at every width
+        const box = innerWidth < 769 ? document.scrollingElement : document.querySelector('main.main'), run = document.querySelector('.run'), st = run.firstElementChild, edge = document.querySelector('.n-top').getBoundingClientRect().bottom;
         const top = run.getBoundingClientRect().top - edge + box.scrollTop, way = run.offsetHeight - st.offsetHeight;
         box.scrollTo({ top: Math.ceil(top + share * way), behavior: 'instant' });
         return { screens: way / st.offsetHeight, off: Math.round(st.getBoundingClientRect().top - edge) };
@@ -535,27 +580,35 @@ async function probe() {
   {
     const page = await open(PHOTO);
     await live(page);
-    const seen = async () => { await page.locator('[data-photo]').scrollIntoViewIfNeeded(); await page.waitForTimeout(600); return page.evaluate(() => ({ n: window.__photos, own: document.querySelector('[data-photo]').src.startsWith('data:') })); };
+    const photo = () => page.evaluate(() => ({ n: window.__photos, own: document.querySelector('[data-photo]').src.startsWith('data:') }));
+    /** The page knows that the small picture is in view, or that it is not: it watches for that itself, and was there first. */
+    const told = (yes) => page.evaluate((yes) => new Promise((r, fail) => { setTimeout(() => fail(new Error(`the photo did not come ${yes ? 'into' : 'out of'} sight`)), 15_000); new IntersectionObserver((l, o) => { if (l.at(-1).isIntersecting === yes) { o.disconnect(); setTimeout(r); } }).observe(document.querySelector('[data-photo]')); }), yes);
+    const top = () => page.evaluate(() => document.querySelector('main.main').scrollTo({ top: 0, behavior: 'instant' }));
+    const seen = async () => { await page.locator('[data-photo]').scrollIntoViewIfNeeded(); await told(true); return photo(); };
+    /** It has a picture of its own, and the `n`th that was made. */
+    const made = async (n) => { await page.waitForFunction((n) => window.__photos >= n && document.querySelector('[data-photo]').src.startsWith('data:'), n, { timeout: 20_000 }).catch(() => null); return photo(); };
     /** How much of 100 of the small picture is lit. */
     const lit = () => page.evaluate(async (src) => { const f = new Function(`return ${src}`)(), i = document.querySelector('[data-photo]'); await i.decode(); const c = Object.assign(document.createElement('canvas'), { width: i.naturalWidth, height: i.naturalHeight }); c.getContext('2d').drawImage(i, 0, 0); return f(c).lit; }, String(fields));
     const first = await seen(), three = await lit(), holds = await held(page);
     await press(page, 'more');
-    await page.waitForFunction(() => document.querySelector('[data-photo]').src.startsWith('data:'), null, { timeout: 20_000 }).catch(() => null);
-    const other = await seen(), five = await lit();
+    const other = await made(1), five = await lit();
     await press(page, 'again'); const again = await seen();
-    await page.evaluate(() => document.querySelector('main.main').scrollTo({ top: 0, behavior: 'instant' }));
-    await page.waitForTimeout(300); const past = await seen();
+    await top(); await told(false); const past = await seen();
     await press(page, 'back'); const old = await seen();
+    // had one of these steps asked for a picture, it would have come before this one, because they come in their order
+    await press(page, 'four'); const next = await made(2), four = await lit();
     R.ok(first.n === 0 && !first.own && other.n === 1 && other.own && Math.abs(five / three - 5 / 3) < 0.15, `a Photo with the data of its still is that still; with others it is drawn once more, with these (${three.toFixed(2)} and ${five.toFixed(2)} of 100 lit)`, JSON.stringify({ first, other }));
-    R.ok([again, past].every((s) => s.n === 1 && s.own) && old.n === 1 && !old.own, 'and not again: not when the page renders, not when it is seen again, and with the first data its still is back', JSON.stringify({ again, past, old }));
+    R.ok([again, past].every((s) => s.n === 1 && s.own) && old.n === 1 && !old.own && next.n === 2 && Math.abs(four / three - 4 / 3) < 0.15, 'and not again: not when the page renders, not when it is seen again, and with the first data its still is back; the second picture is the one for the next new data', JSON.stringify({ again, past, old, next, four }));
     R.ok(await held(page) === holds, 'what it was drawn with is given back', `${holds} | ${await held(page)}`);
 
-    await page.evaluate(() => document.querySelector('main.main').scrollTo({ top: 0, behavior: 'instant' }));
-    const [a] = [await pin(page)], renders = await page.evaluate(() => { const h = document.querySelector('h1'); window.__dom = 0; new MutationObserver((l) => { window.__dom += l.filter((m) => !m.target.closest?.('.leads')).length; }).observe(h.closest('[data-v7-page]'), { subtree: true, childList: true, characterData: true, attributes: true }); return 0; });
+    await top();
+    const runs = await moves(page), a = await pin(page);
+    // the engine writes the lines of the pins and the size of its canvas, which gets fewer points where frames come late. All else in the page is React's
+    await page.evaluate(() => { window.__dom = []; new MutationObserver((l) => { for (const m of l) if (!m.target.closest?.('.leads') && !(m.target.matches?.('[data-stage] canvas') && /^(width|height)$/.test(m.attributeName))) window.__dom.push(`${m.type} ${m.attributeName ?? ''} of ${m.target.nodeName}`); }).observe(document.querySelector('[data-v7-page]'), { subtree: true, childList: true, characterData: true, attributes: true }); });
     await press(page, 'lift');
     await page.waitForFunction((y) => Math.abs(document.querySelector('.leads circle').getAttribute('cy') - y) > 50, a[1], { timeout: 15_000 }).catch(() => null);
     const b = await pin(page), dom = await page.evaluate(() => window.__dom);
-    R.ok(a[1] - b[1] > 50 && dom === renders, `a value from useStage() is in the next picture (its point goes up from ${a[1].toFixed(0)} to ${b[1].toFixed(0)}), and nothing renders`, `${dom} changes in the page`);
+    R.ok(runs && a[1] - b[1] > 50 && !dom.length, `a value from useStage() is in the next picture (its point goes up from ${a[1].toFixed(0)} to ${b[1].toFixed(0)}), and nothing renders`, `the picture moved before: ${runs} · changes in the page: ${dom.join(', ')}`);
     await press(page, 'stage');
     await page.waitForFunction((x) => Math.abs(document.querySelector('.leads circle').getAttribute('cx') - x) > 50, b[0], { timeout: 15_000 }).catch(() => null);
     const c = await pin(page);
@@ -602,9 +655,8 @@ async function probe() {
   {
     const [page, small] = [await open(FLAT), await open(FLAT, PHONE)], drawn = () => page.evaluate(() => window.__drawings);
     // its letters may come after the first drawing, which is then made once more: it is counted from there
-    await page.waitForFunction(() => window.__drawings > 0 && document.fonts.status === 'loaded');
-    await page.waitForTimeout(300);
-    const first = await drawn(), until = async (n) => { await page.waitForFunction((n) => window.__drawings >= n, first + n, { timeout: 10_000 }).catch(() => null); await page.waitForTimeout(500); return (await drawn()) - first; };
+    await flat(page);
+    const first = await drawn(), until = async (n) => { await page.waitForFunction((n) => window.__drawings >= n, first + n, { timeout: 10_000 }).catch(() => null); await shown(page); return (await drawn()) - first; };
     await press(page, 'again'); const got = [await until(0)];
     await press(page, 'more'); got.push(await until(1));
     await press(page, 'theme'); got.push(await until(2));
@@ -614,6 +666,12 @@ async function probe() {
     R.ok(!page.asked.some((u) => /engine|scene|balls/.test(u.pathname)) && await page.evaluate(() => window.__held.Program === 0), 'and nothing of the engine is fetched for it');
     const css = await small.evaluate(() => { const g = (s) => getComputedStyle(document.querySelector(s)), m = document.scrollingElement; return { card: g('.card').padding, columns: g('.card .pad').gridTemplateColumns.split(' ').length, table: document.querySelector('.wide table').offsetWidth, past: m.scrollWidth - innerWidth }; });
     R.ok(css.card === '0px' && css.columns === 2 && css.table === 700 && css.past <= 0, 'on a phone a card, a grid and a table are as the page sets them, and nothing reaches past the edge', JSON.stringify(css));
+    // the page goes from edge to edge and up to the words, so the row lies over it, and the door and the foot keep their distance by themselves
+    const rooms = await Promise.all([page, small].map((p) => p.evaluate(() => {
+      const main = document.querySelector('main.main'), [door, ...words] = ['.n-next', '.n-along', '.n-foot > :not(noscript)'].flatMap((s) => [...document.querySelectorAll(s)]).map((e) => { const b = e.getBoundingClientRect(); return Math.min(b.left, innerWidth - b.right); });
+      return { begins: main.getBoundingClientRect().top - document.querySelector('.n-top').getBoundingClientRect().bottom, door, words: Math.min(...words), n: words.length, sideways: main.scrollWidth - main.clientWidth };
+    })));
+    R.ok(rooms.every((r, i) => Math.abs(r.begins) < 1 && Math.abs(r.door - [28, 16][i]) < 1 && r.words >= 14 && r.n > 5 && r.sideways === 0), `a page begins under the words of the header, the door stands ${rooms.map((r) => r.door).join(' and ')} px from the edge at 1200 and at 390 px, no word of it and of the foot nearer than ${rooms.map((r) => r.words).join(' and ')} px, and nothing can be pushed sideways`, JSON.stringify(rooms));
     R.ok(![...page.said, ...small.said].length, 'and the console has no error', [...page.said, ...small.said].slice(0, 3).join(' | '));
     await close(page, small);
   }

@@ -11,6 +11,9 @@ import { existsSync, readdirSync } from 'node:fs';
 // cannot leave a filter here pointing at a path that no longer exists — which
 // is exactly how SIM_ROUTES silently became [] (see its comment below).
 import { R } from './scripts/routes.mjs';
+import { PAGES, wordOf } from './src/nav/ia.ts';
+// The switch by which every gate but those of the boot opens Home without it.
+import { COLDBOOT_FLAG, COLDBOOT_OFF } from './src/landing/boot/gate.ts';
 // The /api/status fixture, re-exported so all 25+ e2e gates that import it
 // keep working, but imported from verify-fixtures.mjs so that api/verify-status.mjs
 // can load it without pulling in playwright (which would break the build job's
@@ -71,9 +74,10 @@ export async function launch() {
  *
  * `gl` gives it WebGL, drawn by the processor, for a machine that has no graphics card.
  */
-export async function launchChromium({ gl = false } = {}) {
+/** `flat`: without 3D, so every page keeps the still of its picture. For what is asked of the page round it. */
+export async function launchChromium({ gl = false, flat = false } = {}) {
   const executablePath = findChrome();
-  const browser = await chromium.launch({ ...(executablePath ? { executablePath } : {}), ...(gl ? { args: GL_ARGS } : {}) });
+  const browser = await chromium.launch({ ...(executablePath ? { executablePath } : {}), ...(gl ? { args: GL_ARGS } : flat ? { args: ['--disable-3d-apis'] } : {}) });
   return { browser, engine: 'chromium' };
 }
 const GL_ARGS = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
@@ -105,6 +109,19 @@ export const SLOW_4G = {
   latency: 150,
 };
 export const CPU_THROTTLE = 6;
+/** The CPU reference: a busy-loop of fixed work under that throttle, in ms.
+ *  Measured 241-262 ms across 24 sandbox runs. verify-vitals.mjs judges by it
+ *  whether a runner is contended, and verify-p-tree.mjs sets the throttle by
+ *  it, so that its slow phone is the same one on every machine. */
+export const CPU_REF_MS = 260;
+/** That work, consumed so it cannot be optimised away. */
+export const CPU_PROBE = () => {
+  const t0 = performance.now();
+  let x = 0;
+  for (let i = 0; i < 3_000_000; i++) x = (x + i * 2166136261) % 4294967296;
+  window.__CPU_SINK__ = x;
+  return performance.now() - t0;
+};
 export const PHONE = { width: 390, height: 844, deviceScaleFactor: 3 };
 /** Deterministic stand-in for real feed latency. See asymmetry 2 above. */
 export const MOCK_LATENCY_MS = 120;
@@ -224,6 +241,8 @@ export const ROUTES = [
      comment, count it, per this file's own header. */
   '/about/terms',
   '/future',
+  /* The Tree has a layout no other page has: a stage as high as the page box, and the record as tables under it. */
+  '/future/tree',
   // -11: /future/outlook folded into /future#outlook (removed).
   ...['journey', 'timeline', 'quotes', 'simulators'].map((t) => `/learn/${t}`),
   /* p4·M11 adds 'thesis'. This list is HAND-COPIED from pages/monero/tabs.ts
@@ -298,65 +317,54 @@ export async function freezeAmbient(page) {
   });
 }
 
-/* ── COLD BOOT (v6.1.8) ───────────────────────────────────────────────────
+/* ── THE BOOT OF HOME ─────────────────────────────────────────────────────
  *
- * `/` gained a cold-boot splash: a seeded decrypt + HUD console that GATES on
- * the user (Enter) rather than timing out. It is once-per-session, keyed in
- * sessionStorage. Every Playwright gate opens a FRESH CONTEXT, so every gate
- * gets an empty sessionStorage and the splash covers Home for all of them.
- *
- * Measured on this tree, not assumed: TWELVE CI-reached gates navigate to `/`
- * (verify-cls, -vitals, -origins, -nav, -motion, -nojs, -degraded, -discrete,
- * -ground, -palette, -govern, -charts), plus verify-shots (npm-wired) and four
- * orphans. Left alone they would measure the splash and report about the wrong
- * page state — which is exactly the v6.1.5 defect where verify-cls measured
- * `/live/network` fully degraded and reported a number for a page nobody sees.
+ * On the first visit of `/` in a session a boot covers the page for 7.5 seconds,
+ * or until the reader does something (src/landing/boot/). Every Playwright gate
+ * opens a FRESH CONTEXT, so every gate would get it. Left alone they would
+ * measure the boot and report about the wrong page state — which is exactly the
+ * v6.1.5 defect where verify-cls measured `/live/network` fully degraded and
+ * reported a number for a page nobody sees.
  *
  * ── WHY THE CONSTANTS BELOW ARE EXPORTED, AND WHY THAT IS THE WHOLE POINT ──
  *
  * The bypass and the proof-that-the-bypass-is-real MUST reference the same
- * literals. If verify-coldboot.mjs proved `[data-coldboot]` appears using its
+ * literals. If one gate proved that `[data-coldboot]` appears using its
  * own local string while the sweep asserted absence using a different one, the
  * liveness proof would prove nothing about the sweep, and a rename would make
- * every precondition assertion in twelve gates vacuously true at once — all
- * green, all measuring nothing. That is the `R.ok(X || true, …)` failure with
- * more steps. One declaration, imported by both.
+ * every precondition assertion in the other gates vacuously true at once — all
+ * green, all measuring nothing. One declaration, imported by both; the switch
+ * itself is the one that the page reads.
  *
  * ── THE VACUITY HAZARD, STATED PLAINLY ────────────────────────────────────
  *
  * `assertColdBootBypassed()` asserts an ABSENCE. An absence assertion passes
  * for two completely different reasons: the bypass worked, or the selector is
  * dead. Those are indistinguishable from inside this helper. The ONLY thing
- * that separates them is verify-coldboot.mjs §1, which navigates WITHOUT the
- * flag and asserts the splash IS present. That assertion is load-bearing for
- * every caller of this helper. If it is ever deleted, weakened, or allowed to
- * skip, the twelve preconditions below silently become decoration.
+ * that separates them is verify-coldboot-live.mjs §1, which navigates WITHOUT
+ * the flag and asserts that the boot IS present. That assertion is load-bearing
+ * for every caller of this helper. If it is ever deleted, weakened, or allowed
+ * to skip, the preconditions in the other gates silently become decoration.
  */
-export const COLDBOOT_FLAG = '__XMR_COLDBOOT__';
-export const COLDBOOT_OFF = 'off';
+export { COLDBOOT_FLAG, COLDBOOT_OFF };
 export const COLDBOOT_ATTR = 'data-coldboot';
 export const COLDBOOT_SEL = `[${COLDBOOT_ATTR}]`;
 
-/** Stamped by ColdBoot as soon as it has EVALUATED the session flag — whichever
- *  way it went: on the splash root when it renders, on a zero-size marker node
- *  when it decides not to.
+/** Stamped on the boot's strip by landing/boot/Stage.tsx as soon as it is
+ *  decided whether Home opens with the boot, whichever way it went: "boot" or
+ *  "rest".
  *
  *  ── WHY THIS EXISTS: A NEGATIVE ASSERTION CANNOT AUTO-WAIT ───────────────
- *  `count() === 0` and `toHaveCount(0)` are both satisfied INSTANTLY by an
- *  empty DOM, so neither can distinguish "absent because correct" from
- *  "absent because early". ColdBoot is React.lazy, so after a reload the chunk
- *  has not resolved and a count returns 0 — exactly the value a
- *  gating assertion wants. "Once-per-session gating works" is a §5 criterion
- *  and it could pass while measuring an unresolved chunk.
- *
- *  Waiting on COLDBOOT_SEL itself cannot fix that: in the case that matters,
- *  the splash is legitimately absent, so the thing to wait for is the
- *  DECISION, not the splash. Every negative assertion needs a positive
- *  precondition to wait on first. */
+ *  `count() === 0` and `toHaveCount(0)` are both satisfied INSTANTLY by a page
+ *  whose script has not run yet, so neither can distinguish "absent because
+ *  correct" from "absent because early". Waiting on COLDBOOT_SEL itself cannot
+ *  fix that: in the case that matters, the boot is legitimately absent, so the
+ *  thing to wait for is the DECISION, not the boot. Every negative assertion
+ *  needs a positive precondition to wait on first. */
 export const COLDBOOT_DECIDED_SEL = '[data-coldboot-decided]';
 
 /**
- * Skip the cold-boot splash for everything this target later loads.
+ * Skip the boot of Home for everything this target later loads.
  *
  * Accepts a BrowserContext OR a Page — both expose `addInitScript`, and this
  * repo's gates are split roughly evenly between `browser.newContext()` and a
@@ -365,7 +373,7 @@ export const COLDBOOT_DECIDED_SEL = '[data-coldboot-decided]';
  *
  * MUST be awaited BEFORE `goto()`. An init script registered after navigation
  * applies to the NEXT navigation, so a late call leaves the very first page
- * load — the one that renders the splash — unprotected, and does it silently.
+ * load — the one that has the boot — unprotected, and does it silently.
  */
 export async function coldBootOff(target) {
   await target.addInitScript(
@@ -389,7 +397,7 @@ export async function coldBootOff(target) {
  * `(await browser.newContext(…)).newPage()` expressions inside loops.
  *
  * Patching each site by hand is a diff where MISSING ONE IS SILENT: the
- * missed page loads the splash, measures it, and reports a confident number.
+ * missed page loads the boot, measures it, and reports a confident number.
  * That is precisely the class of defect this sweep exists to prevent, so
  * choosing a mechanism that can reintroduce it forty times over would be
  * self-defeating. A wrapper cannot miss a site, because it does not enumerate
@@ -422,58 +430,42 @@ export async function coldBootOffBrowser(browser) {
   return browser;
 }
 
+/** Pages whose wait for the decision has already been paid. */
+const _coldBootSettled = new WeakSet();
+
+/** Wait until it is decided whether Home opens with the boot, then sample. At
+ *  `load` the page's script may not have run, and `locator().count()` does not
+ *  auto-wait: with the bypass deliberately OFF a count taken at `load` returned
+ *  0 and the assertion passed. A page without the marker costs 3 s, once. */
+async function settleColdBoot(page) {
+  if (_coldBootSettled.has(page)) return;
+  await page.waitForSelector(COLDBOOT_DECIDED_SEL, { state: 'attached', timeout: 3000 }).catch(() => {});
+  _coldBootSettled.add(page);
+}
+
 /**
  * Assert the skip actually TOOK, on a page that has already navigated.
  *
  * An assertion cannot see its own precondition: a gate that measures Home
- * while the splash covers it does not fail, it reports a confident number
+ * while the boot covers it does not fail, it reports a confident number
  * about the wrong pixels. So every gate that bypasses boot also proves the
  * bypass landed, and a helper that silently stops working reddens a counter
  * instead of quietly measuring an overlay.
  *
  * Read the DOM, never the flag we ourselves set — asserting `window.__XMR_
  * COLDBOOT__ === 'off'` would only prove this helper can write a global,
- * which is never in doubt. The splash root carrying `data-coldboot` is the
- * app's own statement about what it rendered.
+ * which is never in doubt. The boot's strip carrying `data-coldboot` is the
+ * app's own statement about what it shows.
  */
-/** Pages whose splash-settle wait has already been paid. */
-const _coldBootSettled = new WeakSet();
-
-/**
- * Wait until the cold-boot decision is OBSERVABLE, then sample.
- *
- * ── WHY A BARE COUNT AT `load` IS VACUOUS ─────────────────────────────────
- * `ColdBoot` is `React.lazy`, so at `load` its chunk has not resolved and the
- * splash is not in the DOM yet. `locator().count()` does NOT auto-wait the way
- * `expect()` does — it samples immediately and returns 0.
- *
- * MEASURED on this tree: with the bypass deliberately OFF, so the splash MUST
- * mount, a count taken at `load` returned 0 and the assertion PASSED. All
- * thirteen preconditions were therefore incapable of detecting a failed
- * bypass — the single thing they exist to detect.
- *
- * Splash mount latency after `load`, 5 runs: 348/336/271/357/363 ms (max 363).
- * The 3000 ms bound below is ~8x that worst case. It is a BOUND, not a sleep:
- * the common (absent) path pays it only once per page, and the present path
- * returns as soon as the node appears. A fixed `waitForTimeout` is rejected
- * for the reason it is always rejected here — long enough today is a flake
- * tomorrow, and it would pay the cost even on the fast path.
- */
-async function settleColdBoot(page) {
-  if (_coldBootSettled.has(page)) return;
-  await page.waitForSelector(COLDBOOT_SEL, { timeout: 3000 }).catch(() => {});
-  _coldBootSettled.add(page);
-}
-
 export async function assertColdBootBypassed(page, R, label = '/') {
   await settleColdBoot(page);
   const n = await page.locator(COLDBOOT_SEL).count();
   return R.ok(
     n === 0,
-    `${label}: cold-boot splash bypassed — no ${COLDBOOT_SEL} in the DOM`,
+    `${label}: the boot is switched off — no ${COLDBOOT_SEL} in the DOM`,
     n > 0
-      ? `${n} ${COLDBOOT_SEL} element(s) present: the splash is covering this page and every ` +
-        `measurement below describes the splash, not the route. Was coldBootOff() awaited BEFORE goto()?`
+      ? `${n} ${COLDBOOT_SEL} element(s) present: the boot is covering this page and every ` +
+        `measurement below describes the boot, not the route. Was coldBootOff() awaited BEFORE goto()?`
       : '',
   );
 }
@@ -512,4 +504,78 @@ export async function mockStatus(ctx, { fail = false, ...overrides } = {}) {
  * copied reporter is a second place where "12 passed · 3 fixtured · 1 skipped"
  * could drift into reading as "16 passed". See verify-reporter.mjs's header.
  */
+/** Opens the map behind "All pages" (src/nav/AllPages.tsx) with a press on its button, which the page has once React has taken it over. */
+export async function openMap(page) {
+  await page.getByRole('button', { name: /^All pages/ }).click();
+  const map = page.getByRole('dialog', { name: 'All pages' });
+  await map.waitFor();
+  return map;
+}
+
+/** Goes to a page as a reader does: its word is pointed at, or pressed in the phone's bar, and then its name in the row. The mark leads Home. */
+export async function goByNav(page, path) {
+  if (path === R.HOME) return page.click('.n-mark');
+  const word = wordOf(PAGES.find((x) => x.p === path)), row = page.locator(`.n-row[aria-label="${word.label}"]`);
+  const wide = page.viewportSize().width > 900, name = `a[href="${word.path}"]`;
+  for (let left = 4; ; left--) {
+    if (!(await row.count())) {
+      await (wide ? page.hover(`.n-words ${name}`) : page.click(`.n-bar ${name}`));
+      if (!wide && word.path === path) return;
+    }
+    // a page that has only just come has its own row, whatever was pointed at before: then once more
+    try { return await row.locator(`a[href="${path}"]`).click({ timeout: left ? 3000 : 30_000 }); } catch (e) { if (!left) throw e; }
+    if (wide) await page.mouse.move(700, 600);
+  }
+}
+
 export { makeReporter } from './verify-reporter.mjs';
+
+/* ── The site's notice that its feeds are silent, on the pages in folders ─────────────────────────────
+ * It hangs under the header's row, over the top of the picture. So the picture goes down by as much. */
+
+/** In the page, at its top: the words of the stage that lie under the row's words or under the notice, by more than the air of their line, and on a desk the buttons that end below the window. */
+export const covered = () => {
+  const s = document.querySelector('.v7 .run') ?? document.querySelector('[data-stage]'), row = [...document.querySelectorAll('.n-row > *')].map((e) => e.getBoundingClientRect()), notice = document.querySelector('.degraded-banner')?.getBoundingClientRect(), out = [], walk = document.createTreeWalker(s, NodeFilter.SHOW_TEXT);
+  for (let t; (t = walk.nextNode());) {
+    const e = t.parentElement, line = document.createRange();
+    if (!t.data.trim() || e.closest('.sr-only, [aria-hidden="true"]') || !e.checkVisibility({ visibilityProperty: true })) continue;
+    line.selectNodeContents(t);
+    if ([...line.getClientRects()].some((q) => q.width > 1 && [...row, ...(notice ? [notice] : [])].some((r) => q.top + 3 < r.bottom && q.bottom - 3 > r.top && q.right > r.left && q.left < r.right))) out.push(t.data.trim().slice(0, 30));
+  }
+  return [...out, ...[...s.querySelectorAll('.dock > *')].filter((e) => innerWidth > 900 && e.getBoundingClientRect().bottom > innerHeight && innerHeight >= 822).map((e) => `${e.textContent.slice(0, 30)} ends at ${Math.round(e.getBoundingClientRect().bottom)}`)];
+};
+
+/** In the page: the buttons under the picture that have words of a card over or under them. */
+const onButtons = () => {
+  const dock = [...document.querySelectorAll('[data-stage] .dock > *')].filter((e) => e.checkVisibility() && getComputedStyle(e).pointerEvents !== 'none').map((e) => e.getBoundingClientRect());
+  return [...document.querySelectorAll('[data-stage] .over *')].filter((e) => !e.closest('.dock') && e.checkVisibility() && [...e.childNodes].some((c) => c.nodeType === 3 && c.data.trim())).filter((e) => {
+    const a = e.getBoundingClientRect();
+    return dock.some((d) => Math.min(a.bottom, d.bottom) - Math.max(a.top, d.top) > 2 && Math.min(a.right, d.right) - Math.max(a.left, d.left) > 2);
+  }).map((e) => e.textContent.trim().slice(0, 30));
+};
+/** A tablet held upright, one held across, a small laptop, the desk of the other steps, and a large screen. */
+const WINDOWS = [[820, 1180], [1024, 768], [1366, 768], [1440, 900], [1920, 1080]];
+/**
+ * What is wrong while the notice is up, on a page that stands still and that no feed answers. The notice names every address that it can.
+ * It has to be one line, no word of the picture may lie under it or under the row, and no button under a card that it does not lie under without it.
+ */
+export async function noticeWrongs(page) {
+  if (!await page.waitForSelector('.degraded-banner', { timeout: 20_000 }).then(() => true, () => false)) return ['the notice did not come'];
+  const wrong = [];
+  for (const [width, height] of WINDOWS) {
+    await page.setViewportSize({ width, height });
+    // what hangs in the picture finds its place again
+    await page.evaluate(() => new Promise((r) => { setTimeout(r, 200); }));
+    wrong.push(...(await page.evaluate(([covered, onButtons]) => {
+      const run = (src) => new Function(`return (${src})()`)(), e = document.querySelector('.degraded-banner'), paths = e.querySelector('.degraded-banner__paths');
+      if (!paths) return ['it says something else'];
+      paths.textContent = '/api/xmr/mempool · /api/xmr/fees · /api/xmr/network · /api/xmr/blocks';
+      const high = e.getBoundingClientRect().height, due = parseFloat(getComputedStyle(e).getPropertyValue('--degraded-h')), under = run(covered), on = run(onButtons), was = e.className;
+      Object.assign(e, { className: '' }).style.display = 'none';
+      const off = run(onButtons);
+      Object.assign(e, { className: was }).style.display = '';
+      return [...(Math.abs(high - due) <= 1 ? [] : [`the notice is ${Math.round(high)} px high and not ${due}`]), ...under.map((t) => `under it: ${t}`), ...on.filter((t) => !off.includes(t)).map((t) => `on a button: ${t}`)];
+    }, [String(covered), String(onButtons)])).map((t) => `${width} by ${height}: ${t}`));
+  }
+  return wrong;
+}

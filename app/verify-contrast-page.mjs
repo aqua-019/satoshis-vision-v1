@@ -25,9 +25,11 @@ import { createRequire } from 'node:module';
 import { promisify } from 'node:util';
 import { inflate } from 'node:zlib';
 import { STATUS_FIXTURE } from './verify-fixtures.mjs';
+import { CODE } from './verify-home-page.mjs';
 import { H, T0, coinbaseOf, handler, id, poolTx, txIn, world } from './verify-mm-page.mjs';
 import { R, ROUTES } from './scripts/routes.mjs';
-import { IA } from './src/nav/ia.ts';
+import { PAGES } from './src/nav/ia.ts';
+import { SIMULATORS } from './src/nav/simulators.ts';
 
 /* ── the addresses ─────────────────────────────────────────────────────── */
 
@@ -35,11 +37,11 @@ import { IA } from './src/nav/ia.ts';
 export const NOWHERE = '/no-such-page';
 /** The page of a transaction: of one in the pool, one in a block, a block's own, and one that nobody knows. */
 export const TXS = [id(1), id(0x777), coinbaseOf(H - 1), 'f'.repeat(64)].map((x) => `${R.LIVE_MEMPOOL}/tx/${x}`);
-/** Every address of the site, from the lists that the site itself is made from: the routes, and what the menu
-    leads to, which has each tab, simulator and protocol page. One transaction, and three addresses that lead nowhere. */
+/** Every address of the site, from the lists that the site itself is made from: the routes, the pages of the
+    navigation, each chapter and protocol among them, and the simulators, which the map finds. Journey's second address, one
+    transaction, and three addresses that lead nowhere. */
 export function addresses() {
-  const menu = IA.flatMap((s) => s.cols.flatMap((c) => c.items.map((i) => i.p)));
-  return [...new Set([...ROUTES, ...menu.map((p) => p.split('#')[0]), TXS[0], `${R.LEARN_SIM}?p=none`, `${R.FUTURE_PROTOCOL}?p=none`, NOWHERE])];
+  return [...new Set([...ROUTES, ...PAGES.map((x) => x.p), ...SIMULATORS.map((x) => `${R.LEARN_SIM}?p=${x.id}`), `${R.LEARN}/journey`, TXS[0], `${R.LEARN_SIM}?p=none`, `${R.FUTURE_PROTOCOL}?p=none`, NOWHERE])];
 }
 
 /** The paths of App.tsx's own table that none of the addresses opens: a page may be in the router and in no list. */
@@ -114,6 +116,11 @@ const ledger = {
   commits: ['a', 'b'].map((c, i) => ({ sha: c.repeat(16), short: c.repeat(7), note: `feat(ledger): line ${i + 1} of the work log`, date: '2027-01-14', url: `${REPO}/commit/${c.repeat(7)}` })),
 };
 
+/** What Home shows of the news: of a place that has any, of the meetings to come, and of the posts. */
+const NEWS = { source: 'upgrade', status: 'live', facts: { meetings: [{ at: iso(NOW + DAY), name: 'Community', href: 'https://github.com/monero-project/meta/issues/1500' }] }, file: null, github: null,
+  news: { official: [{ day: '2027-01-10', title: 'A headline of the blog', link: 'https://www.getmonero.org/2027/01/10/a-headline.html' }], officialReadAt: iso(NOW), observer: [], observerReadAt: iso(NOW) } };
+const POSTS = { source: 'x', status: 'live', polledAt: iso(NOW), accounts: [{ username: 'somebody', name: 'Somebody' }], items: [{ id: '1', username: 'somebody', text: 'A post that says something.', created_at: iso(NOW - HOUR), url: 'https://x.com/somebody/status/1' }] };
+
 /** What /api/nodes says, by its own handler over the fixture that its gate uses, read at the pinned time. */
 const nodes = await (async () => {
   const need = createRequire(import.meta.url), answer = need('../api/nodes.js'), read = need('../api/_fixtures/monerofail-health.json');
@@ -153,9 +160,13 @@ export function feeds(failed = () => false) {
     if (p === '/api/xmr/emission') return json({ current_height: H, current_supply_xmr: 18_850_000, block_reward_current: 0.6 });
     if (p === '/api/feeds' && q.get('src') === 'ghrepo') return json({ stars: 9_500, issues: 412, pushed: iso(NOW - 3 * DAY), issueAt: iso(NOW - DAY) });
     // the Updates page keeps what it was built with unless a newer state comes
-    if (p === '/api/feeds' && q.get('src') === 'upgrade') return json(null);
+    if (p === '/api/feeds' && q.get('src') === 'upgrade') return json(new URL(route.request().frame().url()).pathname === R.HOME ? NEWS : null);
+    if (p === '/api/feeds' && q.get('src') === 'codebase') return json(CODE);
+    if (p === '/api/feeds' && q.get('src') === 'x') return json(POSTS);
     const cg = p === '/api/coingecko' ? coingecko(q) : null;
     if (cg) return json(cg);
+    // the newest Monero, on /about/sources
+    if (p === '/api/feeds' && q.get('src') === 'codebase') return json({ source: 'codebase', status: 'live', polledAt: iso(NOW - HOUR), releases: { mainnet: [{ tag: 'v0.18.4.1' }] } });
     if (!FEEDS.test(p + u.search)) UNANSWERED.add(p + u.search);
     return mempool(route);
   };
@@ -339,7 +350,7 @@ export const IN_PAGE = () => {
     let cutter;
     for (const r of rects) {
       if (r.width < 1 || r.height < 1) continue;
-      let l = Math.max(r.left, -scrollX), t = Math.max(r.top, -scrollY), ri = Math.min(r.right, wide), b = Math.min(r.bottom, high);
+      let l = r.left, t = r.top, ri = r.right, b = r.bottom;
       for (let i = a.clips.length - 1; i >= 0; i--) {
         const c = a.clips[i];
         if (c.gone || c.wiped) return { boxes: [], by: [], gone: c.gone, cutter: c.el };
@@ -349,6 +360,8 @@ export const IN_PAGE = () => {
         if (ri - l < 1.5 || b - t < 1.5) cutter ??= c.el;
         if ((/auto|scroll/.test(c.x) && (l - cut[0] > 1 || cut[2] - ri > 1)) || (/auto|scroll/.test(c.y) && (t - cut[1] > 1 || cut[3] - b > 1))) by.add(c.el);
       }
+      // the edges of the page come last: a box as wide as the page has more to show when it is scrolled
+      l = Math.max(l, -scrollX); t = Math.max(t, -scrollY); ri = Math.min(ri, wide); b = Math.min(b, high);
       if (ri - l >= 1.5 && b - t >= 1.5) boxes.push([l, t, ri, b]);
     }
     return { boxes, by: [...by].filter((e) => !lost(e)), cutter };
@@ -519,7 +532,7 @@ export const IN_PAGE = () => {
       if (through.has(e) || moved.some((o) => e.contains(o)) || !shown([e.getBoundingClientRect()], about(e.parentElement)).boxes.length) continue;
       const cs = getComputedStyle(e), room = (o, all, own) => (/auto|scroll/.test(o) ? all - own : 0);
       const [x, y] = spot.get(e) ?? [0, 0], wide = room(cs.overflowX, e.scrollWidth, e.clientWidth), high = room(cs.overflowY, e.scrollHeight, e.clientHeight);
-      const next = x < wide - 1 ? [Math.min(wide, x + e.clientWidth - 24), y] : y < high - 1 ? [0, Math.min(high, y + e.clientHeight - 40)] : null;
+      const next = x < wide - 1 ? [Math.min(wide, x + e.clientWidth - 24), y] : y < high - 1 ? [0, Math.min(high, y + Math.max(e.clientHeight - 40, 16))] : null;
       if (!next) { through.add(e); continue; }
       moved.push(e);
       spot.set(e, next);
@@ -550,6 +563,9 @@ export const IN_PAGE = () => {
       const all0 = sel ? [...document.querySelectorAll(sel)] : [document.body], roots = all0.filter((r) => !all0.some((o) => o !== r && o.contains(r)));
       if (!roots.length) return { none: true };
       for (const a of (held = moving())) settled(a);
+      // once it has taken a picture, the browser has a window of 1 by 1 px for a moment. A page would go to the still of a phone then, and be
+      // seen with that one until its own has come again. So each picture keeps the file that it has
+      for (const s of document.querySelectorAll('picture > source[media]')) if (!('textKept' in s.dataset)) Object.assign(s, { media: matchMedia(s.media).matches ? 'all' : 'not all' }).dataset.textKept = '';
       moved = w.lay(open);
       if (!sel) { moved ||= scrollY > 0; scrollTo({ top: 0, behavior: 'instant' }); }
       spot = new Map();
@@ -593,7 +609,7 @@ export const IN_PAGE = () => {
     let last = '', same = 0;
     const look = () => {
       const now = `${document.body.textContent.length} ${document.getElementsByTagName('*').length} ${document.querySelector('.main')?.scrollHeight ?? 0}`;
-      const begun = de.dataset.boot === 'ok' && document.querySelector('main') && !document.querySelector('main .route-loading') && document.fonts.status === 'loaded';
+      const begun = innerWidth > 1 && de.dataset.boot === 'ok' && document.querySelector('main') && !document.querySelector('main .route-loading') && document.fonts.status === 'loaded';
       same = begun && now === last ? same + 1 : 0;
       last = now;
       if (same >= frames) done();
@@ -609,21 +625,18 @@ export const IN_PAGE = () => {
     // a click has been answered by then
     queueMicrotask(look);
   });
-  /** Another theme on the open page, by the control that a reader has for it. `stay`: that panel is left open. */
-  w.theme = async (name, stay) => {
-    const de = document.documentElement;
-    const button = document.querySelector('[data-testid="design-panel-trigger"]');
+  /** Another theme on the open page, by the control that a reader has for it: the colours at the foot of the map. */
+  w.theme = async (name) => {
+    const de = document.documentElement, map = () => document.querySelector('.ap');
     if ((de.dataset.theme ?? 'classic') === name) return name;
-    if (button.getAttribute('aria-expanded') !== 'true') button.click();
-    const says = (l) => l.textContent.trim().toLowerCase(), all = () => [...document.querySelectorAll('[data-testid="theme-toggle"] label')];
-    const label = await until(() => all().find((l) => says(l) === name), 'the design panel');
-    w.themes = all().map(says);
-    label.click();
+    document.querySelector('button.n-all').click();
+    const colours = await until(() => map() && [...map().querySelectorAll('.ap-colours input')], 'the map');
+    w.themes = colours.map((c) => c.value);
+    colours.find((c) => c.value === name).click();
     await until(() => de.dataset.theme === name, `the theme ${name}`);
-    if (stay) return name;
     // by its button: the Escape key would close whatever else is open
-    button.click();
-    await until(() => button.getAttribute('aria-expanded') === 'false', 'the design panel to close');
+    map().querySelector('.ap-ask button').click();
+    await until(() => !map(), 'the map to close');
     return name;
   };
 };
@@ -703,11 +716,11 @@ export function contrast(pic, { boxes, ink, fs, whole, on = [0, 0, 0, 0] }, dx =
 export const THEMES = ['classic', 'indigo', 'phosphor'];
 export const WIDTHS = [1440, 390];
 
-/** A page to measure on: the feeds answered, the clock pinned, no motion, no cold boot. `held`: its clock stands, and goes
+/** A page to measure on: the feeds answered, the clock pinned, no motion, no boot. `held`: its clock stands, and goes
     only as far as it is put. `motion`: that as well, and what moves does. */
-export async function openContext(browser, width, { failed = false, height = width < 700 ? 844 : 900, coldBoot = false, motion = false, held = motion } = {}) {
+export async function openContext(browser, width, { failed = false, height = width < 700 ? 844 : 900, motion = false, held = motion } = {}) {
   const phone = width < 700, ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, hasTouch: phone, isMobile: phone, reducedMotion: motion ? 'no-preference' : 'reduce' });
-  if (!coldBoot) await ctx.addInitScript(() => { window.__XMR_COLDBOOT__ = 'off'; });
+  await ctx.addInitScript(() => { window.__XMR_COLDBOOT__ = 'off'; });
   await ctx.addInitScript(BEFORE);
   const p = { ctx, failed, motion, width, height };
   await ctx.route('**/api/**', feeds(() => p.failed));
@@ -715,11 +728,12 @@ export async function openContext(browser, width, { failed = false, height = wid
   page.on('request', (r) => { asked.n++; open.add(r); });
   for (const e of ['requestfinished', 'requestfailed']) page.on(e, (r) => open.delete(r));
   if (held) { await page.clock.install({ time: NOW - 60_000 }); await page.clock.pauseAt(NOW); } else await page.clock.setFixedTime(NOW);
-  // twenty frames a second show the same texts as sixty, and so do they without the lights that drift behind the page
+  // twenty frames a second show the same texts as sixty, and so do they without the lights that drift behind the page. And the
+  // map, which has the themes, goes at once: a clock that stands would keep it
   if (motion) await page.addInitScript(() => {
     window.requestAnimationFrame = (f) => window.setTimeout(() => f(performance.now()), 50);
     window.cancelAnimationFrame = (id) => window.clearTimeout(id);
-    addEventListener('DOMContentLoaded', () => document.head.append(Object.assign(document.createElement('style'), { textContent: '.art-canvas { display: none !important; }' })));
+    addEventListener('DOMContentLoaded', () => document.head.append(Object.assign(document.createElement('style'), { textContent: '.art-canvas { display: none !important; } .v6-modal-veil, .v6-modal { transition: none !important; }' })));
   });
   const cdp = await ctx.newCDPSession(page);
   await paint(Object.assign(p, { page, cdp, open, asked }), SMALL);

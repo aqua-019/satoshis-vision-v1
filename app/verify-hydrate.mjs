@@ -1,17 +1,17 @@
 #!/usr/bin/env node
 /**
- * verify-hydrate.mjs — D1911 hydrateRoot contract across all 27 prerendered routes.
+ * verify-hydrate.mjs — D1911 hydrateRoot contract across all 28 prerendered routes.
  *
  * Run against serve-dist (default real headers on :4173):
  *   node verify-hydrate.mjs
  *
  * Sections:
- *   §1 · Boot mode & zero recoverable errors — 27 routes × {1440, 390} × {cold, warm} = 108 loads
- *   §2 · Node reuse — pre-boot tagged main#main heading survives hydration on all 27 routes
- *   §3 · DOM equality — hydrated #root subtree equals forced createRoot #root subtree on all 27 routes
+ *   §1 · Boot mode & zero recoverable errors — 28 routes × {1440, 390} × {cold, warm} = 112 loads
+ *   §2 · Node reuse — pre-boot tagged main#main heading survives hydration on all 28 routes
+ *   §3 · DOM equality — hydrated #root subtree equals forced createRoot #root subtree on all 28 routes
  *   §4 · #421 race — 3s lazy chunk delay + immediate feed on /live/mempool, /future, /learn/sim
  *   §4a · Reading on in the static page, and following its links, before the page's script is there
- *   §4b · Chunk preload timing — current route (+ nested tab) chunk starts ≤150 ms after __XMR_BOOT__.at
+ *   §4b · Chunk preload timing — current route (+ nested tab) chunk starts ≤80 ms after __XMR_BOOT__.at
  *   §5 · Guard paths — 404, query-string take createRoot; trailing-slash /live/mempool/ hydrates
  *   §5b · The mempool page hydrates at every address that it has, at four widths and on two hosts
  *   §6 · Planted controls — text mutation, wrong data-prerender, attribute tamper, useId swap, theme clobber, preload disabled
@@ -20,7 +20,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { makeReporter, launchChromium, BASE, coldBootOff, throttle, PHONE } from './verify-lib.mjs';
+import { makeReporter, launchChromium, BASE, coldBootOff, openMap, throttle, PHONE } from './verify-lib.mjs';
 import { STATUS_FIXTURE } from './verify-fixtures.mjs';
 import { R as RT } from './scripts/routes.mjs';
 import { folderAt, oldPage } from './scripts/folders.mjs';
@@ -31,6 +31,8 @@ const GRAPH_PATH = join(APP_DIR, '.perf', 'bundle-graph.json');
 const R = makeReporter('verify-hydrate');
 
 const HYDRATION_ERR_RE = /Hydration|#41[89]|#42[1-5]|did not match|server-rendered HTML/i;
+/** So many ms after the start of the script the page's own is asked for. On CI it takes 16 to 36, and without the preload 149 to 250. */
+const SOON = 80;
 const FIXED_TIME_ISO = '2026-12-11T12:00:00.000Z';
 const FIXED_TIME_MS = Date.parse(FIXED_TIME_ISO);
 
@@ -55,8 +57,8 @@ const PRERENDER_ROUTES = existsSync(DIST_DIR)
 
 R.group('── 0 · preconditions ──');
 R.ok(
-  PRERENDER_ROUTES.length === 27 && PRERENDER_ROUTES.includes(RT.HOME),
-  `found ${PRERENDER_ROUTES.length} prerendered routes including ${RT.HOME} (expected 27)`,
+  PRERENDER_ROUTES.length === 28 && PRERENDER_ROUTES.includes(RT.HOME),
+  `found ${PRERENDER_ROUTES.length} prerendered routes including ${RT.HOME} (expected 28)`,
 );
 
 const bundleGraph = existsSync(GRAPH_PATH) ? JSON.parse(readFileSync(GRAPH_PATH, 'utf8')) : null;
@@ -104,6 +106,20 @@ const API_FIXTURES = {
     })),
     count: 12,
     bytes: 21_300,
+    // The same twelve as the site's own server sends them. Without its list an answer counts as a miss.
+    pool_list: 'ok',
+    tx_count: 12,
+    bytes_total: 21_300,
+    recent_txs: Array.from({ length: 12 }, (_, i) => ({
+      txid: HEX((i % 10).toString(16)),
+      blob_size: 1_500 + i * 50,
+      fee: 30_000_000 + i,
+      fee_rate: 20_000 + i * 100,
+      receive_time: 1_796_990_300 - i * 10,
+      ring_size: 16,
+      input_count: 2,
+      output_count: 2,
+    })),
   },
   fees: { fees: [20_000, 80_000, 320_000, 4_000_000] },
   nodes: {
@@ -205,7 +221,7 @@ function attachErrorCollector(page) {
   return { consoleErrors, pageErrors };
 }
 
-async function waitBootSettled(page, route, { waitDecided = false } = {}) {
+async function waitBootSettled(page, route) {
   await page.waitForFunction(
     () => Boolean(window.__XMR_BOOT__) && document.documentElement.dataset.boot === 'ok',
     { timeout: 15_000 },
@@ -214,7 +230,7 @@ async function waitBootSettled(page, route, { waitDecided = false } = {}) {
     () => !document.querySelector('main#main .route-loading') && Boolean(document.querySelector('#page-title')),
     { timeout: 15_000 },
   );
-  if (waitDecided || route === '/') {
+  if (route === RT.HOME) {
     await page.waitForSelector('[data-coldboot-decided]', { state: 'attached', timeout: 15_000 });
   }
   await page.evaluate(
@@ -326,7 +342,8 @@ async function serializeRoot(page) {
         })
         .sort((a, b) => a[0].localeCompare(b[0]));
       const children = [];
-      for (const ch of el.childNodes) {
+      // What stands in a <noscript> is text to a parser that runs scripts, and React's client makes none of it.
+      for (const ch of tag === 'noscript' ? [] : el.childNodes) {
         const s = walk(ch);
         if (s === null || s === '') continue;
         if (typeof s === 'string' && typeof children[children.length - 1] === 'string') {
@@ -433,9 +450,9 @@ const { browser } = await launchChromium();
 
 try {
   /* ═══════════════════════════════════════════════════════════════════════
-   * §1 · Boot mode & zero recoverable errors — 27 × {1440, 390} × {cold, warm} = 108 loads
+   * §1 · Boot mode & zero recoverable errors — 28 × {1440, 390} × {cold, warm} = 112 loads
    * ═══════════════════════════════════════════════════════════════════════ */
-  R.group('── 1 · boot mode & zero recoverable errors (27 × 2 widths × cold/warm = 108 loads) ──');
+  R.group('── 1 · boot mode & zero recoverable errors (28 × 2 widths × cold/warm = 112 loads) ──');
   {
     const widths = [
       { label: '1440', viewport: { width: 1440, height: 900 } },
@@ -468,7 +485,7 @@ try {
           errs.consoleErrors.length = 0;
           errs.pageErrors.length = 0;
           await page.goto(BASE + route, { waitUntil: 'load' });
-          await waitBootSettled(page, route, { waitDecided: route === '/' });
+          await waitBootSettled(page, route);
           const snap = await page.evaluate(() => ({
             boot: window.__XMR_BOOT__,
             themeLog: Array.isArray(window.__XMR_THEME_LOG__) ? [...window.__XMR_THEME_LOG__] : [],
@@ -503,67 +520,53 @@ try {
     }
 
     R.ok(
-      totalLoads === 108 && failures.length === 0,
-      `all ${totalLoads} loads (27 × 2 widths × cold/warm) booted mode="hydrate" with 0 recoverable/console/page errors`,
+      totalLoads === 112 && failures.length === 0,
+      `all ${totalLoads} loads (28 × 2 widths × cold/warm) booted mode="hydrate" with 0 recoverable/console/page errors`,
       failures.length ? failures.slice(0, 10).join('\n  ') : '',
     );
 
     R.ok(
-      warmThemeChecked === 54 && themeFailures.length === 0,
-      `warm-pass <html data-theme> MutationObserver + first-rAF recorded only stored "indigo" (never "classic") across all ${warmThemeChecked}/54 warm loads`,
+      warmThemeChecked === 56 && themeFailures.length === 0,
+      `warm-pass <html data-theme> MutationObserver + first-rAF recorded only stored "indigo" (never "classic") across all ${warmThemeChecked}/56 warm loads`,
       themeFailures.length ? themeFailures.slice(0, 10).join('\n  ') : '',
     );
 
-    // §1b · Explicit ColdBoot active-phase check on cold `/` at 1440 (motion allowed,
-    //       storage empty, non-low tier) — proves the splash actually played under hydrateRoot.
+    // §1b · A first visit of `/`, motion allowed: the boot runs on a page that was hydrated, and does
+    //       not break that. (In §1 its cold loads open `/` too, and do not look whether it ran.)
     {
       const ctx = await browser.newContext({
         viewport: { width: 1440, height: 900 },
         reducedMotion: 'no-preference',
       });
       await installApiMocks(ctx);
-      await ctx.addInitScript(() => {
-        try { localStorage.clear(); sessionStorage.clear(); } catch { /* ignore */ }
-      });
       const page = await ctx.newPage();
       const errs = attachErrorCollector(page);
       await page.goto(BASE + RT.HOME, { waitUntil: 'load' });
-      await page.waitForSelector('[data-coldboot]', { state: 'attached', timeout: 15_000 });
-      await page.waitForFunction(
-        () =>
-          Boolean(window.__XMR_BOOT__) &&
-          Boolean(document.documentElement.dataset.tier) &&
-          document.documentElement.dataset.tier !== 'low',
-        { timeout: 10_000 },
-      );
-      const snap = await page.evaluate(() => {
-        const cb = document.querySelector('[data-coldboot]');
-        return {
-          phase: cb?.getAttribute('data-coldboot') ?? null,
-          tier: document.documentElement.dataset.tier ?? null,
-          boot: window.__XMR_BOOT__,
-        };
-      });
+      const ran = await page
+        .waitForFunction(() => window.__XMR_STAGE__?.phase === 'boot' && window.__XMR_STAGE__.frames > 2, null, { timeout: 20_000 })
+        .then(() => true, () => false);
+      const snap = await page.evaluate(() => ({
+        strips: document.querySelectorAll('[data-coldboot]').length,
+        boot: window.__XMR_BOOT__,
+      }));
       await ctx.close();
-      const activePhase = ['decrypt', 'resolved', 'handoff'].includes(snap.phase);
       const ok =
-        activePhase &&
-        Boolean(snap.tier) &&
-        snap.tier !== 'low' &&
+        ran &&
+        snap.strips === 1 &&
         snap.boot?.mode === 'hydrate' &&
         snap.boot?.recoverable?.length === 0 &&
         errs.consoleErrors.length === 0 &&
         errs.pageErrors.length === 0;
       R.ok(
         ok,
-        `cold / at 1440 (motion allowed, empty storage, tier=${snap.tier}) reached active ColdBoot phase="${snap.phase}" under mode="${snap.boot?.mode}" with 0 recoverable errors`,
-        ok ? '' : JSON.stringify({ snap, consoleErrors: errs.consoleErrors, pageErrors: errs.pageErrors }),
+        `cold / at 1440, motion allowed: its boot runs under mode="${snap.boot?.mode}" with 0 recoverable errors`,
+        ok ? '' : JSON.stringify({ ran, snap, consoleErrors: errs.consoleErrors, pageErrors: errs.pageErrors }),
       );
     }
 
-    // §1c · Live post-hydration UI theme toggle + Ambient knob + reload persistence
+    // §1c · A colour chosen in the map after hydration, and again after a reload,
     //       + `?tier=mid` override check (proves VisualContext's mount effect +
-    //       setTheme/setAmbient work cleanly with the redundant [theme]/[tier] effects removed).
+    //       setTheme work cleanly with the redundant [theme]/[tier] effects removed).
     {
       const ctx = await browser.newContext({
         viewport: { width: 1440, height: 900 },
@@ -576,7 +579,6 @@ try {
       await waitBootSettled(page, RT.ABOUT_TERMS);
       await page.evaluate(() => {
         localStorage.setItem('xmri.theme', 'indigo');
-        localStorage.setItem('xmri.ambient', 'calm');
       });
       await page.reload({ waitUntil: 'load' });
       await waitBootSettled(page, RT.ABOUT_TERMS);
@@ -585,23 +587,20 @@ try {
         rec: window.__XMR_BOOT__?.recoverable?.length ?? -1,
         theme: document.documentElement.getAttribute('data-theme'),
       }));
-      await page.locator('[data-testid="design-panel-trigger"]').click();
-      await page.locator('[data-testid="theme-toggle"] input[id$="-phosphor"]').click();
-      await page.locator('#design-panel-ambient-busy').click();
+      await (await openMap(page)).getByText('Phosphor', { exact: true }).click();
+      // the site crossfades to it, so the root names it a frame later
+      await page.waitForFunction(() => document.documentElement.dataset.theme === 'phosphor', null, { timeout: 5000 }).catch(() => {});
       const afterToggle = await page.evaluate(() => ({
         theme: document.documentElement.getAttribute('data-theme'),
         lsTheme: localStorage.getItem('xmri.theme'),
-        lsAmbient: localStorage.getItem('xmri.ambient'),
       }));
       await page.reload({ waitUntil: 'load' });
       await waitBootSettled(page, RT.ABOUT_TERMS);
-      await page.locator('[data-testid="design-panel-trigger"]').click();
+      const checked = await (await openMap(page)).getByRole('radio', { name: 'Phosphor' }).isChecked();
       const afterReload = await page.evaluate(() => ({
         mode: window.__XMR_BOOT__?.mode,
         rec: window.__XMR_BOOT__?.recoverable?.length ?? -1,
         theme: document.documentElement.getAttribute('data-theme'),
-        themeChecked: Boolean(document.querySelector('[data-testid="theme-toggle"] input[id$="-phosphor"]:checked')),
-        ambientChecked: Boolean(document.querySelector('#design-panel-ambient-busy:checked')),
       }));
       await ctx.close();
 
@@ -623,20 +622,18 @@ try {
         before.theme === 'indigo' &&
         afterToggle.theme === 'phosphor' &&
         afterToggle.lsTheme === 'phosphor' &&
-        afterToggle.lsAmbient === 'busy' &&
         afterReload.mode === 'hydrate' &&
         afterReload.rec === 0 &&
         afterReload.theme === 'phosphor' &&
-        afterReload.themeChecked &&
-        afterReload.ambientChecked &&
+        checked &&
         tierRes.mode === 'render' &&
         tierRes.tier === 'mid' &&
         errs.consoleErrors.length === 0 &&
         errs.pageErrors.length === 0;
       R.ok(
         okUi,
-        `post-hydration UI theme toggle (indigo→phosphor) + Ambient knob (calm→busy) persist across reload, and ?tier=mid stamps data-tier="mid"`,
-        okUi ? '' : JSON.stringify({ before, afterToggle, afterReload, tierRes, errs }),
+        `a colour chosen in the map after hydration (indigo→phosphor) stands after a reload, there too, and ?tier=mid stamps data-tier="mid"`,
+        okUi ? '' : JSON.stringify({ before, afterToggle, checked, afterReload, tierRes, errs }),
       );
     }
   }
@@ -644,7 +641,7 @@ try {
   /* ═══════════════════════════════════════════════════════════════════════
    * §2 · Node reuse — pre-boot tagged heading stays the exact same DOM node
    * ═══════════════════════════════════════════════════════════════════════ */
-  R.group('── 2 · node reuse (all 27 routes at 1440) ──');
+  R.group('── 2 · node reuse (all 28 routes at 1440) ──');
   {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     await installApiMocks(ctx);
@@ -669,7 +666,7 @@ try {
     const failures = [];
     for (const route of PRERENDER_ROUTES) {
       await page.goto(BASE + route, { waitUntil: 'load' });
-      await waitBootSettled(page, route, { waitDecided: route === '/' });
+      await waitBootSettled(page, route);
       const res = await page.evaluate(() => {
         const h = document.querySelector('main#main h1, main#main h2');
         return {
@@ -686,15 +683,15 @@ try {
     await ctx.close();
     R.ok(
       failures.length === 0,
-      `heading DOM node tagged before module boot survived hydration on all ${PRERENDER_ROUTES.length}/27 routes`,
+      `heading DOM node tagged before module boot survived hydration on all ${PRERENDER_ROUTES.length}/28 routes`,
       failures.length ? failures.slice(0, 10).join('\n  ') : '',
     );
   }
 
   /* ═══════════════════════════════════════════════════════════════════════
-   * §3 · DOM equality — hydrated #root === forced createRoot #root (all 27 routes)
+   * §3 · DOM equality — hydrated #root === forced createRoot #root (all 28 routes)
    * ═══════════════════════════════════════════════════════════════════════ */
-  R.group('── 3 · DOM equality: hydrateRoot vs forced createRoot (27 routes at 1440) ──');
+  R.group('── 3 · DOM equality: hydrateRoot vs forced createRoot (28 routes at 1440) ──');
 
   async function measureDomPair(route, { tamperAttr = false, swapAriaRef = false } = {}) {
     const loadOne = async (forceRender) => {
@@ -757,7 +754,9 @@ try {
       const gotNetwork = page.waitForResponse((r) => r.url().includes('/api/xmr/network'), { timeout: 5_000 }).catch(() => null);
       await page.goto(BASE + route, { waitUntil: 'load' });
       await Promise.all([gotMempool, gotNetwork]);
-      await waitBootSettled(page, route, { waitDecided: true });
+      await waitBootSettled(page, route);
+      // A page that brings no words has them from the Tree's record. They are whole once its stage says how it stands.
+      if (route === RT.FUTURE_TREE) await page.waitForSelector('.t-stage[data-app]', { timeout: 10_000 }).catch(() => {});
       await page.waitForLoadState('networkidle', { timeout: 2_500 }).catch(() => {});
       await page.waitForFunction(() => !document.querySelector('.sk-veil'), { timeout: 3_000 }).catch(() => {});
       if (route === RT.LIVE_NETWORK && !folderAt(route)) {
@@ -805,7 +804,7 @@ try {
     }
     R.ok(
       mismatches.length === 0,
-      `serialized #root subtree after hydration equals forced createRoot on all ${PRERENDER_ROUTES.length}/27 routes`,
+      `serialized #root subtree after hydration equals forced createRoot on all ${PRERENDER_ROUTES.length}/28 routes`,
       mismatches.length ? mismatches.slice(0, 5).join('\n') : '',
     );
   }
@@ -1073,22 +1072,6 @@ try {
         JSON.stringify(got));
     }
     {
-      // The page's script is there and that of the cold boot is not: React waits for it before the router's address goes through the page.
-      const got = await early(1440, RT.FUTURE, [UPDATES, 'src/coldboot/ColdBoot.tsx'], async ({ page, release, rest, scroll, follow, back, told }) => {
-        await scroll(200);
-        const { from: first } = await follow('#story');
-        release[0]();
-        await page.waitForFunction(() => window.__XMR_NAV_DEBUG__, null, { polling: 50 });
-        await scroll(4000);
-        const { from: second, to: sources } = await follow('#sources');
-        release[1]();
-        return { knows: await told(), sources, stands: await rest(), second, back: await back(), first, start: await back() };
-      });
-      R.ok(got.kept === 'hydrate,0,0' && got.knows && near(got.sources, got.stands) && near(got.second, got.back) && near(got.first, got.start),
-        `one link before that and one after it, with the cold boot's script still to come: it stands at the second's target (${got.stands} of ${got.sources}), and Back leads to where each was followed (${got.back} of ${got.second}, ${got.start} of ${got.first})`,
-        JSON.stringify(got));
-    }
-    {
       // The page is loaded again, and the entry before is another page: that one is the router's to show, and it does so at once.
       const got = await early(1440, RT.FUTURE, [UPDATES], async ({ page, back }) => {
         const title = () => page.evaluate(() => document.getElementById('page-title')?.textContent);
@@ -1104,9 +1087,9 @@ try {
   }
 
   /* ═══════════════════════════════════════════════════════════════════════
-   * §4b · Preload timing on hydrate path (≤150 ms of __XMR_BOOT__.at)
+   * §4b · Preload timing on hydrate path (≤80 ms of __XMR_BOOT__.at)
    * ═══════════════════════════════════════════════════════════════════════ */
-  R.group('── 4b · chunk preload timing on hydrate path (≤150 ms of __XMR_BOOT__.at) ──');
+  R.group(`── 4b · chunk preload timing on hydrate path (≤${SOON} ms of __XMR_BOOT__.at) ──`);
 
   async function measureChunkPreload(route, moduleIds, { disablePreload = false } = {}) {
     const chunkFiles = moduleIds.map((m) => ({ moduleId: m, file: chunkFileFor(m) }));
@@ -1182,13 +1165,13 @@ try {
         res.consoleErrors.length === 0 &&
         res.pageErrors.length === 0 &&
         res.entries.length === t.modules.length &&
-        res.entries.every((e) => e.startTime !== null && e.delta !== null && e.delta <= 150);
+        res.entries.every((e) => e.startTime !== null && e.delta !== null && e.delta <= SOON);
       const summary = res.entries
         .map((e) => `${e.file.replace(/^assets\//, '')} ${e.delta === null ? 'null' : `${e.delta >= 0 ? '+' : ''}${e.delta.toFixed(1)}ms`}`)
         .join(', ');
       R.ok(
         allFast,
-        `${t.route}: chunk fetch started ≤150 ms of __XMR_BOOT__.at (${summary})`,
+        `${t.route}: chunk fetch started ≤${SOON} ms of __XMR_BOOT__.at (${summary})`,
         allFast ? '' : JSON.stringify(res),
       );
     }
@@ -1212,7 +1195,7 @@ try {
         url: `${RT.FUTURE_PROTOCOL}?p=fcmp`,
         expectMode: 'render',
         checkContent: async (page) =>
-          page.evaluate(() => /FCMP/i.test(document.querySelector('#page-title')?.textContent || '')),
+          page.evaluate(() => Boolean(document.querySelector('main#main .p-fcmp h1#page-title'))),
       },
       {
         label: '/live/mempool/ (trailing slash) hydrates when serve-dist serves dist/live/mempool/index.html',
@@ -1440,7 +1423,7 @@ try {
     }
 
     // Control 6: disable preloadCurrentRoute (__XMR_NO_PRELOAD__ = true) on /future
-    //            under Slow-4G + 6× CPU → FuturePage chunk start exceeds 150 ms (§4b goes RED).
+    //            under Slow-4G + 6× CPU → FuturePage chunk start exceeds SOON (§4b goes RED).
     {
       const res = await measureChunkPreload(RT.FUTURE, ['src/pages/FuturePage.tsx'], { disablePreload: true });
       const delta = res.entries?.[0]?.delta ?? null;
@@ -1448,10 +1431,10 @@ try {
         !res.error &&
         res.mode === 'hydrate' &&
         delta !== null &&
-        delta > 150;
+        delta > SOON;
       R.ok(
         caught,
-        `CONTROL 6: disabling preloadCurrentRoute delays FuturePage chunk past 150 ms (delta=${delta === null ? 'null' : `+${delta.toFixed(1)}ms`} > 150ms)`,
+        `CONTROL 6: disabling preloadCurrentRoute delays FuturePage chunk past ${SOON} ms (delta=${delta === null ? 'null' : `+${delta.toFixed(1)}ms`} > ${SOON}ms)`,
         `got ${JSON.stringify(res)}`,
       );
     }

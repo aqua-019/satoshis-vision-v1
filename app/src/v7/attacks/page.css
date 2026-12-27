@@ -18,7 +18,7 @@
 .p-attacks .fx.op { color: #FF8A7C; }
 
 /* the ten to pick from */
-.p-attacks .alist { position: absolute; right: 28px; top: 40px; width: 292px; display: grid; gap: 3px; }
+.p-attacks .alist { position: absolute; right: 28px; top: 54px; width: 292px; display: grid; gap: 3px; }
 .p-attacks .alist button { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 10px; align-items: baseline; padding: 10px 12px; border-radius: 9px; font: 500 15px/1.3 var(--sans); text-align: left; color: var(--mut); background: rgba(8, 8, 10, .45); transition: background .2s; }
 .p-attacks .alist .num { font-size: 12.5px; color: var(--low); }
 .p-attacks .alist button:hover { color: var(--tx); background: rgba(30, 26, 18, .75); }

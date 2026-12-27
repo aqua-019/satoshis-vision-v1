@@ -66,7 +66,7 @@
 }
 /* without scripts a name leads to its card and a card to its name, and what was picked shows itself */
 @media (scripting: none) {
-  .p-peers .htag { scroll-margin-top: 55vh; }
+  .p-peers .htag { scroll-margin-top: calc(55vh - var(--stick, 0px)); }
   .p-peers .htag:target b { color: var(--c); }
   .p-peers .peers9 li { scroll-margin: 16px; }
   .p-peers .peers9 li:target { outline: 2px solid var(--c); outline-offset: 2px; }

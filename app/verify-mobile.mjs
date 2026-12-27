@@ -28,38 +28,32 @@
  *   §0  the build under test is this tree's build
  *   §1  the 12px type floor — 14 routes, NO class exemptions        ← headline
  *   §2  horizontal overflow, by a metric that can actually move
- *   §3  BottomTabBar — present, six targets, each ≥40×40
- *   §4  the fixed bar does not occlude the end of the page
- *   §5  every route serves the same, version-free document title
+ *   §3  the bar of five words, and what the header has, each ≥44×44
+ *   §4  the bar does not cover the end of the page
+ *   §5  no route serves a document title with a version in it
  *   §6  SVG text in RENDERED space
  *   §7  the mempool page reflows and does not pan
  *   §8  320×568 — the narrowest phone still in service
  *   §9  the peers page's `our brief` control is a real 44px target
+ *   §10 every page in two presses, by the bar and by the map
  */
 import { chromium, webkit } from 'playwright';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join, dirname } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
 import { coldBootOffBrowser } from './verify-lib.mjs';
 import { makeReporter } from './verify-reporter.mjs';
 import { ROUTES } from './scripts/routes.mjs';
 import { oldPage } from './scripts/folders.mjs';
+import { HOME, NAV_IA, PAGES } from './src/nav/ia.ts';
 
 const BASE = process.env.VERIFY_BASE || 'http://localhost:4173';
 const FLOOR = 12;          // px. The whole point of the file.
 const EPS = 0.01;          // computed sizes are floats; 11.999 is 12.
-const TAB_MIN = 40;        // px. Minimum comfortable touch target.
-/* 44, not 40, and the two are different claims. TAB_MIN is this file's own
- * comfort floor for the six tab-bar items, chosen before there was a standard
- * to point at. TAP_MIN is WCAG 2.2 AA 2.5.5 Target Size (Minimum), which is
- * 24 CSS px as a bare conformance floor and 44 under the AAA 2.5.5 that every
- * platform HIG has independently converged on. §9 asserts the higher one
- * because the control it guards has a DESTRUCTIVE near-miss — see there. */
+/* WCAG 2.2 asks for 24 CSS px at AA and for 44 at AAA, and 44 is what every
+ * platform's own guide has converged on. */
 const TAP_MIN = 44;
 const PHONE = { width: 390, height: 844 };
 const NARROW = { width: 320, height: 568 };
 
-const __dirname = dirname(fileURLToPath(import.meta.url));
 const R = makeReporter('verify-mobile');
 
 /* Prefer WebKit (the mobile-Safari engine) and fall back to Chromium: some
@@ -86,16 +80,16 @@ try {
 }
 R.info(`engine: ${engine}`);
 
-/* Cold-boot bypass. ROUTES[0] is '/', where ColdBoot mounts, and the splash is
- * `position:fixed; inset:0` over an opaque floor — without this, every '/' row
- * below would describe the SPLASH rather than the route. `verify-coldboot-live`
+/* Cold-boot bypass. ROUTES[0] is '/', where a first visit begins with the boot
+ * and the page is dimmed under it — without this, every '/' row below would
+ * describe the BOOT rather than the route. `verify-coldboot-live`
  * audits this contract across every wired gate that reaches '/'. */
 await coldBootOffBrowser(browser);
 
 const phone = async (vp) => {
   const ctx = await browser.newContext({
     viewport: vp,
-    hasTouch: true,        // the tab bar and the ⌘K→search swap are pointer-driven
+    hasTouch: true,        // the bar, the row and the map are pressed with a thumb
     isMobile: engine === 'chromium' ? true : undefined,
     deviceScaleFactor: 2,
   });
@@ -288,79 +282,55 @@ R.group('§2 · horizontal overflow at 390px');
   }
 }
 
-// ═══ §3 · BottomTabBar ═════════════════════════════════════════════════════
-R.group('§3 · BottomTabBar — present on every route, five targets, each ≥40×40');
+// ═══ §3, §4 · the bar, the header, and the end of the page above the bar ════
 {
-  let bad = [];
-  let smallest = Infinity;
+  const small = [], covered = [];
+  let least = Infinity, parts = 0;
   for (const route of ROUTES) {
     await page.goto(BASE + route, { waitUntil: 'networkidle' });
-    await page.waitForTimeout(150);
-    const t = await page.evaluate((min) => {
-      const bar = document.querySelector('.tabbar');
-      if (!bar) return { present: false };
-      const cs = getComputedStyle(bar);
-      const items = [...bar.querySelectorAll('a,button')];
-      const boxes = items.map((i) => { const b = i.getBoundingClientRect(); return { w: +b.width.toFixed(1), h: +b.height.toFixed(1), label: (i.textContent || '').trim().slice(0, 12) }; });
-      return {
-        present: true,
-        visible: cs.display !== 'none' && cs.visibility !== 'hidden',
-        n: items.length,
-        small: boxes.filter((b) => b.w < min || b.h < min),
-        min: boxes.length ? Math.min(...boxes.map((b) => Math.min(b.w, b.h))) : null,
-      };
-    }, TAB_MIN);
-    if (!t.present || !t.visible) { bad.push(`${route}: tab bar ${t.present ? 'hidden' : 'absent'}`); continue; }
-    if (t.n !== 5) bad.push(`${route}: ${t.n} items, expected 5`);
-    if (t.small.length) bad.push(`${route}: ${t.small.length} target(s) under ${TAB_MIN}px — ${t.small.map((s) => `${s.label} ${s.w}×${s.h}`).join(', ')}`);
-    if (t.min != null) smallest = Math.min(smallest, t.min);
-  }
-  R.ok(bad.length === 0,
-    `.tabbar is visible with 5 targets ≥${TAB_MIN}×${TAB_MIN} on all ${ROUTES.length} routes (smallest side measured: ${smallest === Infinity ? 'n/a' : smallest + 'px'})`,
-    bad.slice(0, 6).join('\n     '));
-}
-
-// ═══ §4 · the fixed bar does not occlude the end of the page ═══════════════
-R.group('§4 · bottom clearance');
-{
-  let bad = [];
-  for (const route of ROUTES) {
-    await page.goto(BASE + route, { waitUntil: 'networkidle' });
-    await page.waitForTimeout(150);
-    const m = await page.evaluate(() => {
-      const bar = document.querySelector('.tabbar');
-      const main = document.querySelector('main.main');
-      if (!bar || !main) return null;
-      return {
-        barH: +bar.getBoundingClientRect().height.toFixed(1),
-        padBottom: parseFloat(getComputedStyle(main).paddingBottom) || 0,
-      };
+    const t = await page.evaluate(() => {
+      const shown = (sel) => [...document.querySelectorAll(sel)].filter((e) => e.checkVisibility()).map((e) => { const b = e.getBoundingClientRect(); return [e.textContent.trim(), +b.width.toFixed(1), +b.height.toFixed(1)]; });
+      return { bar: shown('.n-bar a'), head: shown('.n-head :is(a, button)') };
     });
-    if (!m) { bad.push(`${route}: no .tabbar or main.main`); continue; }
-    if (m.padBottom < m.barH) bad.push(`${route}: main padding-bottom ${m.padBottom}px < tab bar ${m.barH}px`);
+    if (t.bar.length !== 5 || t.head.length < 2) small.push(`${route}: ${t.bar.length} words in the bar, ${t.head.length} targets in the header`);
+    for (const [name, w, h] of [...t.bar, ...t.head]) { least = Math.min(least, w, h); if (Math.min(w, h) < TAP_MIN) small.push(`${route}: ${name} ${w}×${h}`); }
+
+    // To the very end, however much of the page gets its size only when it is near
+    const end = await page.evaluate(async () => {
+      for (let at = -1, same = 0, i = 0; same < 8 && i < 400; i++) {
+        window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' });
+        await new Promise(requestAnimationFrame);
+        [at, same] = scrollY === at ? [at, same + 1] : [scrollY, 0];
+      }
+      const bar = document.querySelector('.n-bar').getBoundingClientRect().top;
+      return [...document.querySelectorAll('.n-foot > *')].filter((e) => e.checkVisibility()).map((e) => [e.textContent.trim(), +(bar - e.getBoundingClientRect().bottom).toFixed(1)]);
+    });
+    parts += end.length;
+    for (const [words, room] of end) if (room < 0) covered.push(`${route}: "${words}" ends ${-room}px behind the bar`);
+    if (!end.length) covered.push(`${route}: no foot`);
   }
-  R.ok(bad.length === 0,
-    `main.main reserves at least the tab bar's height on all ${ROUTES.length} routes`,
-    bad.slice(0, 6).join('\n     '));
+  R.group(`§3 · the bar and the header — on every route, each target ≥${TAP_MIN}×${TAP_MIN}`);
+  R.ok(small.length === 0,
+    `the bar has its five words on all ${ROUTES.length} routes, and nothing to press there or in the header is under ${TAP_MIN}px (smallest side measured: ${least}px)`,
+    small.slice(0, 6).join('\n     '));
+  R.group('§4 · the end of the page');
+  R.ok(covered.length === 0, `at the end of all ${ROUTES.length} routes the foot stands above the bar (${parts} parts)`, covered.slice(0, 6).join('\n     '));
 }
 
 // ═══ §5 · document title ═══════════════════════════════════════════════════
 R.group('§5 · served document title');
 {
-  const distinct = [...new Set(titles.map(([, t]) => t))];
   R.ok(titles.length === ROUTES.length, `collected a title from all ${ROUTES.length} routes (${titles.length})`);
-  R.ok(distinct.length === 1,
-    `every route serves the SAME title — ${JSON.stringify(distinct[0])}`,
-    distinct.length > 1 ? distinct.map((t) => JSON.stringify(t)).join('\n     ') : '');
   /* p4·01 de-versioned the shell title after it shipped "v5.0" for ~25 PRs on
    * all fourteen prerendered files. verify-releases pins that in SOURCE; this
    * is the same claim about what is actually SERVED, which is a different fact
-   * and the one a reader meets. */
-  const bad = distinct.filter((t) => /\bv\d+(?:\.\d+)*\b|#\d+/i.test(t || ''));
-  R.ok(bad.length === 0, 'the served title carries no version claim',
-    bad.map((t) => JSON.stringify(t)).join(', '));
-  R.ok((distinct[0] || '').includes('xmr.irish'),
-    'the served title still names the site (positive control for the check above)');
+   * and the one a reader meets. That each page has a title of its own is
+   * verify-p-heads. */
+  const list = (some) => some.map(([route, t]) => `${route}: ${JSON.stringify(t)}`).join('\n     ');
+  const bad = titles.filter(([, t]) => /\bv\d+(?:\.\d+)*\b|#\d+/i.test(t));
+  R.ok(bad.length === 0, 'no served title carries a version claim', list(bad));
+  const nameless = titles.filter(([, t]) => !/xmr\.irish/i.test(t));
+  R.ok(nameless.length === 0, 'and each names the site (positive control for the check above)', list(nameless));
 }
 
 // ═══ §6 · SVG text, in RENDERED space ══════════════════════════════════════
@@ -409,11 +379,12 @@ R.group('§6 · SVG text in rendered space');
 
 // ═══ §7 · the mempool page reflows ═════════════════════════════════════════
 /* Its cells stand in one column, and it hides what is too wide, so its own
- * overflow is what is measured. */
+ * overflow is what is measured. The door and the foot stand beside them and go
+ * to the window's edges: §2 looks at those. */
 R.group('§7 · the mempool page reflows');
 {
   await page.goto(BASE + '/live/mempool', { waitUntil: 'networkidle' });
-  const c = await page.$eval('[data-mm-root]', (el) => ({
+  const c = await page.$eval('.mm-main', (el) => ({
     clientW: el.clientWidth, scrollW: el.scrollWidth,
     lefts: new Set([...el.querySelectorAll('.mm-cell')].map((e) => Math.round(e.getBoundingClientRect().left))).size,
   }));
@@ -423,7 +394,7 @@ R.group('§7 · the mempool page reflows');
 await pctx.close();
 
 // ═══ §8 · 320×568 ═════════════════════════════════════════════════════════
-/* The narrowest phone still in service. The TYPE FLOOR and the TAB BAR are
+/* The narrowest phone still in service. The TYPE FLOOR and the BAR are
  * asserted flat here, because they measured clean. OVERFLOW is BOUNDED rather
  * than asserted, and the reason is a measurement rather than a preference.
  *
@@ -465,11 +436,11 @@ R.group(`§8 · ${NARROW.width}×${NARROW.height} — the narrowest phone`);
     floor320 += (await np.evaluate(WALK_SMALL, [FLOOR, EPS])).length;
     const w = await np.evaluate(WALK_WIDE, 2);
     if (w.length) wide320.push({ route, n: w.length, sample: w[0] });
-    const n = await np.evaluate(() => { const b = document.querySelector('.tabbar'); return b ? b.querySelectorAll('a,button').length : -1; });
+    const n = await np.$$eval('.n-bar a', (all) => all.filter((a) => a.checkVisibility()).length);
     if (n !== 5) tab320.push(`${route}: ${n}`);
   }
   R.ok(floor320 === 0, `no visible text below ${FLOOR}px at ${NARROW.width}px (${floor320})`);
-  R.ok(tab320.length === 0, `five tab targets at ${NARROW.width}px`, tab320.join(', '));
+  R.ok(tab320.length === 0, `five words in the bar at ${NARROW.width}px`, tab320.join(', '));
 
   const unexpected = wide320.filter((o) => o.route !== KNOWN_320_ROUTE);
   R.ok(unexpected.length === 0,
@@ -589,206 +560,49 @@ if (oldPage('/operate/peers', '§9: each card has one control for its brief, 44 
 }
 
 
-/* ═══ §10 · EVERY IA DESTINATION IS REACHABLE FROM THE TAB BAR ══════════════
- * p4·M9b. The tab bar navigates each tab to `section.cols[0].items[0].p`, and
- * NavTop.tsx recorded that as replacing a drawer holding "the same 6
- * destinations". It did not hold 6. MEASURED on the base at 390×844, against
- * the RENDERED page rather than the source — the six landings read off
- * `a.tabbar-item`, then every IA item's pathname checked for a VISIBLE
- * affordance on the page its own section's tab lands on:
- *
- *     27 distinct pathnames across the IA's 68 items
- *      6 are tab landings                                        1 tap
- *     10 are the /monero chapters and /learn tabs, which their
- *        landing page renders as BUTTONS, not anchors            2 taps
- *     11 had no affordance on any landing page at all            UNREACHABLE
- *
- * That anchors-vs-buttons split is why this is asserted through TAPS rather
- * than through hrefs: an href sweep reports those ten unreachable, and did.
- *
- * THE LIST IS DERIVED, NEVER TYPED. `src/nav/ia.ts` is importable under bare
- * Node — verify-ia.mjs §7 already does it, and nav/registries.mjs exists to
- * make that work — so a seventh section, or a nineteenth route, moves this
- * gate's subject on its own. A hand-copied array here would be the defect
- * verify-reduce.mjs:70 records against itself.
- *
- * WHAT IT DOES NOT ASSERT: that two taps is the RIGHT number, or that the
- * sheet is well composed. It asserts reachability, which is the property that
- * was silently false. */
-R.group('§10 · every IA & prerendered destination is reachable in ≤2 taps');
+/* ═══ §10 · EVERY PAGE IN TWO PRESSES ══════════════════════════════════════
+ * By the bar: a word opens the first page of its list, and the row there has
+ * the others. The foot has the site's own three, and the mark leads Home. By
+ * the map: `All pages`, and any of them. Each is pressed with a thumb, and the
+ * list is `ia.ts`, as the header has it. */
+R.group('§10 · every page in two presses, by the bar and by the map');
+for (const vp of [PHONE, NARROW]) {
+  const { ctx, page: p } = await phone(vp);
+  await p.goto(`${BASE}/about/terms`, { waitUntil: 'networkidle' });
+  /** Where each of these leads that can be brought into view and pressed there, or what is wrong with it. */
+  const pressable = (sel) => p.$$eval(sel, (all, min) => all.filter((a) => a.checkVisibility()).map((a) => {
+    a.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'instant' });
+    const b = a.getBoundingClientRect(), on = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2);
+    return Math.min(b.width, b.height) < min ? `${a.textContent}: ${b.width.toFixed()}×${b.height.toFixed()}` : a.contains(on) ? a.getAttribute('href') : `${a.textContent}: behind ${on?.className}`;
+  }), TAP_MIN);
+  const at = (path) => p.waitForFunction((to) => location.pathname + location.search === to, path, { timeout: 8000 });
+  const reached = [...await pressable('.n-mark'), ...await pressable('.n-foot > a[href^="/about/"]:not([href*="#"])')];
+  for (const word of NAV_IA) {
+    await p.locator('.n-bar a', { hasText: word.label }).tap();
+    await at(word.path);
+    await p.waitForSelector(`.n-row[aria-label="${word.label}"]`);
+    reached.push(...await pressable('.n-row a'));
+  }
+  const want = [HOME, ...PAGES].map((x) => x.p), missing = want.filter((x) => !reached.includes(x)), other = reached.filter((x) => !want.includes(x));
+  R.ok(missing.length === 0 && other.length === 0, `10a [${vp.width}] · Home and all ${PAGES.length} pages, by the bar and the row, the foot and the mark`,
+    `not reached: ${missing.join(', ') || 'none'} · other: ${other.join(', ') || 'none'}`);
+  const last = NAV_IA.at(-1).cols.at(-1).items.at(-1);
+  await p.locator('.n-row a').last().tap();
+  R.ok(await at(last.p).then(() => true, () => false), `10b [${vp.width}] · and the last name of a row opens its page (${last.l})`);
+
+  await p.getByRole('button', { name: 'All pages' }).tap();
+  await p.getByRole('dialog', { name: 'All pages' }).waitFor();
+  const map = await pressable('.ap a'), first = PAGES[0];
+  R.ok(map.join() === PAGES.map((x) => x.p).join(), `10c [${vp.width}] · the map has all ${PAGES.length}, in reading order`, map.filter((x) => !want.includes(x)).join(' | '));
+  await p.locator(`.ap a[href="${first.p}"]`).tap();
+  R.ok(await at(first.p).then(() => p.getByRole('dialog').waitFor({ state: 'detached' })).then(() => true, () => false), `10d [${vp.width}] · and one of them opens (${first.l})`);
+  await ctx.close();
+}
 {
-  const iaMod = await import(pathToFileURL(join(__dirname, 'src', 'nav', 'ia.ts')).href);
-  const regMod = await import(pathToFileURL(join(__dirname, 'src', 'nav', 'registries.mjs')).href);
-  const IA = iaMod.IA;
-  const NAV_IA = iaMod.NAV_IA;
-  R.ok(Array.isArray(NAV_IA) && NAV_IA.length === 5 && Array.isArray(IA) && IA.length === 6,
-    `10a · ia.ts exports 5 NAV_IA tabs and 6 IA sections incl. footer About (got NAV_IA=${NAV_IA?.length}, IA=${IA?.length})`);
-
-  const tabItems = NAV_IA.flatMap((sec, si) =>
-    sec.cols.length === 0
-      ? [{ sec: sec.key, si, label: sec.label, p: sec.path, direct: true }]
-      : sec.cols.flatMap((c) => c.items.map((it) => ({ sec: sec.key, si, label: it.l, p: it.p, direct: false }))));
-  R.ok(tabItems.length >= 50,
-    `10b · NAV_IA declares ${tabItems.length} tab-bar destinations across all columns`);
-
-  const allPrerendered = [
-    ...ROUTES,
-    ...regMod.MONERO_TABS.filter((t) => t.id !== 'overview').map((t) => `/monero/${t.id}`),
-    ...regMod.EDU_TABS.filter((t) => t.id !== 'journey').map((t) => `/learn/${t.id}`),
-  ];
-
-  // Known multi-column menu tab for sheet tap-floor + reduced-motion checks (Learn, index 2)
-  const sheetIdx = NAV_IA.findIndex((s) => s.key === 'learn');
-  const learnRows = NAV_IA[sheetIdx].cols.reduce((n, c) => n + c.items.length, 0);
-
-  for (const vp of [PHONE, NARROW]) {
-    const tag = `${vp.width}×${vp.height}`;
-    const { ctx, page: p } = await phone(vp);
-    await p.goto(`${BASE}/live/mempool`, { waitUntil: 'networkidle' });
-    await p.waitForSelector('a.tabbar-item', { timeout: 15000 });
-
-    const tabs = await p.locator('a.tabbar-item').count();
-    R.ok(tabs === 5, `10c [${tag}] · five tab targets (got ${tabs})`);
-
-    const rows = [];
-    const reachablePaths = new Set();
-
-    // 1-tap brand (/) and persistent footer (/about/sources, /about/site, /about/terms)
-    const chromeLinks = await p.evaluate(() => {
-      const vis = (el) => { const b = el.getBoundingClientRect(); return b.width > 0 && b.height > 0; };
-      const brand = document.querySelector('a.brand');
-      const footer = [...document.querySelectorAll('.footer-tele a[href]')]
-        .filter(vis)
-        .map((a) => a.getAttribute('href'));
-      return {
-        brandHref: brand && vis(brand) ? brand.getAttribute('href') : null,
-        footer,
-      };
-    });
-    if (chromeLinks.brandHref) reachablePaths.add(chromeLinks.brandHref);
-    for (const fh of chromeLinks.footer) reachablePaths.add(fh);
-    for (const aboutPath of ['/about/sources', '/about/site', '/about/terms']) {
-      R.ok(chromeLinks.footer.includes(aboutPath),
-        `10c2 [${tag}] · persistent footer offers visible 1-tap anchor to ${aboutPath}`);
-    }
-    // the tab bar stands before the end of the page: what is down there must be above it
-    const bar = await p.evaluate(() => {
-      window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' });
-      return [...document.querySelectorAll('.footer-tele > span')].map((e) => {
-        const b = e.getBoundingClientRect();
-        return [e.textContent.trim(), e.contains(document.elementFromPoint(b.x + b.width / 2, b.bottom - 1))];
-      });
-    });
-    await p.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
-    const hidden = bar.filter(([, on]) => !on).map(([words]) => words);
-    R.ok(bar.length === 9 && hidden.length === 0,
-      `10c3 [${tag}] · at the end of the mempool page all ${bar.length} parts of its bottom bar stand above the tab bar (${hidden.length} behind it: ${hidden.join(', ') || 'none'})`);
-
-    for (let si = 0; si < NAV_IA.length; si++) {
-      const sec = NAV_IA[si];
-      const mine = tabItems.filter((it) => it.si === si);
-      if (sec.cols.length === 0) {
-        // Direct link tab (Mempool): start from `/` and verify 1-tap navigation with no sheet
-        await p.goto(`${BASE}/`, { waitUntil: 'networkidle' });
-        await p.waitForSelector('a.tabbar-item', { timeout: 15000 });
-        await p.locator('a.tabbar-item').nth(si).click();
-        await p.waitForFunction((want) => location.pathname === want, sec.path, { timeout: 8000 }).catch(() => {});
-        const state = await p.evaluate(() => ({
-          path: location.pathname,
-          dialogs: document.querySelectorAll('[role="dialog"]').length,
-        }));
-        const okDirect = state.path === sec.path && state.dialogs === 0;
-        for (const it of mine) {
-          rows.push({ ...it, taps: okDirect ? 1 : null, why: okDirect ? 'direct' : `landed ${state.path}, dialogs=${state.dialogs}` });
-          if (okDirect) reachablePaths.add(it.p);
-        }
-        continue;
-      }
-      // Menu tab: tap 1 opens SectionSheet, tap 2 reaches any leaf
-      await p.goto(`${BASE}/live/mempool`, { waitUntil: 'networkidle' });
-      await p.waitForSelector('a.tabbar-item', { timeout: 15000 });
-      await p.locator('a.tabbar-item').nth(si).click();
-      let opened = true;
-      await p.waitForSelector('[role="dialog"] .sheet-item', { timeout: 6000 }).catch(() => { opened = false; });
-      if (!opened) {
-        for (const it of mine) rows.push({ ...it, taps: null, why: 'no sheet' });
-        continue;
-      }
-      const offered = await p.evaluate(() =>
-        [...document.querySelectorAll('[role="dialog"] .sheet-item')]
-          .filter((a) => { const b = a.getBoundingClientRect(); return b.width > 0 && b.height > 0; })
-          .map((a) => a.getAttribute('href')));
-      for (const it of mine) {
-        const hit = offered.includes(it.p);
-        rows.push({ ...it, taps: hit ? 2 : null, why: 'not in sheet' });
-        if (hit) reachablePaths.add(it.p.split('?')[0].split('#')[0]);
-      }
-    }
-
-    const unreachable = rows.filter((r) => r.taps === null);
-    R.ok(unreachable.length === 0,
-      `10d [${tag}] · all ${rows.length} tab-bar IA items reachable in ≤2 taps (${unreachable.length} not: ${unreachable.slice(0, 12).map((u) => u.label).join(', ') || 'none'})`,
-      rows.map((r) => `${r.taps ?? 'UNREACHABLE'}  ${r.label}  ${r.p}`).join('\n'));
-
-    const missingPrerendered = allPrerendered.filter((r) => !reachablePaths.has(r));
-    R.ok(missingPrerendered.length === 0 && allPrerendered.length === 27,
-      `10d2 [${tag}] · all 27 prerendered routes reachable in ≤2 taps (${missingPrerendered.length} missing: ${missingPrerendered.join(', ') || 'none'})`);
-
-    await p.goto(`${BASE}/live/mempool`, { waitUntil: 'networkidle' });
-    await p.waitForSelector('a.tabbar-item', { timeout: 15000 });
-    await p.locator('a.tabbar-item').nth(sheetIdx).click();
-    await p.waitForSelector('[role="dialog"] .sheet-item', { timeout: 6000 });
-    const sheetRows = await p.evaluate((min) => {
-      const rows = [...document.querySelectorAll('[role="dialog"] .sheet-item')];
-      const boxes = rows.map((r) => r.getBoundingClientRect());
-      return {
-        n: rows.length,
-        short: boxes.filter((b) => b.height < min - 0.5).length,
-        smallest: boxes.length ? Math.round(Math.min(...boxes.map((b) => b.height)) * 10) / 10 : null,
-      };
-    }, TAP_MIN);
-    R.ok(sheetRows.n >= 3,
-      `10f [${tag}] · the open sheet renders ${sheetRows.n} rows — the floor for the check below`);
-    R.ok(sheetRows.n >= 3 && sheetRows.short === 0,
-      `10g [${tag}] · every sheet row is at least ${TAP_MIN}px tall (${sheetRows.short} under; smallest ${sheetRows.smallest}px)`);
-
-    const ghost = rows.some((r) => r.p === '/there/is/no/such/route');
-    R.ok(ghost === false,
-      `10e [${tag}] · the same reader reports a route the IA does not declare as absent — so 10d is reading the sheet, not passing vacuously`);
-
-    await ctx.close();
-  }
-
-  for (const [pref, wantRunning] of [['reduce', 0], ['no-preference', null]]) {
-    const ctx = await browser.newContext({
-      viewport: PHONE, hasTouch: true,
-      isMobile: engine === 'chromium' ? true : undefined,
-      deviceScaleFactor: 2, reducedMotion: pref,
-    });
-    const p = await ctx.newPage();
-    await p.goto(`${BASE}/live/mempool`, { waitUntil: 'networkidle' });
-    await p.waitForSelector('a.tabbar-item', { timeout: 15000 });
-    await p.locator('a.tabbar-item').nth(sheetIdx).click();
-    await p.waitForSelector('[role="dialog"] .sheet-item', { timeout: 6000 });
-    const m = await p.evaluate(() => {
-      const veil = document.querySelector('.v6-modal-veil');
-      const box = document.querySelector('.v6-modal');
-      const anims = [...veil.getAnimations(), ...box.getAnimations()];
-      return {
-        running: anims.filter((a) => a.playState === 'running').length,
-        rows: document.querySelectorAll('[role="dialog"] .sheet-item').length,
-        smil: document.querySelectorAll('[role="dialog"] animate, [role="dialog"] animateTransform').length,
-        chars: (document.querySelector('[role="dialog"]').textContent || '').replace(/\s+/g, ' ').length,
-      };
-    });
-    if (wantRunning === 0) {
-      R.ok(m.running === 0 && m.smil === 0,
-        `10h · under prefers-reduced-motion the sheet runs no animation and renders no SMIL (${m.running} running, ${m.smil} SMIL)`);
-    }
-    R.ok(m.rows === learnRows && m.chars > 200,
-      `10i [${pref}] · and it still offers the whole section (${m.rows} rows === ${learnRows}, ${m.chars} chars) — "no motion" must not be satisfied by rendering nothing`);
-    await ctx.close();
-  }
+  const { MONERO_TABS } = await import('./src/pages/monero/tabs.ts'), { EDU_TABS } = await import('./src/pages/_education/tabs.ts');
+  const files = [...ROUTES, ...MONERO_TABS.slice(1).map((t) => `/monero/${t.id}`), ...EDU_TABS.slice(1).map((t) => `/learn/${t.id}`)];
+  const paths = new Set([HOME, ...PAGES].map((x) => x.p.split('?')[0])), out = files.filter((f) => !paths.has(f));
+  R.ok(files.length === 28 && out.join() === '/learn/sim', `10e · so every one of the ${files.length} static addresses is reached but ${out.join(', ')}: a simulator is in no list, the page Simulators leads to it`);
 }
 
 await browser.close();

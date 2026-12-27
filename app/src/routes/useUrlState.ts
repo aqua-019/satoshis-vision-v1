@@ -8,7 +8,7 @@
  *   • the mempool page, while it had views, chose one with
  *     `setParams({ v: it.id })`. The OBJECT form of react-router's setter
  *     REPLACES the whole query string, so switching views silently dropped
- *     `?block=<height>` — the deep link the HomePage block ribbon hands out.
+ *     `?block=<height>` — the deep link that the old Home's block ribbon handed out.
  *     The same file already used the functional form elsewhere
  *     (`(prev) => new URLSearchParams(prev)`), so one page held both idioms
  *     and only one of them was correct.
@@ -42,9 +42,9 @@
  * `/monero/:tab` and `/education/:tab` stay PATH segments. They are
  * prerendered to real HTML per path (scripts/routes.mjs → prerender.mjs) and
  * listed in sitemap.xml; moving them to `?tab=` would collapse eleven static
- * documents into one and delete them from the sitemap. The DesignPanel's open
- * state stays in React state — it is chrome, not content, and nobody shares a
- * link to an open panel.
+ * documents into one and delete them from the sitemap. Whether the
+ * map is open stays in React state — it is chrome, not content, and nobody
+ * shares a link to an open dialog.
  *
  * ─── THE THIRD TUPLE SLOT ───────────────────────────────────────────────────
  * `{ raw, isKnown }` exists because "absent" and "present but unrecognised"

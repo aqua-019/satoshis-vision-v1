@@ -8,7 +8,7 @@
  *   each control works with the keyboard alone, with motion and without, and by touch alone: what follows
  *   from one in the dock is read out, and one in the parts below changes something there or on the card;
  *   each fixed fact has a link and a day, and the link stands on the page;
- *   nothing of it goes on once it is left.
+ *   nothing of it goes on once it is left for a page with a picture of its own.
  * So a new simulator needs no line here. What only that one has to hold stands in a check.mjs in its
  * folder (decoy/ has one). Its default export is handed { R, open, load, mock, until, ready }. One with live
  * data exports `feeds` as well: (url) => the answer of that address of /api/. If its scene has live data,
@@ -25,8 +25,8 @@
  *
  *   npm run build, serve dist, VERIFY_BASE=http://localhost:4173 node verify-p-sim.mjs [id … | frame]
  */
-// About ten seconds for each simulator, and all 21 will be here. The line below is for all of them.
-// ci-seconds: 300
+// What one call takes. A simulator that takes much longer says so in the same words, in its check.mjs.
+// ci-seconds: 45
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -34,15 +34,16 @@ import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
 import * as P from './verify-contrast-page.mjs';
-import { BASE, launchChromium, makeReporter } from './verify-lib.mjs';
+import { BASE, launchChromium, makeReporter, noticeWrongs } from './verify-lib.mjs';
 import { SIMULATORS } from './scripts/folders.mjs';
 
 const R = makeReporter('verify-p-sim'), APP = fileURLToPath(new URL('.', import.meta.url)), SIM = '/learn/sim';
-const only = process.argv.slice(2), mine = SIMULATORS.filter((s) => !only.length || only.includes(s.p));
+const only = process.argv.slice(2), known = ['frame', ...SIMULATORS.map((s) => s.p)], strange = only.filter((w) => !known.includes(w));
+if (strange.length) { console.error(`❌ verify-p-sim knows ${known.join(', ')}, and not ${strange.join(', ')}`); process.exit(1); }
+const mine = SIMULATORS.filter((s) => !only.length || only.includes(s.p));
 const until = (p) => p.then(() => true, () => false);
 /** Where a page is so broken that a step cannot be done at all, that is one more line in red, and the rest is asked. */
 const whole = (ok, f) => f().catch((e) => ok(false, 'every step of this gate can be done', e.message.split('\n').slice(0, 3).join(' ')));
-const every = async (list, n, f) => { const rest = [...list]; await Promise.all(Array.from({ length: n }, async () => { while (rest.length) await f(rest.shift()); })); };
 
 const { browser } = await launchChromium({ gl: true });
 
@@ -116,13 +117,42 @@ const SAME = 90, alike = (a, b) => {
 /* ── the page ────────────────────────────────────────────────────────── */
 
 const errors = {};
+/**
+ * Here no graphics card draws, so a picture that moves needs the machine to itself: such a window opens once the one
+ * before it is closed, and one simulator is looked at after the other. `most` is how many of each were ever there at once.
+ */
+const most = { simulators: 0, windows: 0 }, there = { simulators: 0, windows: 0 }, comes = (what) => { most[what] = Math.max(most[what], ++there[what]); }, goes = (what) => { there[what]--; };
+let turn = Promise.resolve();
+const myTurn = async () => {
+  const before = turn;
+  let done, late;
+  turn = new Promise((r) => { done = r; });
+  const came = await Promise.race([before.then(() => true), new Promise((r) => { late = setTimeout(r, 180_000, false); })]);
+  clearTimeout(late);
+  if (!came) { done(); throw new Error('a window that moves waits for one before it, and nobody has closed that'); }
+  comes('windows');
+  return () => { goes('windows'); done(); };
+};
+const stand = new Set();
+/** Closes what is still open. A step that could not be done leaves its window behind, and the next one would wait for it. */
+const shut = () => Promise.all([...stand].map((c) => c.close()));
+
 /** `still`: the engine draws one picture and stops, with so many pixels for one, and of `data` if there are some. `size`: of the stage, as the mockup has it. `pace`: so many milliseconds more between two of its frames, so that it answers sooner here, where no graphics card draws. `before`: what is done to the page before it opens. */
 const open = async (at, { width = 1440, height = 900, still = false, data, size, pace = 0, feeds, before, ...ctx } = {}) => {
-  const page = await (await browser.newContext({ viewport: { width, height }, ...ctx })).newPage(), said = (errors[at] ??= []);
+  const done = still || ctx.reducedMotion === 'reduce' || ctx.javaScriptEnabled === false ? null : await myTurn();
+  const own = await browser.newContext({ viewport: { width, height }, ...ctx });
+  stand.add(own);
+  own.once('close', () => { stand.delete(own); done?.(); });
+  const page = await own.newPage(), said = (errors[at] ??= []);
   page.setDefaultTimeout(15_000);
   page.on('pageerror', (e) => said.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) said.push(m.text()); });
-  page.on('request', (r) => { if (!/^(data|blob):/.test(r.url()) && new URL(r.url()).origin !== new URL(BASE).origin) said.push(`it asks another site: ${r.url()}`); });
+  page.scripts = new Set();
+  page.on('request', (r) => {
+    if (!/^(data|blob):/.test(r.url()) && new URL(r.url()).origin !== new URL(BASE).origin) said.push(`it asks another site: ${r.url()}`);
+    const [, script] = /\/assets\/([\w.-]+)\.js$/.exec(r.url()) ?? [];
+    if (script) page.scripts.add(script);
+  });
   await page.route('**/api/**', (r) => { const a = feeds?.(new URL(r.request().url())); return a ? r.fulfill({ json: a }) : r.fulfill({ status: 503, body: '' }); });
   if (ctx.javaScriptEnabled !== false) await page.addInitScript(([still, data, size, pace]) => {
     if (still) window.__still = { pr: +still, data };
@@ -139,16 +169,22 @@ const open = async (at, { width = 1440, height = 900, still = false, data, size,
       if (card.getAttribute('aria-live') === 'polite') window.__heard.push(says);
     }).observe(document, { childList: true, characterData: true, subtree: true });
     // which script asked for a frame or for time, and when; and what of it still stands
-    const w = window.__asked = { last: {}, standing: new Map(), workers: 0 };
+    const w = window.__asked = { last: {}, standing: new Map(), workers: new Map() };
     Error.stackTraceLimit = 40;
     const by = () => { const names = [...new Set([...new Error().stack.matchAll(/\/assets\/([\w.-]+)\.js/g)].map((m) => m[1]))]; for (const n of names) w.last[n] = performance.now(); return names; };
     const { requestAnimationFrame: frame, cancelAnimationFrame: off, setTimeout: later, clearTimeout: never, setInterval: every, clearInterval: stop, Worker: Own } = window, due = new Map();
-    window.setTimeout = (...a) => { by(); return later(...a); };
+    window.setTimeout = (f, ...a) => { const id = later((...x) => { w.standing.delete(id); f.apply(window, x); }, ...a); w.standing.set(id, by()); return id; };
+    window.clearTimeout = (id) => { w.standing.delete(id); never(id); };
     window.requestAnimationFrame = (f) => { by(); if (!pace) return frame(f); const id = later(() => due.set(id, frame((t) => { due.delete(id); f(t); })), pace); return id; };
     window.cancelAnimationFrame = (id) => { if (!pace) return off(id); never(id); off(due.get(id)); };
     window.setInterval = (...a) => { const id = every(...a); w.standing.set(id, by()); return id; };
     window.clearInterval = (id) => { w.standing.delete(id); stop(id); };
-    if (Own) window.Worker = class extends Own { constructor(...a) { super(...a); w.workers++; } terminate() { w.workers--; super.terminate(); } };
+    if (Own) window.Worker = class extends Own { constructor(...a) { super(...a); w.workers.set(this, by()); } terminate() { w.workers.delete(this); super.terminate(); } };
+    // of these scripts: which have a timer standing, which asked for a frame or for time in the last 1.2 seconds, and how many workers are theirs
+    window.__runs = (own) => {
+      const of = (names) => names.filter((n) => own.includes(n));
+      return { timers: [...w.standing.values()].flatMap(of), frames: of(Object.keys(w.last)).filter((n) => performance.now() - w.last[n] < 1200), workers: [...w.workers.values()].filter((names) => of(names).length).length };
+    };
   }, [still, data, size, pace]);
   if (still) await page.addInitScript(FIELDS);
   await page.addInitScript(NAMED, CONTROLS);
@@ -268,7 +304,7 @@ async function byTouch(page) {
 async function overPicture(at) {
   const bad = new Set();
   let least = Infinity;
-  await Promise.all(P.WIDTHS.map(async (width) => {
+  for (const width of P.WIDTHS) {
     const p = await P.openContext(browser, width, { motion: true });
     const jump = () => p.page.clock.fastForward(400); // one picture, and the scene is as much further as it can be in one
     await P.visit(p, BASE, at);
@@ -288,39 +324,45 @@ async function overPicture(at) {
     }
     least = Math.min(least, n);
     await p.ctx.close();
-  }));
+  }
   return { n: least, bad: [...bad] };
 }
 
-/** The page that a simulator is left for, and the scripts that ask for frames and time there on a page that never had one. */
-const CALM = '/about/sources';
-const calm = await open(CALM);
-await calm.waitForSelector('h1');
-await calm.waitForTimeout(2500);
-const usual = await calm.evaluate(() => ({ names: Object.keys(window.__asked.last), workers: window.__asked.workers }));
-await calm.context().close();
-/** In the page: no timer stands but those that every page has. */
-const waits = (names) => ![...window.__asked.standing.values()].flat().some((n) => !names.includes(n));
-/** Nothing of the simulator asks for a frame or for time any more. The engine stays a second longer, in case that another stage comes. */
-const stops = async (page) => {
-  await go(page, CALM);
-  const quiet = await until(page.waitForFunction(({ names, workers }) => {
-    const { last, standing, workers: now } = window.__asked, other = (n) => !names.includes(n);
-    return !document.querySelector('[data-stage], .art.proto') && now <= workers && ![...standing.values()].flat().some(other)
-      && Object.entries(last).every(([n, t]) => !other(n) || performance.now() - t > 1200);
-  }, usual, { timeout: 12_000 }));
-  return quiet ? '' : await page.evaluate(({ names }) => JSON.stringify({ frames: Object.entries(window.__asked.last).filter(([n, t]) => !names.includes(n) && performance.now() - t < 1200).map(([n]) => n), timers: [...window.__asked.standing.values()].flat().filter((n) => !names.includes(n)), workers: window.__asked.workers }), usual);
+/** The page that a simulator is left for. It has a stage of its own, and that moves. */
+const NEXT = '/about/sources';
+/** The scripts that it has. Asked for once, and before another window that moves is open. */
+let theirs;
+const meet = async () => {
+  if (theirs) return;
+  const next = await open(NEXT), moves = await until(next.waitForSelector('.stage canvas.on', { timeout: 60_000 }));
+  await next.context().close();
+  if (!moves) throw new Error(`no picture moves at ${NEXT}, so nobody can tell whose frames are asked for there`);
+  theirs = next.scripts;
+};
+/** The scripts of a page that the next one does not have. What one of them asks for there belongs to the page that was left. */
+const ownOf = (page) => [...page.scripts].filter((n) => !theirs.has(n));
+/** Nothing of a simulator is left on the next page: not its stage, no timer, no worker, and no script of it asks for a frame or for time. What the next page itself does there is its own affair. */
+const stops = async (page, stage) => {
+  const own = ownOf(page);
+  if (!own.some((n) => /^(form|sim-old)-/.test(n))) return `its scripts cannot be told from those of ${NEXT}: ${own.join(', ')}`;
+  await go(page, NEXT);
+  const left = await until(page.waitForFunction(([own, stage]) => {
+    const is = window.__left = { ...window.__runs(own), stage: document.querySelectorAll(`[data-stage="${stage}"], .art.proto`).length, next: document.querySelectorAll('[data-stage]').length };
+    return is.next > 0 && !is.stage && !is.timers.length && !is.frames.length && !is.workers;
+  }, [own, stage], { timeout: 12_000 }));
+  return left ? '' : page.evaluate(() => JSON.stringify(window.__left));
 };
 
 /* ── every simulator that has a folder ───────────────────────────────── */
 
 if (!only.includes('frame')) R.ok(mine.length > 0, `${mine.length} in folders: ${mine.map((s) => s.p).join(', ')}`);
-const { SIMS } = await load(join(APP, 'src/v7/sim/list.ts')), reports = {};
+const { SIMS } = await load(join(APP, 'src/v7/sim/list.ts'));
 const ask = async ({ p, at, dir }, ok) => {
   const check = existsSync(join(dir, 'check.mjs')) ? await import(pathToFileURL(join(dir, 'check.mjs')).href) : {}, { feeds } = check;
   const { name } = SIMS.find((s) => s.id === p), m = await model(name), facts = existsSync(join(dir, 'facts.ts')) ? Object.entries(await load(join(dir, 'facts.ts'))) : [];
 
-  await Promise.all([
+  await meet();
+  for (const look of [
     async () => {
       const page = await open(at, { still: 2, size: [m.w, m.h], feeds });
       await inView(page);
@@ -368,8 +410,8 @@ const ask = async ({ p, at, dir }, ok) => {
       await page.waitForSelector(`[data-stage="${stageOf(p)}"] canvas.on`, { timeout: 60_000 }).catch(() => {});
       const { n, picks, wrong } = await byKeys(page), runs = await page.locator('.stage canvas.on').count();
       ok(runs === 1 && n > 0 && !wrong.length, `with motion, its ${n} controls${picks ? ` and the ${picks} things in its picture` : ''} work with the keyboard alone, and what follows is read out, or seen in the parts below`, wrong.join(' · ') || `${runs} pictures, ${n} controls`);
-      const on = await stops(page);
-      ok(!on, 'left for another page it stops: no frame, no timer and no worker of it is left', on);
+      const on = await stops(page, stageOf(p));
+      ok(!on, 'left for a page whose own picture moves it stops: its stage is gone, and no frame, no timer and no worker of it is left', on);
       await page.context().close();
     },
     async () => {
@@ -377,7 +419,7 @@ const ask = async ({ p, at, dir }, ok) => {
       await inView(page);
       await until(page.waitForSelector('.play[data-still]', { timeout: 15_000 }));
       // nothing of it waits any more once it has found out that the picture stands, and the pointer has to find what is there now
-      await until(page.waitForFunction(waits, usual.names, { timeout: 5000 }));
+      await until(page.waitForFunction((own) => !window.__runs(own).timers.length, ownOf(page), { timeout: 5000 }));
       const thing = await inPicture(page), hit = !thing || (thing !== 'none' && await speaks(page, () => page.mouse.click(...thing)));
       const { n, picks, wrong } = await byKeys(page), runs = await page.locator('.stage canvas').count() + await page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length);
       if (!hit) wrong.push('a click on the picture says nothing');
@@ -392,21 +434,27 @@ const ask = async ({ p, at, dir }, ok) => {
       ok(!bad.length, '390 px: no text is under 12 px, and nothing stands out to the side', bad.slice(0, 5).join('\n     '));
       await page.context().close();
     },
-  ].map((f) => whole(ok, f)));
+    async () => {
+      const page = await open(at, { reducedMotion: 'reduce' }), wrong = await noticeWrongs(page);
+      ok(!wrong.length, 'from 820 to 1920 px wide the notice that the feeds are silent is one line, hides no word of the picture and pushes no card onto a button', wrong.slice(0, 6).join(' | '));
+      await page.context().close();
+    },
+  ]) { await whole(ok, look); await shut(); }
   const { n, bad } = await overPicture(at);
   ok(n >= 24 && !bad.length, `while it moves, what is written over the picture can be read (at least ${n} looks at each of 390 and 1440 px, in three themes)`, bad.slice(0, 5).join('\n     '));
   await whole(ok, async () => check.default?.({ R: { ok }, open: (o) => open(at, { feeds, ...o }), load: (f) => load(join(dir, f)), mock, until, ready }));
   const said = errors[at] ?? [];
   ok(!said.length, 'no error on the way', said.slice(0, 5).join('\n     '));
 };
-await every(mine, 2, (s) => {
-  const say = (reports[s.p] = []), ok = (is, what, more) => say.push([is, `${s.p}: ${what}`, more]);
-  return whole(ok, () => ask(s, ok));
-});
-for (const [p, say] of Object.entries(reports)) {
-  R.group(`${SIMS.find((s) => s.id === p).name} · ?p=${p}`);
-  for (const line of say) R.ok(...line);
+for (const s of mine) {
+  R.group(`${SIMS.find((x) => x.id === s.p).name} · ?p=${s.p}`);
+  const ok = (is, what, more) => R.ok(is, `${s.p}: ${what}`, more);
+  comes('simulators');
+  await whole(ok, () => ask(s, ok));
+  await shut();
+  goes('simulators');
 }
+if (mine.length) R.ok(most.simulators === 1 && most.windows === 1, 'one simulator was open at a time, and of its windows one that moves', JSON.stringify(most));
 
 /* ── what they share ─────────────────────────────────────────────────── */
 
@@ -495,7 +543,8 @@ const frame = async () => {
   R.ok(came && up && await there(SIMS[0]) && await page.evaluate((n) => window.__same === n, load0), 'the list leads from one to the next, to its top, and back again, and the page is not loaded anew', `came ${came}, to its top ${up}`);
   await page.context().close();
 
-  await every(old.length ? [1440, 390] : [], 2, async (width) => {
+  if (old.length) await meet();
+  for (const width of old.length ? [1440, 390] : []) {
     const page = await open(old[0].href, { width, ...(width < 700 ? { height: 844, hasTouch: true, isMobile: true } : {}) }), wrong = [], lost = [];
     for (const s of old) {
       if (s !== old[0]) await go(page, s.href);
@@ -512,7 +561,7 @@ const frame = async () => {
     const on = await stops(page);
     R.ok(!on, `${width} px: and none of them goes on when it is left`, on);
     await page.context().close();
-  });
+  }
 
   // of the old twenty this one has a live figure
   if (old.some((s) => s.id === 'auction')) {
@@ -521,7 +570,7 @@ const frame = async () => {
     const depth = async (page, want) => await until(page.waitForFunction((w) => [...document.querySelectorAll('.sim-frame .stat')].find((e) => /^mempool depth/i.test(e.textContent))?.querySelector('.val').textContent === w, want, { timeout: 15_000 })) || off.push(want);
     const off = [];
     let pool = of({ tx_count: 2500, pool_complete: false });
-    const [page, none] = await Promise.all([open(at, { feeds: (u) => (u.pathname === '/api/xmr/mempool' ? pool : undefined) }), open(at, { feeds: (u) => (u.pathname === '/api/xmr/mempool' ? of({ tx_count: null, pool_list: 'unavailable', recent_txs: null }) : undefined) })]);
+    const [page, none] = await Promise.all([open(at, { feeds: (u) => (u.pathname === '/api/xmr/mempool' ? pool : undefined) }), open(at, { feeds: (u) => (u.pathname === '/api/xmr/mempool' ? of({ tx_count: null, pool_list: 'unavailable', recent_txs: null }) : undefined), still: true })]);
     await depth(page, '2500 tx');
     pool = of({ tx_count: null, pool_complete: false });
     await depth(page, '— tx');

@@ -14,7 +14,7 @@
  *
  * Run from app/, with the built site served by scripts/serve-dist.mjs: node verify-p-journey.mjs
  */
-// ci-seconds: 45
+// ci-seconds: 75
 import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import { folderAt } from './scripts/folders.mjs';

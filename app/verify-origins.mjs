@@ -10,6 +10,13 @@
 //
 // Phase 1 (static) scans for absolute URLs in SUBRESOURCE positions only.
 // Phase 2 loads the built app and asserts zero off-origin requests.
+// Phase 3 opens every static address and counts what it asks for, by kind. Those
+// are the numbers on /about/site, which reads them from
+// src/v7/mission/requests.json with the day of the count. Always: nothing goes to
+// another address, every request is of a known kind, and that file adds up. Whether
+// it still says what is counted now, a tenth more or less, is judged where a change
+// goes live, on the way into `main` or with --release. Elsewhere the difference is
+// printed: nearly every new page moves these numbers, and the day keeps them true.
 //
 // v6.1.0 removed a third phase. It served the 20 repo-root v4 pages from disk
 // under the CSP parsed out of netlify.toml and asserted zero violations — the
@@ -23,8 +30,11 @@
 // Run: npm run build && (node scripts/serve-dist.mjs &) && npm run wait-preview
 //      && node verify-origins.mjs
 //      node verify-origins.mjs --static     (phase 1 only; no browser needed)
+//      node verify-origins.mjs --count      (phase 3 only, and it writes the
+//      numbers and the day into requests.json. Then build again: the page has them)
+//      node verify-origins.mjs --release    (judges the numbers, as on the way into main)
 import { chromium, webkit } from 'playwright';
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, extname } from 'node:path';
 import { oldPage } from './scripts/folders.mjs';
@@ -33,6 +43,8 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const repoRoot = join(__dirname, '..');
 const base = 'http://localhost:4173';
 const staticOnly = process.argv.includes('--static');
+const countOnly = process.argv.includes('--count');
+const release = countOnly || process.argv.includes('--release') || process.env.GITHUB_BASE_REF === 'main';
 
 let fail = false;
 const ok = (cond, msg) => { console.log((cond ? '✅ ' : '❌ ') + msg); if (!cond) fail = true; };
@@ -53,7 +65,7 @@ function walk(dir, exts, out = [], skip = []) {
 // Deliberately NOT flagging <a href>: ~150 legitimate outbound links exist
 // (getmonero.org, the Nakamoto Institute, Wikipedia). An anchor issues no
 // request until a user clicks it and navigates away; that is not a leak.
-{
+if (!countOnly) {
   const files = [
     join(__dirname, 'index.html'),
     ...walk(join(__dirname, 'src'), ['.ts', '.tsx', '.css']),
@@ -160,7 +172,7 @@ function findChrome() {
 }
 
 // v6.1.8 cold boot: its route list at :182 leads with '/'.
-import { coldBootOffBrowser, assertColdBootBypassed } from './verify-lib.mjs';
+import { coldBootOffBrowser, assertColdBootBypassed, launchChromium } from './verify-lib.mjs';
 
 let b, engine = 'chromium';
 try {
@@ -174,7 +186,7 @@ console.log('engine:', engine);
 await coldBootOffBrowser(b);
 
 // ── 2) the built app makes no off-origin request ───────────────────────────
-{
+if (!countOnly) {
   const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } });
   const offOrigin = [];
   ctx.on('request', (r) => {
@@ -230,7 +242,7 @@ await coldBootOffBrowser(b);
      phase 1 is satisfied by that sweep's own stated carve-out (an <a href>
      issues no request until a reader clicks it) and phase 2 should read ZERO,
      with no popup to open first, unlike /operate/peers or /monero/thesis. */
-  for (const route of ['/', '/live/markets', '/live/mempool', '/live/network', '/future', '/monero', '/learn',
+  for (const route of ['/', '/live/markets', '/live/mempool', '/live/network', '/future', '/future/tree', '/monero', '/learn',
                        '/about/site', '/about/terms', '/future/protocol', '/operate/peers',
                        '/operate/superstress', '/monero/thesis']) {
     await p.goto(base + route, { waitUntil: 'load' }).catch(() => {});
@@ -405,5 +417,73 @@ await coldBootOffBrowser(b);
 }
 
 await b.close();
+
+// ── 3) what the pages ask for, by kind ─────────────────────────────────────
+// Each static address is opened once, as by a reader who was never here, and
+// every address it asks for counts once, however often the page reads it again.
+// What the API answers makes no difference to the count, so it answers nothing.
+// A page is done when its picture moves, if it has one, and it has asked for
+// nothing new for a while. A browser without WebGL2 would never fetch the engine.
+{
+  const file = join(__dirname, 'src/v7/mission/requests.json');
+  const KIND = { script: 'code', stylesheet: 'code', fetch: 'live', xhr: 'live', font: 'letters', document: 'pages', image: 'pictures' };
+  const dist = join(__dirname, 'dist');
+  const pages = walk(dist, ['.html']).filter((f) => f.endsWith('/index.html'))
+    .map((f) => f.slice(dist.length, -'/index.html'.length) || '/');
+  const { browser } = await launchChromium({ gl: true });
+  const now = { code: 0, live: 0, letters: 0, pages: 0, pictures: 0 }, elsewhere = [], strange = [], still = [];
+  const queue = [...pages];
+  await Promise.all(Array.from({ length: 6 }, async () => {
+    for (let at = queue.shift(); at; at = queue.shift()) {
+      const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+      const p = await ctx.newPage(), asked = new Set();
+      let open = 0, last = Date.now();
+      ctx.on('request', (r) => {
+        open++;
+        const u = r.url();
+        if (/^(data|blob):/.test(u) || asked.has(u)) return;
+        asked.add(u); last = Date.now();
+        if (!u.startsWith(base + '/')) elsewhere.push(`${at} → ${u}`);
+        else if (KIND[r.resourceType()]) now[KIND[r.resourceType()]]++;
+        else strange.push(`${at} → ${u} (${r.resourceType()})`);
+      });
+      for (const end of ['requestfinished', 'requestfailed']) ctx.on(end, () => { open--; });
+      await p.route('**/api/**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }));
+      await p.goto(base + at, { waitUntil: 'load' });
+      await p.waitForFunction(() => [...document.querySelectorAll('.stage')].every((s) => s.querySelector('canvas.on')), null, { timeout: 30000 })
+        .catch(() => still.push(at));
+      const end = Date.now() + 60_000;
+      while ((open > 0 || Date.now() - last < 1500) && Date.now() < end) await sleep(100);
+      if (Date.now() >= end) strange.push(`${at} is still asking after a minute`);
+      await ctx.close();
+    }
+  }));
+  await browser.close();
+
+  const sum = (kinds) => Object.values(kinds).reduce((a, n) => a + n, 0);
+  ok(pages.length > 20 && still.length === 0, `3 · ${pages.length} static addresses opened, and every picture on them moves${still.length ? ': not on ' + still.join(', ') : ''}`);
+  ok(strange.length === 0, `3 · every request is of one of the five kinds${strange.length ? ': ' + strange.join(', ') : ''}`);
+  ok(elsewhere.length === 0, `3 · none of the ${sum(now)} requests goes to another address${elsewhere.length ? ': ' + elsewhere.join(', ') : ''}`);
+  if (countOnly && !fail) {
+    writeFileSync(file, JSON.stringify({ day: new Date().toISOString().slice(0, 10), pages: pages.length, elsewhere: elsewhere.length, kinds: now }, null, 2) + '\n');
+    console.log(`written: ${sum(now)} requests on ${pages.length} pages ${JSON.stringify(now)}`);
+  }
+  const said = JSON.parse(readFileSync(file, 'utf8')), whole = [said.pages, said.elsewhere, ...Object.values(said.kinds)].every((n) => Number.isInteger(n) && n >= 0);
+  const dated = /^\d{4}-\d\d-\d\d$/.test(said.day) && Date.parse(said.day) <= Date.now();
+  ok(whole && dated && Object.keys(said.kinds).join() === Object.keys(now).join() && said.kinds.pages === said.pages && said.elsewhere === 0,
+    `3 · what /about/site says adds up: ${sum(said.kinds)} requests of the five kinds on ${said.pages} pages, one for each page itself, ${said.elsewhere} to anybody else, counted ${said.day}`);
+  // a tenth of the few pictures is less than one picture, so five are always allowed
+  const rows = [['pages opened', said.pages, pages.length, 0], ...Object.keys(now).map((k) => [k, said.kinds[k], now[k], Math.max(now[k] / 10, 5)]), ['all', sum(said.kinds), sum(now), sum(now) / 10]];
+  if (release) {
+    for (const [what, a, z, room] of rows) {
+      const near = Math.abs(a - z) <= room;
+      ok(near, `3 · ${what}: /about/site says ${a}, counted ${z}${near ? '' : ', too far off. Count again: npm run build, node verify-origins.mjs --count, npm run build'}`);
+    }
+  } else {
+    const moved = rows.filter(([, a, z]) => a !== z).map(([what, a, z]) => `${what} ${a} → ${z}`);
+    console.log(`   3 · since ${said.day}, not judged here: ${moved.join(', ') || 'nothing has moved'}`);
+  }
+}
+
 console.log(fail ? '\n❌ verify-origins FAILED' : '\n✅ verify-origins: all assertions passed');
 process.exit(fail ? 1 : 0);

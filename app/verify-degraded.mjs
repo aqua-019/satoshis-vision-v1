@@ -123,9 +123,10 @@ const stripCssComments = (src) =>
   ok(!/var\(--in-(bg|surface|raised)[,)]/.test(theme), '0 · dead --in-* tokens are gone');
 }
 
-// v6.1.8 cold boot: navigates to `/` four times (:141 :199 :259 :319).
+// It opens `/` often, so it switches the boot of Home off.
 import { coldBootOffBrowser, assertColdBootBypassed } from './verify-lib.mjs';
 import { oldPage } from './scripts/folders.mjs';
+import { NAV_IA } from './src/nav/ia.ts';
 
 let b, engine = 'chromium';
 try {
@@ -143,11 +144,11 @@ console.log('engine:', engine);
  * that call can produce a cold one. Saving the original factory here is the
  * narrowest way to get one; the wrapper still applies to every other scenario
  * in this file, which is what they want (A/B1/B2/B3/C/D all measure degraded
- * HOME and must not measure the splash instead).
+ * HOME and must not measure its boot instead).
  *
- * B4's subject is the opposite case, and it is the only path on which v6.1.9's
- * anti-flash floor can strand a visitor: a REAL cold visit where the bundle
- * never arrives, so ColdBoot never mounts to release the floor it painted. */
+ * B4's subject is the opposite case, and it is the only one in which the boot
+ * could keep a visitor from the page: a REAL first visit where the bundle never
+ * arrives, so nothing takes over the page that index.html dimmed for it. */
 const rawNewContext = b.newContext.bind(b);
 
 await coldBootOffBrowser(b);
@@ -232,11 +233,14 @@ await coldBootOffBrowser(b);
   });
   ok(!fallbackShown, 'B1: the boot fallback stays hidden — prerendered content is the better answer');
 
-  const hrefs = await p.evaluate(() =>
-    [...document.querySelectorAll('#root a')].map((a) => { try { return new URL(a.href).pathname; } catch { return ''; } }));
-  for (const route of ['/live/mempool', '/live/markets', '/live/network']) {
-    ok(hrefs.includes(route), `B1: ${route} is still a real anchor with the bundle dead`);
-  }
+  // The words of the bar are links, and so is each name in the row of the page that a word leads to
+  const shown = (row) => p.evaluate((s) => [...document.querySelectorAll(s)].filter((a) => a.checkVisibility()).map((a) => a.getAttribute('href')).join(' '), row);
+  const words = await shown('.n-bar a');
+  ok(words === NAV_IA.map((s) => s.path).join(' '), `B1: the five words are still real anchors with the bundle dead (${words})`);
+  await p.click(`.n-bar a[href="${NAV_IA[0].path}"]`);
+  await p.waitForURL(base + NAV_IA[0].path);
+  const names = await shown('.n-row a');
+  ok(names === NAV_IA[0].cols.flatMap((c) => c.items).map((x) => x.p).join(' '), `B1: and one leads to its page, where the row has the others (${names})`);
   await ctx.close();
 }
 
@@ -264,9 +268,9 @@ await coldBootOffBrowser(b);
   const rootText = await p.evaluate(() => document.getElementById('root')?.innerText ?? '');
   ok(rootText.trim().length > 300 && rootText.includes('MoneroMempool'), `B2: it degrades to the readable static mempool page, not to Home or a blank page (${rootText.trim().length} chars)`);
 
-  const hrefs = await p.evaluate(() =>
-    [...document.querySelectorAll('#root a')].map((a) => { try { return new URL(a.href).pathname; } catch { return ''; } }));
-  ok(hrefs.includes('/learn'), 'B2: the nav still works from an un-prerenderable deep link');
+  await p.click('.n-bar a:text-is("Learn")');
+  await p.waitForURL(`${base}${NAV_IA[1].path}`);
+  ok(await p.evaluate(() => document.querySelector('.n-row [aria-current="page"]')?.textContent) === NAV_IA[1].cols[0].items[0].l, 'B2: the bar still leads on from an un-prerenderable deep link');
   await ctx.close();
 }
 
@@ -293,79 +297,84 @@ await coldBootOffBrowser(b);
   await ctx.close();
 }
 
-// ── B4) v6.1.9 anti-flash floor, on a REAL cold visit with a dead bundle ────
+// ── B4) the page dimmed for its boot, on a REAL first visit with a dead bundle ──
 //
 // B1 above proves prerendered content survives a dead bundle, but it runs under
-// coldBootOffBrowser — so the pre-paint predicate returns false, the floor is
-// never applied, and B1 structurally CANNOT see the failure mode this scenario
-// exists for. Three contexts, because the interesting assertion is a REMOVAL and
-// a removal is only observable if you can also show the thing was there.
+// coldBootOffBrowser — so index.html never dims the page, and B1 structurally
+// CANNOT see the failure this scenario exists for. Three contexts, because the
+// interesting assertion is a REMOVAL, and a removal is only observable if you
+// can also show the thing was there.
 //
-//   B4a  positive control — the raw factory really does yield a cold visitor
-//   B4b  the removal — bundle dead, floor released, prerender readable
-//   B4c  negative control — timers pinned, floor still applied and #root hidden
+//   B4a  positive control — the raw factory really does yield a first visitor
+//   B4b  the removal — bundle dead, the watchdog lets go, the page is readable
+//   B4c  negative control — the watchdog pinned far out: the page is dimmed and
+//        keeps its class, and the stylesheet alone brings it back after a while
 //
-// Without B4c, B4b passes for free on any build where the floor was never
-// applied at all. B4c is also the honest statement of what this mechanism costs:
-// until the watchdog fires, a blocked bundle hides the prerendered page.
+// Without B4c, B4b passes for free on any build where the page was never dimmed
+// at all.
 {
-  // B4a · the raw factory is genuinely un-bypassed.
-  const ctx = await rawNewContext({ viewport: { width: 390, height: 844 } });
-  const p = await ctx.newPage();
-  await p.route('**/api/**', (r) => r.abort());
-  await p.goto(base + '/', { waitUntil: 'load' });
-  const flagAbsent = await p.evaluate(() => window.__XMR_COLDBOOT__ === undefined);
-  ok(flagAbsent, 'B4a: rawNewContext yields a context with no cold-boot bypass installed');
-  await p.waitForSelector('[data-coldboot]', { timeout: 15000 }).catch(() => {});
-  const splashes = await p.locator('[data-coldboot]').count();
-  ok(splashes > 0,
-    `B4a: …and a cold visit to / really does render the splash (${splashes}) — so B4b/B4c below are ` +
-    'measuring the non-bypassed path, not a bypassed one that happens to look similar');
-  await ctx.close();
-}
-{
-  // B4b · bundle dead. ColdBoot's chunk never loads, so the watchdog is the
-  // ONLY thing that can release the floor.
-  const ctx = await rawNewContext({ viewport: { width: 390, height: 844 } });
-  await ctx.addInitScript(() => { window.__xmriBootTimeoutMs = 400; });
-  const p = await ctx.newPage();
-  await p.route('**/assets/*.js', (r) => r.abort());
-  await p.goto(base + '/', { waitUntil: 'load' });
-  await p.waitForTimeout(1200);
+  /** How much can be seen of what a boot dims: the least of the page's own parts and its chrome. */
+  const shows = () => {
+    const parts = [...document.querySelectorAll('.n-head, .main > :not(.hm), .hm > :not(.h-boot)')];
+    const of = (el) => { let o = 1; for (let e = el; e; e = e.parentElement) o *= Number(getComputedStyle(e).opacity); return o; };
+    return parts.length > 1 ? Math.min(...parts.map(of)) : NaN;
+  };
+  const visit = async (init, dead = true) => {
+    const ctx = await rawNewContext({ viewport: { width: 390, height: 844 } });
+    if (init) await ctx.addInitScript(init);
+    await ctx.addInitScript(`window.__shows = ${shows}`);
+    const p = await ctx.newPage();
+    await p.route('**/api/**', (r) => r.abort());
+    if (dead) await p.route('**/assets/*.js', (r) => r.abort());
+    await p.goto(base + '/', { waitUntil: 'load' });
+    return p;
+  };
+  // An element that is not rendered hands out all of its words, so what counts is that it stands somewhere.
+  const state = (p) => p.evaluate(`({ cls: document.documentElement.className, boot: document.documentElement.dataset.boot, shows: (${shows})(),
+    since: performance.now() - window.__xmriCbT0, len: [...document.querySelectorAll('.hm')].filter((e) => e.getClientRects().length).map((e) => e.innerText.trim()).join('').length })`);
 
-  const st = await p.evaluate(() => ({
-    cls: document.documentElement.className,
-    vis: getComputedStyle(document.getElementById('root')).visibility,
-    len: (document.getElementById('root')?.innerText || '').trim().length,
-    boot: document.documentElement.dataset.boot,
-  }));
-  ok(!st.cls.includes('cb-pending'),
-    `B4b: the watchdog released the cold-boot floor with the bundle dead (html class "${st.cls}")`);
-  ok(st.vis === 'visible', `B4b: #root is visible again (visibility: ${st.vis})`);
-  ok(st.len > 300,
-    `B4b: the PRERENDERED page is readable rather than hidden behind the floor (${st.len} chars) — the ` +
-    'removal must be UNCONDITIONAL in the watchdog body, not inside its `childElementCount === 0` branch, ' +
-    'which prerendering made unreachable (see B1)');
-  ok(st.boot === 'dead', `B4b: the watchdog's existing work still happens too (data-boot="${st.boot}")`);
-  await ctx.close();
-}
-{
-  // B4c · the same load with both timers pinned far out. Proves B4b observed a
-  // removal rather than an absence.
-  const ctx = await rawNewContext({ viewport: { width: 390, height: 844 } });
-  await ctx.addInitScript(() => { window.__xmriBootTimeoutMs = 100000; });
-  const p = await ctx.newPage();
-  await p.route('**/assets/*.js', (r) => r.abort());
-  await p.goto(base + '/', { waitUntil: 'load' });
-  await p.waitForTimeout(1200);
-  const st = await p.evaluate(() => ({
-    cls: document.documentElement.className,
-    vis: getComputedStyle(document.getElementById('root')).visibility,
-  }));
-  ok(st.cls.includes('cb-pending') && st.vis === 'hidden',
-    `B4c: with the watchdog pinned at 100s the floor is STILL applied and #root STILL hidden ` +
-    `(class "${st.cls}", visibility ${st.vis}) — so B4b measured a REMOVAL, not an absence`);
-  await ctx.close();
+  // B4a · the raw factory is genuinely un-bypassed.
+  {
+    const p = await visit(null, false);
+    ok(await p.evaluate(() => window.__XMR_COLDBOOT__ === undefined), 'B4a: rawNewContext yields a context with no cold-boot bypass installed');
+    await p.waitForSelector('[data-coldboot]', { state: 'attached', timeout: 15000 }).catch(() => {});
+    const boots = await p.locator('[data-coldboot]').count();
+    ok(boots === 1, `B4a: …and a first visit of / really does boot (${boots}) — so B4b/B4c below are measuring the page that is dimmed for it`);
+    await p.context().close();
+  }
+  // B4b · bundle dead. Nothing can take the page over, so the watchdog has to let it go.
+  {
+    const p = await visit(() => { window.__xmriBootTimeoutMs = 400; });
+    await p.waitForFunction(() => document.documentElement.dataset.boot === 'dead', null, { timeout: 5000 }).catch(() => {});
+    const st = await state(p);
+    ok(!st.cls.includes('cb-pending') && st.shows === 1 && st.since < 4500,
+      `B4b: with the bundle dead the watchdog brings the page back (html class "${st.cls}", opacity ${st.shows}, ${Math.round(st.since)} ms after it was dimmed)`);
+    ok(st.len > 300,
+      `B4b: the PRERENDERED page is readable (${st.len} chars) — the removal must be UNCONDITIONAL in the watchdog's ` +
+      'body, not inside its `childElementCount === 0` branch, which prerendering made unreachable (see B1)');
+    ok(st.boot === 'dead', `B4b: the watchdog's existing work still happens too (data-boot="${st.boot}")`);
+    // What ends a boot does nothing else to the page. Here there is no boot any more, so the reader's first click has to count.
+    await p.locator('#door-updates').click();
+    ok(await p.waitForURL('**/future', { timeout: 4000 }).then(() => true, () => false), `B4b: and the first click on one of its links is followed (${new URL(p.url()).pathname})`);
+    await p.context().close();
+  }
+  // B4c · the same load with the watchdog pinned far out: what B4b saw was a removal.
+  {
+    const p = await visit(() => { window.__xmriBootTimeoutMs = 100000; });
+    const st = await state(p);
+    ok(st.cls.includes('cb-pending') && st.shows < 0.01 && st.since < 4500,
+      `B4c: with the watchdog pinned at 100 s the page is dimmed (class "${st.cls}", opacity ${st.shows}) — so B4b measured a REMOVAL, not an absence`);
+    // handed over as a function: the page's policy lets nobody compile a string in it
+    await p.waitForFunction(() => window.__shows() === 1, null, { timeout: 9000 }).catch(() => {});
+    const later = await state(p);
+    ok(later.cls.includes('cb-pending') && later.shows === 1 && later.since > 4900 && later.since < 6500 && later.len > 300,
+      `B4c: and without any script it comes back by its stylesheet after five seconds (opacity ${later.shows} after ${Math.round(later.since)} ms, class still "${later.cls}")`);
+    const gone = await p.waitForFunction(() => !document.querySelector('.h-skip').checkVisibility({ opacityProperty: true, visibilityProperty: true }), null, { timeout: 3000 }).then(() => true, () => false);
+    ok(gone, "B4c: and the boot's own strip goes, which has nothing to skip any more");
+    await p.keyboard.press('PageDown');
+    ok(await p.waitForFunction(() => scrollY > 100, null, { timeout: 4000 }).then(() => true, () => false), `B4c: and there the first key does what it always does (${await p.evaluate(() => scrollY)} px down)`);
+    await p.context().close();
+  }
 }
 
 // ── C) a page's lazy chunk dropped — a routine Tor outcome ─────────────────
@@ -404,14 +413,14 @@ for (const [at, chunk, says] of DROPPED) {
 
   const rootChildren = await p.evaluate(() => document.getElementById('root')?.childElementCount ?? 0);
   ok(rootChildren > 0, `C: ${at}: something stands in place of the page (#root children: ${rootChildren})`);
-  if (at === '/learn/sim') ok(await p.locator('.topbar').count() === 1 && await p.locator('#main').count() === 1, 'C: and the app is still mounted, with its header and its main column: only the route degraded');
+  if (at === '/learn/sim') ok(await p.locator('.n-head').count() === 1 && await p.locator('#main').count() === 1, 'C: and the app is still mounted, with its header and its main column: only the route degraded');
 
   const bg = await p.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
   ok(bg !== 'rgb(255, 255, 255)', `C: ${at}: page did not go white (got ${bg})`);
   await ctx.close();
 }
 
-// ── C2/C3) transient single-drop of lazy route + Orb chunks recovers ────────
+// ── C2/C3) transient single-drop of a lazy route, of Home and of a chunk inside a page recovers ──
 // Recovers without RootBoundary fallback using at most one reload: newer engines
 // refetch on the 150ms retry (doc loads: 1), while engines that cache failed
 // dynamic import() per document recover via the single guarded reload (doc loads: 2)
@@ -434,6 +443,8 @@ for (const [at, chunk, says] of DROPPED) {
 
   const res = await p.evaluate(() => ({
     text: document.body.innerText,
+    // the page's own heading: its name stands in the header, whatever became of the page
+    title: document.querySelector('main #page-title')?.textContent ?? '',
     guard: (() => { try { return sessionStorage.getItem('xmrirish.chunkReload'); } catch { return null; } })(),
   }));
   const via = docLoads === 1 ? 'retry' : 'reload';
@@ -443,32 +454,44 @@ for (const [at, chunk, says] of DROPPED) {
     `C2: recovered via ${via} with <=1 reload and cleared guard (attempts: ${pageHits}, doc loads: ${docLoads}, guard: ${JSON.stringify(res.guard)})`);
   await ctx.close();
 }
-{
+// How often a chunk is asked for differs from one version of the browser to the next: once in a whole visit, or anew for the link that
+// Vite puts before the import, for the import and for each new try. So Home's own loses its first request, which every version takes for
+// a failure, and the one inside a page loses all of its first visit: only the one reload can bring that back.
+for (const [what, path, chunk, there, lost] of [
+  ["Home's own", '/', 'LandingPage', '.hm .h-console', (hits) => hits === 1],
+  ['a simulator, inside a page', '/learn/sim?p=decoy', 'form', '.p-sim[data-v7-page] .dcard', (_hits, visits) => visits === 1],
+]) {
   const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } });
   const p = await ctx.newPage();
   let docLoads = 0;
-  let orbHits = 0;
+  let hits = 0;
+  let dropped = 0;
   p.on('request', (req) => {
-    if (req.isNavigationRequest() && req.frame() === p.mainFrame() && req.url().replace(/\/$/, '') === base) docLoads++;
+    if (req.isNavigationRequest() && req.frame() === p.mainFrame() && req.url() === base + path) docLoads++;
   });
   await p.route('**/api/**', (r) => r.abort());
-  await p.route('**/assets/Orb-*.js', (r) => {
-    orbHits++;
-    return orbHits === 1 ? r.abort() : r.continue();
+  await p.route(`**/assets/${chunk}-*.js`, (r) => {
+    hits++;
+    if (!lost(hits, docLoads)) return r.continue();
+    dropped++;
+    return r.abort();
   });
-  await p.goto(base + '/', { waitUntil: 'load' });
-  await p.waitForTimeout(2000);
+  await p.goto(base + path, { waitUntil: 'load' });
 
-  const state = await p.evaluate(() => ({
-    hasOrb: !!document.querySelector('[data-orb]'),
-    crashed: /Something failed while rendering/i.test(document.body.innerText),
+  const read = () => p.evaluate((there) => ({
+    there: !!document.querySelector(there),
+    boot: document.documentElement.dataset.boot,
+    crashed: /Something failed while rendering|failed to load/i.test(document.body.innerText),
     guard: (() => { try { return sessionStorage.getItem('xmrirish.chunkReload'); } catch { return null; } })(),
-  }));
+  }), there).catch(() => ({})); // while the page loads anew there is nothing to read
+  // until the chunk was let through and the page stands, or it gave up
+  let state = await read();
+  for (const end = Date.now() + 15_000; Date.now() < end && !state.crashed && !(hits > dropped && state.there && state.boot === 'ok' && state.guard === null); state = await read()) await p.waitForTimeout(100);
   const via = docLoads === 1 ? 'retry' : 'reload';
-  ok(state.hasOrb && !state.crashed,
-    `C3: transient Orb chunk drop recovers via ${via} without RootBoundary fallback (hasOrb=${state.hasOrb}, crashed=${state.crashed})`);
-  ok(orbHits >= 2 && docLoads >= 1 && docLoads <= 2 && state.guard === null,
-    `C3: Orb recovered via ${via} with <=1 reload and cleared guard (attempts: ${orbHits}, doc loads: ${docLoads}, guard: ${JSON.stringify(state.guard)})`);
+  ok(state.there && state.boot === 'ok' && !state.crashed,
+    `C3: a transient drop of a chunk (${what}) recovers via ${via} without a fallback (there=${state.there}, boot=${state.boot}, crashed=${state.crashed})`);
+  ok(dropped > 0 && hits > dropped && docLoads >= 1 && docLoads <= 2 && state.guard === null,
+    `C3: with <=1 reload and a cleared guard (attempts: ${hits}, ${dropped} of them dropped, doc loads: ${docLoads}, guard: ${JSON.stringify(state.guard)})`);
   await ctx.close();
 }
 

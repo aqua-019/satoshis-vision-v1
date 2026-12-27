@@ -23,6 +23,8 @@
 .p-node .ytag b { margin-right: 9px; font-weight: 500; color: var(--tx); }
 .p-node .ytag i { margin-left: 9px; font-style: normal; color: var(--hue); }
 .p-node .pin { z-index: 1; }
+/* the newest year stands at the height of the header's row, where the site's notice would lie on it */
+@media (min-width: 901px) { .p-node:is(.degraded-banner ~ * *) .ytag:last-child { translate: 0 20px; } }
 @media (max-aspect-ratio: 1/1) {
   .p-node .stage { --k: max(100cqw / 800, 100cqh / 1000); }
   .p-node [data-pin="top"] { right: 28px; }
@@ -117,6 +119,9 @@
   .p-node .ytags { position: static; order: 7; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px 16px; margin-top: 18px; }
   .p-node .ytag { position: static; padding: 0; background: none; white-space: normal; line-height: 1.5; transform: none !important; }
   .p-node .ytag i { display: block; margin: 0; }
+  /* each button keeps its words in one line. All three fit from 375 px on, and where a phone is smaller, a finger pushes them aside */
+  .p-node .dock .seg { max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+  .p-node .dock .seg button { flex: none; white-space: nowrap; outline-offset: -3px; }
   .p-node .says { flex-basis: 100%; }
   .p-node .way { grid-template-columns: minmax(0, 1fr); gap: 22px; padding: 18px; }
   .p-node .two { grid-template-columns: minmax(0, 1fr); gap: 28px; }
@@ -127,4 +132,5 @@
   .p-node .lines { grid-template-columns: minmax(0, 1fr); }
   .p-node .cp { height: 40px; }
 }
+@media (max-width: 430px) { .p-node .dock .seg button { padding: 0 9px; font-size: 12px; } }
 }

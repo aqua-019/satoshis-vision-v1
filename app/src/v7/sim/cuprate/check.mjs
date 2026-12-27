@@ -1,4 +1,5 @@
 /** What only Twin engines has to hold. verify-p-sim.mjs calls it, after what it asks of every simulator. */
+// ci-seconds: 77
 
 /** What each source says, and where it leads. */
 const SOURCES = ['MRL-0002: https://www.getmonero.org/resources/research-lab/pubs/MRL-0002.pdf', 'Block 202,612 in the code: https://github.com/monero-project/monero/blob/master/src/cryptonote_basic/cryptonote_format_utils.cpp'];

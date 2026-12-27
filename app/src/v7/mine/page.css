@@ -2,11 +2,9 @@
 
 /* Mine. Ported from the rules of #p-mine in docs/v7-mockups/pages/src/operate/page.css and kit/kit.css.
    The ways and the terminals are those of node/page.css, line for line, because a page brings all of its own rules. */
-/* Arial at the width of Geist stands in until Geist has come. And the lede is as wide as 34ch of Geist, but in em, which
-   no font changes. So the same words stand in each of its lines before and after, and the buttons under it stay in place. */
-@font-face { font-family: "Geist as Arial"; font-weight: 400 700; src: local("Arial"), local("Liberation Sans"), local("LiberationSans"); size-adjust: 103.5%; }
+/* The lede is as wide as 34ch of Geist, but in em, which no font changes. So the same words stand in each of its lines before and
+   after Geist has come, and the buttons under it stay in place. */
 @layer page {
-.p-mine { --sans: "Geist", "Geist as Arial", var(--f-sans); }
 .p-mine h1.t { margin-top: 24px; max-width: 6.84em; }
 .p-mine .lede { margin-top: 18px; max-width: 22.667em; }
 .p-mine [data-pin="mem"] { right: 28px; top: 52px; --pin: #6FD8E8; }

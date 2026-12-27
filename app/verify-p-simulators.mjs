@@ -8,7 +8,7 @@
  *
  *   npm run build, serve dist, VERIFY_BASE=http://localhost:4173 node verify-p-simulators.mjs
  */
-// ci-seconds: 30
+// ci-seconds: 12
 import { readFileSync } from 'node:fs';
 import * as P from './verify-contrast-page.mjs';
 import { BASE, launchChromium, makeReporter } from './verify-lib.mjs';
@@ -105,7 +105,8 @@ for (const calm of [false, true]) {
     await page.mouse.move(...at[k], { steps: 2 });
     if ((await shows(page, k, l[k].id))?.live !== 'polite') wrong.push(`${SIM[k][0]}: ${JSON.stringify(await card(page))}`);
     const b = await line();
-    if (calm ? !b || Math.hypot(b[0] - at[k][0], b[1] - at[k][1]) > 12 || b[2] < 100 : b) off.push(`${SIM[k][0]}: ${b?.map(Math.round)} and the screen is at ${at[k].map(Math.round)}`);
+    // the middle of a box round a slanted screen is a little beside its own, and that grows with the picture
+    if (calm ? !b || Math.hypot(b[0] - at[k][0], b[1] - at[k][1]) > b[2] / 18 || b[2] < 100 : b) off.push(`${SIM[k][0]}: ${b?.map(Math.round)} and the screen is at ${at[k].map(Math.round)}`);
   }
   R.ok(wrong.length === 0, `${name}: each of the 21 shows its card, which is read out`, wrong.join('\n     '));
   R.ok(off.length === 0, calm ? 'reduced motion: a line goes round the screen that the card names' : 'motion: no line is needed, for the screen lights up', off.join('\n     '));

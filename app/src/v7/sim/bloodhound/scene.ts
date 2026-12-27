@@ -120,10 +120,11 @@ void scene(float kind,float seed,float aux,inout vec3 p,vec3 q,inout vec3 c,inou
       first = false;
       const k = s < 1.4 ? 1 : s < 2.4 ? 2 : 3, [mx, mz] = at(k, index(real)[k]), px = v.project([mx, height(mx, mz) + 14, mz])?.[0] ?? 0;
       mark = px > 380 && px < v.w - 150 ? [mx, height(mx, mz) + 14, mz] : null;
-      // the camera follows for a moment longer. Is any of the coin's way in the picture when it rests? What lies over the picture never hides the whole of it
+      // the camera follows for a moment longer. Is any of the coin's way in the picture when it rests? On a phone
+      // the picture fades out at its foot, and the card stands there. Above that, what lies over it never hides the whole of the way
       const dx = clamp(x, -330, 330) * 0.62, dz = Math.min(0, z - 330) * 0.62;
       if (s < 4) seen = -1;
-      else if (seen < 0) seen = +along(real).some(([X, Y, Z]) => { const p = v.project([X + look[0] - 60 - dx, Y, Z + look[1] - 110 - dz]); return p && Math.min(p[0], p[1], v.w - p[0], v.h - p[1]) > 20; });
+      else if (seen < 0) seen = +along(real).some(([X, Y, Z]) => { const p = v.project([X + look[0] - 60 - dx, Y, Z + look[1] - 110 - dz]); return p && Math.min(p[0], p[1], v.w - p[0], (v.w > 900 ? v.h : v.h * 0.93) - p[1]) > 20; });
       look = [60 + g.to("x", dx, 0.05), 110 + g.to("z", dz, 0.05)];
       return {
         cam: { ...cam, tx: look[0], tz: look[1], yaw: -0.78 + Math.sin(v.t * 0.05) * 0.04 },

@@ -22,7 +22,7 @@
 // D1911 / SSR-safe: `useReducedMotion()` starts at `false` (matching SSR) so
 // hydrated first render never diverges from server HTML, then syncs the live
 // media query in a post-hydration effect wrapped in `startTransition`. Callers
-// that need a one-shot pre-paint check inside a layout effect (e.g. ColdBoot)
+// that need a one-shot pre-paint check inside a layout effect (e.g. landing/boot/Stage)
 // can import `readReducedMotion()` from this single owner.
 
 import * as React from "react";

@@ -26,6 +26,7 @@ export default function PhotoPage() {
         <Photo id="small" scene={() => import("./balls")} data={{ n: photo }} alt={`${photo} balls in a row`} />
         <p>
           <button type="button" className="btn" data-do="more" onClick={() => setPhoto(5)}>Five</button>{" "}
+          <button type="button" className="btn" data-do="four" onClick={() => setPhoto(4)}>Four</button>{" "}
           <button type="button" className="btn" data-do="back" onClick={() => setPhoto(3)}>Three</button>{" "}
           {/* the data are a new object then, with the same in it */}
           <button type="button" className="btn" data-do="again" onClick={() => again((n) => n + 1)}>The same</button>

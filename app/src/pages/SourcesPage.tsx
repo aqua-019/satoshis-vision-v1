@@ -5,7 +5,7 @@
  * (design/provenance.tsx). It explains, in order: what the site is, where every
  * number comes from (NODE / NETWORK / COINGECKO / SESSION / MODEL — the exact
  * badge vocabulary, FIVE of them), why the peer panel is paused, and a
- * reverse-chronological release log. The NavTop version label links to the
+ * reverse-chronological release log. The version in the foot links to the
  * #release-notes section below.
  *
  * NETWORK was missing from this list until p4·01. `b78dfe2` (2026-08-03) added
@@ -26,7 +26,7 @@
 import * as React from "react";
 import { useLocation } from "react-router-dom";
 import { PageShell, PageHeader } from "@/layout/PageShell";
-import { Card, Crumbs, Provenance, NodeProvenance } from "@/design/primitives";
+import { Card, Provenance, NodeProvenance } from "@/design/primitives";
 import type { ProvSource } from "@/design/primitives";
 import { Swap, SkeletonRows } from "@/design/Skeleton";
 import { useReleaseLedger, agoStr, LEDGER_ENDPOINT } from "@/data/useCachedFeed";
@@ -35,7 +35,6 @@ import { Disclosure } from "@/design/Disclosure";
 import { useApiStatus } from "@/data/useApiStatus";
 import { useMoneroLive } from "@/data/DataContext";
 import { FEED_KEYS, FEED_ENDPOINT } from "@/data/feed-status";
-import { R } from "../../scripts/routes.mjs";
 
 // ── small in-page atoms ─────────────────────────────────────────
 
@@ -147,8 +146,6 @@ export function SourcesPage() {
 
   return (
     <PageShell width="standard">
-      <Crumbs path={R.ABOUT_SOURCES} />
-
       <PageHeader
         kicker="provenance · where every number comes from"
         title='Data &amp; <em style="color:var(--tk-accent);text-shadow:var(--glow-1);font-style:normal">sources</em>'

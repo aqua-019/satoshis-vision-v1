@@ -231,9 +231,10 @@ export function useXmrIrishFeed(): MoneroLive {
       getJSON<NonNullable<SnapshotSources["mempool"]>>("/api/xmr/mempool", { signal }),
       getJSON("/api/xmr/fees", { signal }),
     ]);
-    /* A 200 that says no node gave a list is a MISS, not an empty pool: counting
-       it as a success put "0 tx" and a live dot on a pool nobody had read. */
-    const noList = answer?.pool_list === "unavailable";
+    /* A 200 without a list is a MISS, not an empty pool, whether or not it says that
+       no node gave one: counting it as a success put "0 tx" and a live dot on a
+       pool nobody had read. */
+    const noList = answer != null && (answer.pool_list === "unavailable" || !Array.isArray(answer.recent_txs));
     const mempool = noList ? null : answer;
     /* Recorded SEPARATELY (v6.1.4). The old code kept one counter for the pair
        and only incremented it when BOTH failed, so a dead /api/xmr/fees behind a

@@ -8,6 +8,7 @@ import "../src/styles.css";
 import "../src/styles-ambient.css";
 import "../src/styles-theme.css";
 import "../src/styles-motion.css";
+import "../src/styles-nav.css";
 import "../src/styles-legibility.css";
 import * as React from "react";
 import { createRoot } from "react-dom/client";

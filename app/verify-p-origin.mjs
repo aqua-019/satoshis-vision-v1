@@ -12,7 +12,7 @@
    has no live figure, so no answer of a feed is tried here.
 
    Run against the built site: npm run build, node scripts/serve-dist.mjs, node verify-p-origin.mjs */
-// ci-seconds: 27
+// ci-seconds: 33
 import { readdirSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { BASE, launchChromium } from './verify-lib.mjs';

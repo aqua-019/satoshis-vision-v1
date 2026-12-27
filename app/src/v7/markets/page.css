@@ -23,9 +23,7 @@
 .p-markets .ktag i { margin-left: 8px; }
 /* the picture grows with the height of the stage, and so the summit moves: the card keeps to its left.
    470px at 1440 by 900, as in the mockup */
-.p-markets .ath { right: calc(50% + 86px - .415 * var(--stage)); top: 22px; width: 262px; --pin: #FFE3C4; }
-/* the site's notice that a feed is down lies over the top of the page */
-.p-markets:is(.degraded-banner ~ * *) .ath { top: calc(var(--degraded-h, 44px) + 8px); }
+.p-markets .ath { right: calc(50% + 86px - .415 * var(--stage)); top: 54px; width: 262px; --pin: #FFE3C4; }
 .p-markets .stretch { left: 28px; bottom: 104px; }
 /* room for three lines, or two on a phone, which only the text of an old answer needs more of: the card hangs from its lower edge, and must not jump when the font or the answer comes */
 .p-markets .stretch p { min-height: 4.35em; }

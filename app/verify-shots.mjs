@@ -122,8 +122,8 @@ const { browser, engine } = await launch();
 /* v6.1.8 COLD BOOT — and this one INVALIDATES EVERY EXISTING BASELINE TREE.
  *
  * ROUTES[0] is '/', so the sweep shoots Home first, in every theme and at
- * every width. Without the bypass those shots would capture the splash
- * instead of Main Home, and the pixel diff would compare a splash against a
+ * every width. Without the bypass those shots would capture the boot
+ * instead of Home, and the pixel diff would compare a boot against a
  * baseline of the old Home — a wall of differences that says nothing.
  *
  * WITH the bypass they capture the REWRITTEN Home, which is still a different

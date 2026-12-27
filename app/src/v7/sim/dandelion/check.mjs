@@ -1,4 +1,5 @@
 /** What only Botanical bloom has to hold. verify-p-sim.mjs calls it, after what it asks of every simulator. */
+// ci-seconds: 85
 import { readFileSync } from 'node:fs';
 
 export default async function check({ R, open, load, mock, until, ready }) {

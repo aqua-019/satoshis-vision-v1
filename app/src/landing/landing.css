@@ -1,0 +1,1307 @@
+/*
+ * landing.css — the stylesheet of Home. It comes with the page's script and is linked in the page's static file
+ * (scripts/prerender.mjs), never on another page. Every rule stands under `.hm`, the page's root, or takes the site's frame only
+ * while Home is in it, and every class of the page begins with `h-`. The palette is the mockup's
+ * (docs/v7-mockups/boot-home.html) and the same in all three themes. The fonts are the site's.
+ */
+
+/* ---------- the ground, and what is drawn on it ---------- */
+/* On Home the site's own ground makes way for the one canvas on which the boot, the orb and the doors are drawn. */
+.art:has(.hm) {
+  background: #0b0a09;
+}
+@supports not selector(:has(a)) {
+  .hm {
+    background: #0b0a09;
+  }
+}
+.art:has(.hm) > :is(.art-grid, .art-canvas, .art-noise, .art-scan),
+body:has(.hm) :is(#bg-plates, #bg-fx, #bg-grain) {
+  display: none;
+}
+.h-stage {
+  position: fixed;
+  z-index: 1;
+  inset: 0;
+  width: 100%;
+  height: 100vh;
+  height: 100lvh;
+  pointer-events: none;
+}
+html:not(.cb-boot) .h-stage {
+  transition: opacity 0.6s;
+}
+/* The site's bar and foot have no ground of their own. On a desk, where the page scrolls between them, the orb ends where the page does. */
+@media (min-width: 769px) {
+  html:not(.cb-boot) .h-stage {
+    clip-path: inset(var(--h-top, 0) 0 var(--h-foot, 0));
+  }
+}
+.h-stage[data-hidden] {
+  opacity: 0;
+}
+
+/* ---------- the boot ---------- */
+/* While it runs the page lies under it: there from the first paint, and there for a reader of the screen, but not to be seen. The strip
+   at its foot stands inside the page, so everything beside it is dimmed and nothing around it. */
+html:is(.cb-pending, .cb-boot) :is(.art-stage > :not(.shell), .shell > :not(.main), .main > :not(.hm), .hm > :not(.h-boot)) {
+  opacity: 0.004;
+  pointer-events: none;
+  transition: none;
+  will-change: opacity;
+}
+/* Until the page's script takes over, this lifts the page by itself if the boot keeps it waiting (PATIENCE_MS in boot/gate.ts). */
+html.cb-pending :is(.art-stage > :not(.shell), .shell > :not(.main), .main > :not(.hm), .hm > :not(.h-boot)) {
+  animation: h-lift 0.2s 5s forwards;
+}
+html.cb-pending .hm .h-boot {
+  animation: h-gone 0.2s 5s forwards;
+}
+@keyframes h-lift {
+  to {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+@keyframes h-gone {
+  to {
+    visibility: hidden;
+    opacity: 0;
+  }
+}
+.hm .h-boot {
+  position: fixed;
+  z-index: 95; /* over the bar of tabs, which is there, dimmed, on a phone */
+  right: var(--gr);
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  left: var(--gl);
+  align-items: center;
+  gap: 16px;
+}
+html:is(.cb-pending, .cb-boot) .hm .h-boot {
+  display: flex;
+}
+.hm .h-bar {
+  flex: 1;
+  height: 2px;
+  overflow: hidden;
+  background: var(--ln);
+}
+.hm .h-bar i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, var(--br), var(--or) 70%, var(--ho));
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+}
+.hm .h-skip {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--ln2);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--tx2);
+  cursor: pointer;
+}
+
+.hm {
+  --bg: #0b0a09; /* ground */
+  --sf: #110f0d; /* cards */
+  --ln: #2a251f; /* hairlines */
+  --ln2: #3b342b;
+  --tx: #f3ede3;
+  --tx2: #c6beb0;
+  --tx3: #978f82;
+  --or: #ff6600;
+  --em: #ffb066;
+  --ho: #fff1dc;
+  --br: #9e4a14;
+  --ez: cubic-bezier(0.32, 0.72, 0, 1);
+  /* what the site's page box keeps free at its edges, and this page does not */
+  --in-y: 18px;
+  --in-x: var(--pad-main);
+  --gl: max(16px, env(safe-area-inset-left, 0px));
+  --gr: max(16px, env(safe-area-inset-right, 0px));
+  flex: none;
+  gap: 0;
+  width: auto;
+  max-width: none;
+  margin: calc(-1 * var(--in-y)) calc(-1 * var(--in-x));
+  padding: 0;
+  color: var(--tx);
+  font: 400 15px/1.5 var(--f-sans);
+}
+.hm :where(*, ::before, ::after) {
+  box-sizing: border-box;
+}
+.hm :where(h1, h2, h3, p, dl, dt, dd, ul, ol) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-width: none;
+}
+.hm :where(a) {
+  color: inherit;
+}
+.hm a:focus-visible {
+  outline: 2px solid var(--or);
+  outline-offset: 2px;
+}
+
+/* ---------- where a thing is read ---------- */
+.hm .h-tag,
+.hm .prov-tag {
+  display: inline-block;
+  padding: 4px 6px;
+  border: 1px solid #24513a;
+  border-radius: 3px;
+  color: #7fdcaa;
+  font: 500 12px/1 var(--f-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.hm .prov {
+  color: var(--tx3);
+  font: 500 12px/1 var(--f-mono);
+  letter-spacing: 0.04em;
+}
+.hm .prov-tag.prov--model {
+  border-color: #6b4a1f;
+  color: var(--em);
+}
+.hm .prov-fresh--loading,
+.hm .prov-detail {
+  color: var(--tx3);
+}
+.hm .prov-dot {
+  display: none;
+}
+/* the heading of the network keeps its one line: how old the census is comes in the place of its name */
+.hm .h-right .prov-fresh + .prov-detail {
+  display: none;
+}
+/* and while the census is awaited its name keeps the room, so that nothing moves when it comes */
+.hm .h-right .prov-fresh--loading {
+  display: inline-block;
+  width: 0;
+  white-space: pre;
+}
+.hm .h-right .prov-fresh--loading + .prov-detail {
+  display: inline;
+  visibility: hidden;
+}
+.hm .h-eyebrow {
+  color: var(--tx3);
+  font: 500 12px/1.3 var(--f-mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.hm .h-k {
+  color: var(--em);
+  font: 500 12px/1.3 var(--f-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.hm .h-to {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--or);
+  font: 600 13.5px/1 var(--f-sans);
+}
+
+/* ---------- the first screen ---------- */
+.hm .h-hero {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 28px var(--gr) 54px var(--gl);
+}
+.hm .h-console {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.22fr) minmax(0, 1.12fr);
+  gap: 16px;
+  min-height: 0;
+}
+.hm .h-pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding: 16px;
+  border: 1px solid var(--ln);
+  border-radius: 10px;
+  background: rgba(17, 15, 13, 0.78);
+}
+.hm .h-left {
+  order: 1;
+  justify-content: space-between;
+  gap: 10px;
+}
+.hm .h-mid {
+  order: 2;
+}
+.hm .h-right {
+  order: 3;
+  background: transparent;
+}
+.hm .h-pane h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+  color: var(--tx3);
+  font: 500 12px/1 var(--f-mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.hm .h-pane h2 :is(.h-tag, .prov) {
+  margin-left: auto;
+}
+.hm .h-pane.h-left h2 {
+  margin-bottom: 10px;
+}
+.hm .h-mod {
+  flex: none;
+  min-width: 0;
+}
+.hm .h-mod + .h-mod {
+  padding-top: 10px;
+  border-top: 1px solid var(--ln);
+}
+
+/* the check of a ring */
+.hm .h-ringrow {
+  display: grid;
+  grid-template-columns: 108px minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+}
+.hm .h-ring {
+  display: block;
+  width: 108px;
+  height: 108px;
+}
+.hm .h-ringread {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.hm .h-ringread > b {
+  color: var(--tx);
+  font: 500 26px/1 var(--f-mono);
+}
+.hm .h-ringread > span {
+  display: grid;
+  margin-top: 4px;
+  color: var(--tx3);
+  font: 400 12.5px/1.4 var(--f-mono);
+}
+/* its two lines stand in one place: the longer one makes the room, and nothing below moves when it comes */
+.hm .h-ringread > span > i {
+  grid-area: 1 / 1;
+  font-style: normal;
+}
+.hm .h-ringread .h-off {
+  visibility: hidden;
+}
+.hm .h-checks {
+  margin-top: 8px;
+  color: var(--tx3);
+  font: 400 12.5px/1.5 var(--f-mono);
+}
+.hm .h-checks li {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.hm .h-checks li::before {
+  content: "";
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border: 1px solid var(--ln2);
+  border-radius: 2px;
+  transform: translateY(1px);
+}
+.hm .h-checks .h-ok {
+  color: var(--tx2);
+}
+.hm .h-checks .h-ok::before {
+  border-color: var(--or);
+  background: var(--or);
+}
+.hm .h-fine {
+  margin-top: 8px;
+  color: var(--tx3);
+  font: 400 12.5px/1.45 var(--f-sans);
+}
+.hm .h-fine a {
+  color: var(--em);
+}
+
+/* the fees */
+.hm .h-fees {
+  width: 100%;
+  border-collapse: collapse;
+  font: 400 12.5px/1.2 var(--f-mono);
+}
+.hm .h-fees :is(th, td) {
+  padding: 4px 0;
+  border-bottom: 1px solid var(--ln);
+  text-align: right;
+  white-space: nowrap;
+}
+.hm .h-fees th:first-child {
+  text-align: left;
+}
+.hm .h-fees thead th {
+  color: var(--tx3);
+  font-weight: 500;
+  font-size: 12px;
+}
+.hm .h-fees tbody th {
+  color: var(--tx);
+  font-weight: 500;
+}
+.hm .h-fees tbody th i {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 8px;
+  border-radius: 50%;
+}
+.hm .h-fees td {
+  color: var(--tx2);
+}
+.hm .h-tierbar {
+  display: flex;
+  gap: 2px;
+  height: 8px;
+  margin: 10px 0 8px;
+}
+.hm .h-tierbar i {
+  min-width: 3px;
+  border-radius: 2px;
+}
+/* 12 px and not the mockup's 12.5: where a browser rounds each letter to whole
+   pixels, those take 8 instead of 7.5, and at 1,440 px a line breaks in two */
+.hm .h-cap {
+  color: var(--tx3);
+  font: 400 12px/1.5 var(--f-mono);
+}
+.hm .h-cap b {
+  color: var(--tx2);
+  font-weight: 500;
+}
+
+/* the chain */
+.hm .h-vitals {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 16px;
+}
+.hm .h-bars {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 46px;
+  border-bottom: 1px solid var(--ln2);
+}
+.hm .h-bars i {
+  flex: 1;
+  min-width: 3px;
+  border-radius: 2px 2px 0 0;
+  background: linear-gradient(var(--or), var(--br));
+}
+.hm .h-lip {
+  position: absolute;
+  right: 0;
+  left: 0;
+  border-top: 1px dashed var(--tx3);
+  color: var(--tx3);
+  font: 400 12px/1 var(--f-mono);
+}
+.hm .h-lip span {
+  position: absolute;
+  top: -16px;
+  right: 0;
+  padding-left: 6px;
+  background: #15120f;
+}
+.hm .h-vitals .h-cap {
+  margin-top: 6px;
+}
+/* the room of a figure that is still to come: a caption breaks the same way with it and
+   without. As a width, because on phones the site takes every min-width away */
+.hm .h-vitals .h-cap b {
+  display: inline-block;
+  width: 2ch;
+}
+.hm .h-vitals > :last-child .h-cap b {
+  width: 4ch;
+}
+.hm .h-hosts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1px 14px;
+  min-height: 60px;
+  color: var(--tx2);
+  font: 400 12px/1.6 var(--f-mono);
+}
+.hm .h-hosts li {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* the name and the live tail */
+.hm .h-mast {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 4px 0;
+}
+.hm .h-clover {
+  flex: none;
+  width: 38px;
+  height: 38px;
+}
+.hm .h-title {
+  position: relative;
+}
+.hm .h-name {
+  color: var(--tx);
+  font: 500 clamp(34px, 3.6vw, 56px) / 0.92 var(--f-serif);
+  letter-spacing: 0.06em;
+}
+.hm .h-name em {
+  color: var(--or);
+  font-style: normal;
+}
+/* It is painted with the page, all but unseen, because a browser takes a large text that comes later for the page's own late beginning. */
+.hm .h-hot {
+  display: none;
+  position: absolute;
+  inset: 0;
+  color: var(--ho);
+  opacity: 0.004;
+  pointer-events: none;
+  text-shadow:
+    0 0 30px rgba(255, 122, 20, 0.95),
+    0 0 96px rgba(255, 70, 0, 0.6);
+  will-change: opacity;
+}
+html:is(.cb-pending, .cb-boot) .hm .h-hot,
+.hm .h-hot[data-lit] {
+  display: block;
+}
+.hm .h-hot em {
+  color: inherit;
+}
+.hm .h-say {
+  max-width: 34ch;
+  color: var(--tx2);
+  font: 400 clamp(19px, 1.7vw, 24px) / 1.35 var(--f-serif);
+}
+.hm .h-rule {
+  height: 1px;
+  margin: 12px 0;
+  background: linear-gradient(90deg, var(--or), transparent);
+}
+.hm .h-tail {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: 120px;
+  margin: 12px 0;
+  overflow: hidden;
+  /* a row that is only half in sight is not shown */
+  clip-path: inset(mod(100%, 1.85em) 0 0);
+  color: var(--tx3);
+  font: 400 13px/1.85 var(--f-mono);
+}
+.hm .h-tail li {
+  flex: none;
+  display: flex;
+  white-space: nowrap;
+}
+.hm .h-tail li > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hm .h-tail b {
+  color: var(--tx);
+  font-weight: 500;
+}
+.hm .h-tail u {
+  color: var(--tx2);
+  text-decoration: none;
+}
+.hm .h-tail li > i {
+  flex: none;
+  color: var(--em);
+  font-style: normal;
+}
+.hm .h-tail s {
+  color: var(--tx3);
+  text-decoration: none;
+  white-space: pre;
+}
+.hm .h-tail .h-silent {
+  color: var(--em);
+  white-space: normal;
+}
+.hm .h-tail .h-new {
+  animation: h-come 1.1s var(--ez);
+}
+.hm .h-poolrow::after {
+  content: "";
+  flex: none;
+  align-self: center;
+  width: 7px;
+  height: 14px;
+  margin-left: 6px;
+  background: var(--or);
+  animation: h-blink 1.1s steps(2) infinite;
+}
+@keyframes h-come {
+  from {
+    color: #fff1dc;
+    background: rgba(255, 102, 0, 0.1);
+  }
+}
+@keyframes h-blink {
+  50% {
+    opacity: 0;
+  }
+}
+.hm .h-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 15px 0;
+  border-top: 1px solid var(--ln);
+  border-bottom: 1px solid var(--ln);
+}
+.hm .h-stats > div {
+  min-width: 0;
+  padding: 12px 14px 12px 0;
+}
+.hm .h-stats > div:nth-child(even) {
+  padding-left: 14px;
+  border-left: 1px solid var(--ln);
+}
+.hm .h-stats > div:nth-child(n + 3) {
+  border-top: 1px solid var(--ln);
+}
+.hm :is(.h-stats, .h-strip) dt {
+  margin-bottom: 6px;
+  color: var(--tx3);
+  font: 500 12px/1.2 var(--f-mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.hm .h-stats dd {
+  overflow: hidden;
+  color: var(--tx);
+  font: 500 clamp(17px, 1.5vw, 22px) / 1.1 var(--f-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hm .h-stats small {
+  color: var(--tx3);
+  font: 400 12px/1 var(--f-mono);
+}
+
+/* the network */
+.hm .h-orb {
+  flex: 1;
+  position: relative;
+  min-height: 260px;
+}
+/* stands for the orb until it is drawn, and where it cannot be */
+.hm .h-orb::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle closest-side, rgba(255, 102, 0, 0.35), rgba(255, 102, 0, 0.05) 60%, transparent);
+  transition: opacity 0.6s;
+}
+.hm[data-stage] .h-orb::before {
+  opacity: 0;
+}
+.hm .h-census {
+  margin: 12.5px 0;
+  color: var(--tx3);
+  font: 400 12.5px/1.6 var(--f-mono);
+}
+.hm .h-census b {
+  color: var(--tx2);
+  font-weight: 500;
+}
+.hm .h-why {
+  display: block;
+}
+.hm .h-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+}
+.hm .h-cue {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--tx3);
+  font: 500 12px/1 var(--f-mono);
+  letter-spacing: 0.14em;
+  text-decoration: none;
+  text-transform: uppercase;
+  transform: translateX(-50%);
+}
+.hm .h-cue::after {
+  content: "";
+  width: 1px;
+  height: 18px;
+  background: linear-gradient(var(--tx3), transparent);
+}
+
+/* While the site's banner says that a feed is silent it lies over the first pixels of the page. The console makes room for it, and
+   nothing below the console moves. */
+.hm:is(.degraded-banner ~ * *) .h-console {
+  translate: 0 var(--degraded-h, 44px);
+}
+.hm:is(.degraded-banner ~ * *) .h-cue {
+  display: none;
+}
+
+/* ---------- below it ---------- */
+.hm .h-home {
+  position: relative;
+  border-top: 1px solid var(--ln);
+  background: var(--bg);
+}
+.hm .h-wrap {
+  max-width: 1360px;
+  margin: 0 auto;
+  padding: 0 var(--gr) 64px var(--gl);
+}
+.hm .h-sec {
+  padding-block: 56px 8px;
+}
+.hm .h-sec > h2 {
+  margin: 6px 0 22px;
+  color: var(--tx);
+  font: 500 clamp(26px, 2.6vw, 36px) / 1.1 var(--f-serif);
+  letter-spacing: 0.005em;
+}
+.hm .h-strip {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  margin-bottom: 15px;
+  border: 1px solid var(--ln);
+  border-radius: 10px;
+  background: var(--sf);
+}
+.hm .h-strip > div {
+  min-width: 0;
+  padding: 16px;
+}
+.hm .h-strip > div + div {
+  border-left: 1px solid var(--ln);
+}
+.hm .h-strip dt {
+  margin-bottom: 8px;
+}
+.hm .h-strip dd {
+  overflow: hidden;
+  font: 500 20px/1.1 var(--f-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hm .h-strip small {
+  display: block;
+  min-height: 2.6em; /* the longest of them has two lines, and has them also before it has its figures */
+  margin-top: 6px;
+  color: var(--tx3);
+  font: 400 12px/1.3 var(--f-mono);
+  white-space: normal;
+}
+
+/* the three doors */
+.hm .h-doors {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.hm .h-door {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--ln);
+  border-radius: 12px;
+  background: var(--sf);
+  text-decoration: none;
+  transition:
+    border-color 0.2s var(--ez),
+    transform 0.2s var(--ez);
+}
+.hm .h-door:hover {
+  border-color: var(--or);
+  transform: translateY(-2px);
+}
+.hm .h-art {
+  position: relative;
+  height: 250px;
+  overflow: hidden;
+  border-bottom: 1px solid var(--ln);
+  background: var(--bg);
+}
+.hm .h-art canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.hm .h-lab {
+  position: absolute;
+  color: var(--tx3);
+  font: 500 12px/1.2 var(--f-mono);
+  letter-spacing: 0.07em;
+  text-shadow:
+    0 0 6px var(--bg),
+    0 0 2px var(--bg);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.hm .h-lab b {
+  color: var(--tx2);
+  font-weight: 500;
+}
+.hm .h-tl {
+  top: 11px;
+  left: 12px;
+}
+.hm .h-tr {
+  top: 11px;
+  right: 12px;
+}
+.hm .h-bl {
+  bottom: 11px;
+  left: 12px;
+}
+.hm .h-br {
+  right: 12px;
+  bottom: 11px;
+}
+.hm .h-yr {
+  color: var(--tx);
+  font-size: 22px;
+  letter-spacing: 0.04em;
+}
+/* what one grain is, is true only of the pictures that the first screen's stage draws */
+.hm:not([data-stage]) .h-grains {
+  display: none;
+}
+.hm .h-sw {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin: 0 6px 0 12px;
+  border-radius: 50%;
+}
+.hm .h-sw:first-child {
+  margin-left: 0;
+}
+.hm .h-sw.h-open {
+  border: 1px solid #fff1dc;
+}
+.hm .h-in {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px 16px 18px;
+}
+.hm .h-in h3 {
+  color: var(--tx);
+  font: 500 24px/1.1 var(--f-serif);
+}
+.hm .h-in p {
+  color: var(--tx2);
+  font: 400 14px/1.5 var(--f-sans);
+}
+.hm .h-meta {
+  color: var(--tx3);
+  font: 400 12.5px/1.5 var(--f-mono);
+}
+.hm .h-meta b {
+  color: var(--em);
+  font-weight: 500;
+}
+.hm .h-in .h-to {
+  margin-top: 4px;
+}
+
+/* the upgrades on one line */
+.hm .h-line {
+  position: relative;
+  height: 226px;
+  margin: 4px 0 26px;
+}
+.hm .h-axis {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  left: 0;
+  height: 1px;
+  background: repeating-linear-gradient(90deg, var(--tx3) 0 4px, transparent 4px 9px);
+}
+.hm .h-axis > i {
+  position: absolute;
+  top: -1px;
+  left: 0;
+  height: 3px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--br), var(--or));
+}
+.hm .h-tick {
+  position: absolute;
+  top: -3px;
+  width: 1px;
+  height: 7px;
+  background: var(--ln2);
+}
+.hm .h-tick.h-even {
+  top: -5px;
+  height: 11px;
+}
+.hm .h-now {
+  position: absolute;
+  top: -5px;
+  width: 11px;
+  height: 11px;
+  margin-left: -5px;
+  border-radius: 50%;
+  background: #35c477;
+  box-shadow: 0 0 0 4px rgba(53, 196, 119, 0.18);
+}
+.hm .h-now em {
+  position: absolute;
+  top: 18px;
+  left: 50%;
+  color: #7fdcaa;
+  font: 500 12px/1 var(--f-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  transform: translateX(-50%);
+}
+.hm .h-line li {
+  position: absolute;
+  width: 176px;
+}
+.hm .h-line li.h-up {
+  bottom: 50%;
+  padding-bottom: 0;
+}
+.hm .h-line li.h-dn {
+  top: 50%;
+}
+.hm .h-line a {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 0 0 16px 12px;
+  border-left: 1px solid var(--or);
+  text-decoration: none;
+}
+.hm .h-dn a {
+  padding: 16px 0 0 12px;
+}
+.hm .h-line li::before {
+  content: "";
+  position: absolute;
+  left: -4px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--or);
+}
+.hm .h-up::before {
+  bottom: -5px;
+}
+.hm .h-dn::before {
+  top: -5px;
+}
+.hm .h-line b {
+  color: var(--tx);
+  font: 500 20px/1.12 var(--f-serif);
+}
+.hm .h-line a:hover b {
+  color: var(--or);
+}
+.hm .h-line a > span:last-child {
+  color: var(--tx3);
+  font: 400 13px/1.4 var(--f-sans);
+}
+.hm .h-line .h-next {
+  text-align: right;
+  transform: translateX(-100%);
+}
+.hm .h-next a {
+  padding: 0 12px 16px 0;
+  border-right: 1px dashed var(--tx3);
+  border-left: 0;
+}
+.hm .h-line .h-next::before {
+  right: -4px;
+  left: auto;
+  border: 1px solid var(--tx3);
+  background: var(--bg);
+}
+
+/* four ways in */
+.hm .h-cards {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.hm :is(.h-card, .h-quick a) {
+  border: 1px solid var(--ln);
+  border-radius: 12px;
+  background: var(--sf);
+  text-decoration: none;
+  transition: border-color 0.2s var(--ez);
+}
+.hm .h-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 196px;
+  padding: 18px;
+}
+.hm .h-card:hover {
+  border-color: var(--or);
+}
+.hm .h-card > span:not([class]) {
+  color: var(--tx2);
+  font: 400 14px/1.5 var(--f-sans);
+}
+.hm .h-card .h-k {
+  letter-spacing: 0.12em;
+}
+.hm .h-card b {
+  color: var(--tx);
+  font: 500 22px/1.15 var(--f-serif);
+}
+.hm .h-card .h-to {
+  margin-top: auto;
+  padding-top: 6px;
+}
+.hm .h-quick {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.hm .h-quick a {
+  padding: 16px;
+  border-radius: 10px;
+}
+.hm .h-quick a:hover {
+  border-color: var(--ln2);
+}
+.hm .h-quick b {
+  display: block;
+  font: 500 19px/1.2 var(--f-serif);
+}
+.hm .h-quick span {
+  display: block;
+  margin-top: 4px;
+  color: var(--tx3);
+  font: 400 13px/1.45 var(--f-sans);
+}
+
+/* what is new */
+.hm .h-cols {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  align-items: start;
+  gap: 16px;
+}
+.hm .h-col {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--ln);
+  border-radius: 12px;
+  background: var(--sf);
+}
+.hm .h-col h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 4px;
+  color: var(--tx3);
+  font: 500 12px/1 var(--f-mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.hm .h-col h3 .h-tag {
+  margin-left: auto;
+}
+.hm .h-col li + li {
+  border-top: 1px solid var(--ln);
+}
+.hm .h-item {
+  display: block;
+  padding: 12px 0;
+  text-decoration: none;
+}
+.hm .h-t {
+  display: block;
+  margin-top: 3px;
+  color: var(--tx);
+  font: 500 15px/1.4 var(--f-sans);
+  overflow-wrap: anywhere;
+}
+.hm a.h-item:hover .h-t {
+  color: var(--em);
+}
+.hm .h-d {
+  display: block;
+  margin-top: 2px;
+  color: var(--tx3);
+  font: 400 12.5px/1.4 var(--f-mono);
+}
+.hm .h-mile {
+  display: block;
+  height: 6px;
+  margin-top: 8px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--ln);
+}
+.hm .h-mile i {
+  display: block;
+  height: 100%;
+  background: var(--or);
+}
+.hm .h-post {
+  padding: 12px 0;
+}
+.hm .h-who {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.hm .h-av {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--ln2);
+  border-radius: 50%;
+  color: var(--tx2);
+  font: 500 13px/1 var(--f-mono);
+}
+.hm .h-nm {
+  font: 600 14px/1.2 var(--f-sans);
+}
+.hm .h-hd {
+  color: var(--tx3);
+  font: 400 12.5px/1.2 var(--f-mono);
+  text-decoration: none;
+}
+.hm .h-post p {
+  margin: 10px 0 8px;
+  color: var(--tx2);
+  font: 400 14px/1.5 var(--f-sans);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.hm .h-ft {
+  display: flex;
+  gap: 14px;
+  color: var(--tx3);
+  font: 400 12.5px/1 var(--f-mono);
+}
+.hm .h-ft a {
+  color: var(--tx2);
+}
+
+/* ---------- the site's frame ---------- */
+/* On a desk the page scrolls inside `main`, and the site's foot with it, after the page. The console fills the screen: what the
+   header leaves free. */
+@media (min-width: 769px) {
+  .hm > * {
+    flex: none;
+  }
+  .hm .h-hero {
+    min-height: calc(100dvh - var(--head));
+  }
+}
+@media (max-width: 1199px) {
+  .hm {
+    --in-y: 16px;
+    --in-x: 18px;
+  }
+}
+@media (max-width: 1040px) {
+  .hm .h-console {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .hm .h-right {
+    grid-column: 1 / -1;
+    order: 0;
+  }
+  .hm .h-orb {
+    min-height: 300px;
+  }
+  .hm .h-strip {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .hm .h-strip > div:nth-child(4) {
+    border-left: 0;
+  }
+  .hm .h-strip > div:nth-child(n + 4) {
+    border-top: 1px solid var(--ln);
+  }
+}
+@media (max-width: 1000px) {
+  .hm .h-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .hm .h-line {
+    height: auto;
+    margin-bottom: 22px;
+    padding-left: 5px;
+  }
+  .hm .h-axis {
+    display: none;
+  }
+  .hm .h-line ol {
+    display: grid;
+    gap: 16px;
+  }
+  .hm .h-line li:is(.h-up, .h-dn) {
+    position: relative;
+    inset: auto;
+    left: auto !important;
+    width: auto;
+    text-align: left;
+    transform: none;
+  }
+  .hm .h-line :is(.h-up, .h-dn, .h-next) a {
+    padding: 0 0 0 14px;
+    border-right: 0;
+    border-left: 1px solid var(--or);
+  }
+  .hm .h-line .h-next a {
+    border-left: 1px dashed var(--tx3);
+  }
+  .hm .h-line :is(.h-up, .h-dn, .h-next)::before {
+    top: 4px;
+    right: auto;
+    bottom: auto;
+    left: -4px;
+  }
+}
+@media (max-width: 768px) {
+  .hm {
+    --in-y: 12px;
+    --in-x: 14px;
+  }
+  .hm .h-hero {
+    padding-top: 18px;
+  }
+  .hm .h-console,
+  .hm .h-doors,
+  .hm .h-cards,
+  .hm .h-quick {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hm .h-tail {
+    font-size: 12px;
+  }
+  .hm .h-hosts {
+    grid-template-columns: repeat(auto-fit, minmax(168px, 1fr));
+  }
+  .hm .h-of {
+    display: block;
+  }
+  .hm .h-rate {
+    display: none;
+  }
+  .hm .h-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .hm .h-strip > div:nth-child(odd) {
+    border-left: 0;
+  }
+  .hm .h-strip > div:nth-child(4) {
+    border-left: 1px solid var(--ln);
+  }
+  .hm .h-strip > div:nth-child(n + 3) {
+    border-top: 1px solid var(--ln);
+  }
+  .hm .h-sec {
+    padding-block: 40px 4px;
+  }
+  .hm .h-card {
+    min-height: 0;
+  }
+  .hm .h-art {
+    height: 230px;
+  }
+  .hm .h-opt {
+    display: none;
+  }
+}
+@media (max-width: 479px) {
+  /* one name to a line: room for the six that the site reads from, before they are known */
+  .hm .h-hosts {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 121px;
+  }
+  /* the site's banner has four or five lines here: the name of the first panel goes down once more by as much, into the room of the orb */
+  .hm:is(.degraded-banner ~ * *) .h-right h2 {
+    translate: 0 var(--degraded-h, 44px);
+  }
+  .hm {
+    --in-y: 10px;
+    --in-x: 12px;
+  }
+  .hm .h-fees thead th {
+    white-space: normal;
+  }
+  .hm .h-fees :is(th, td) + :is(th, td) {
+    padding-left: 6px;
+  }
+}
+@media (max-width: 359px) {
+  .hm .h-fees {
+    font-size: 12px;
+  }
+  .hm .h-fees :is(th, td) {
+    white-space: normal;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hm :is(.h-poolrow::after, .h-new) {
+    animation: none;
+  }
+  .hm :is(.h-door, .h-card, .h-quick a) {
+    transition: none;
+  }
+}

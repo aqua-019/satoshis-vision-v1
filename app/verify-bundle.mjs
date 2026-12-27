@@ -143,11 +143,10 @@ function staticClosure(fileName) {
 /**
  * Route → the page module whose chunk that route pulls on a cold landing.
  *
- * `/` is null ON PURPOSE: App.tsx:19 keeps HomePage EAGER because it is the
- * LCP route, so `/`'s first load IS the entry closure and there is no separate
- * chunk to find. If a future change makes HomePage lazy, the mapping assertion
- * below fails and forces that change to be argued out loud — which is correct,
- * because it would be a real LCP regression.
+ * `/` was null until XMRIRISH-20261226-57: Home was part of the entry, and every
+ * other page paid for it. It has a chunk of its own now, like all of them. Its
+ * file is whole without a script, and links Home's stylesheet by itself, so its
+ * largest paint does not wait for that chunk; verify-vitals holds that.
  *
  * Keys come from scripts/routes.mjs's ROUTES, never a hand-typed list: that is
  * the repo's designated anti-drift source (prerender.mjs and gen-sitemap.mjs
@@ -168,7 +167,7 @@ function staticClosure(fileName) {
  * exercised rather than asserted.
  */
 const PAGE_MODULE = {
-  '/': null,
+  '/': 'src/landing/LandingPage.tsx',
   '/live/mempool': 'src/moneromempool/mm.tsx',
   '/live/markets': 'src/pages/MarketsPage.tsx',
   '/live/markets/thesis': 'src/pages/markets/MarketsThesisPage.tsx',
@@ -180,6 +179,7 @@ const PAGE_MODULE = {
   '/operate/node': 'src/pages/NodePage.tsx',
   '/operate/mine': 'src/pages/MinePage.tsx',
   '/operate/superstress': 'src/pages/SuperstressPage.tsx',
+  '/future/tree': 'src/pages/TreePage.tsx',
   '/future/protocol': 'src/pages/future/ProtocolPage.tsx',
   '/operate/peers': 'src/pages/TrustedPeersPage.tsx',
   '/about/sources': 'src/pages/SourcesPage.tsx',
@@ -258,8 +258,11 @@ const BUDGETS = {
   // leaning on it makes a sound argument look like a weak one to anyone who
   // checks its slack. The evidence for 96,000 is the ~10% rule applied to a
   // measurement, plus the irreducibility check above. That is all it needs.
-  eagerJsGz: 96_000,
-  // One render-blocking stylesheet. All five sheets are imported from
+  // XMRIRISH-20261226-57 (the new Home): LOWERED 96_000 -> 92_000. Built 86,289 against the base's
+  //   90,416: Home is no part of the entry any more. The base ran a 5,584 B margin; 92,000 keeps
+  //   at least that (5,711).
+  eagerJsGz: 92_000,
+  // One render-blocking stylesheet. All sheets of the site are imported from
   // main.tsx:26-30 (254,399 bytes of SOURCE) and Vite minifies them to one
   // file: measured 85,218 raw / 17,168 gzip. Budgeted because it blocks the
   // first paint and nothing has ever measured it.
@@ -776,7 +779,11 @@ const BUDGETS = {
   //   268,500 gap holds. Built 1,017,892 against the base's 1,091,582 (-73,690 B raw).
   // U-1 (the Updates page): LOWERED 1_020_250 -> 998_750, moved WITH lazyJsRaw by the same 21,500.
   //   Built 995,944 without the page's own files, which UPD_BUDGET holds, against the base's 1,017,345.
-  totalJsRaw: 998_750,
+  // XMRIRISH-20261226-57 (the new Home): LOWERED 998_750 -> 935_750. Built 933,188 without Home's own
+  //   files, which HM_BUDGET holds, against the base's 996,261. The base ran a 2,489 B margin; 935,750
+  //   keeps at least that (2,562). Less went from lazyJsRaw, because Home itself left the entry.
+  // -78 (a title for every page): and 500 more, 935_750 -> 936_250, moved WITH lazyJsRaw.
+  totalJsRaw: 936_250,
   // p4·M12: built 1,326,608 on the FINAL tree, margin 2,392 (0.18%).
   //   MOVED WITH lazyJsRaw BY THE SAME 4,000, so the documented gap between the
   //   two holds at 265,000 — this row's own construction, kept rather than
@@ -934,7 +941,9 @@ const BUDGETS = {
   // `disc-panel` and `SUPERBRAIN` — strings only the hub and its primitive
   // declare — grep to ZERO in the eager entry. The page's 14 KB of prose is
   // provably not in first paint.
-  eagerJsRaw: 280_000,
+  // XMRIRISH-20261226-57 (the new Home): LOWERED 280_000 -> 267_250. Built 254,875 against the base's
+  //   267,832. The base ran a 12,168 B margin; 267,250 keeps at least that (12,375).
+  eagerJsRaw: 267_250,
   // lazyJsRaw — the population totalJsRaw's docstring was really describing:
   // "we shipped 200 kB of lazy code nobody has opened yet".
   //
@@ -1304,7 +1313,12 @@ const BUDGETS = {
   // U-1 (the Updates page): LOWERED 751_750 -> 730_250. Built 729,013 against the base's 750,688: the
   //   old page's script and what only it used are gone, and the new page's files are counted by
   //   UPD_BUDGET. The base ran a 1,062 B margin; 730,250 keeps at least that (1,237).
-  lazyJsRaw: 730_250,
+  // XMRIRISH-20261226-57 (the new Home): LOWERED 730_250 -> 680_250. Built 678,313 against the base's
+  //   728,429: the old boot and its orb are gone, and the new page's files are counted by HM_BUDGET.
+  //   The base ran a 1,821 B margin; 680,250 keeps at least that (1,937).
+  // -78 (a title for every page): and 500 more, 680_250 -> 680_750 (the script that keeps the tab right after a move, a chunk
+  //   of its own).
+  lazyJsRaw: 680_750,
   // p4·M12: built 1,060,482 on the FINAL tree, margin 3,518.
   //   RED-THEN-GREEN at 997,403 against 997,000. Attribution is RESIDUAL ZERO
   //   over three terms, paired per chunk STEM by MULTISET against a snapshot of
@@ -1509,7 +1523,7 @@ const BUDGETS = {
  * `/monero` itself measures smaller than before — 2 fewer tab modules). */
 const ROUTE_BUDGET_GZ = {
   //  route                   budget   measured post-restructure (gzip -9)
-  '/':                       97_000, //  87,128 — the entry closure itself; HomePage is eager.
+  '/':                      105_000, // XMRIRISH-20261226-57 gives Home that much, without its boot. Measured 101,707 (was 90,416).
                                      //  v6.1.8: 89,000 -> 97,000 alongside eagerJsGz, same
                                      //  reasoning and same ~10% rule. This row IS the eager
                                      //  closure (2 chunks: entry + vendor), so it tracks that
@@ -1630,13 +1644,16 @@ const ROUTE_BUDGET_GZ = {
                                      //           carried all 16 protocol modules eagerly. The 21
                                      //           simulators are lazy now, so this is the shell plus
                                      //           only the default sim's chunk.
-  '/monero':                116_000, // -14 (V7-00b degraded-200 readers): raised 115_750 -> 116_000 (measured 115,794 B gz via eager entry)
+  // -78 (a title for every page): raised 116_000 -> 116_500 (measured 116,258 B gz: every first load has about 175 more, to see which page stands)
+  '/monero':                116_500, // -14 (V7-00b degraded-200 readers): raised 115_750 -> 116_000 (measured 115,794 B gz via eager entry)
                                      //           moved out to their own top-level routes above)
   '/future':                140_857, // U-2: RAISED 131,022 -> 140,857, with the second half of the page. Measured plus
                                      //  2,000, as its handoff sets it (XMRIRISH-20261225-48). Built 138,857: 90,213
                                      //  that every page loads, 25,556 for the page's script, 22,185 for the facts of
                                      //  the day of the build, 903 for what the Outlook shares with other pages. The
                                      //  first half (U-1): 129,022. The old page: 114,366.
+  '/future/tree':          105_000, // what its handoff allows (XMRIRISH-20261226-58). The tree itself and what one can do
+                                     //  with it come after this, in files of their own
   /* p4·M12 RAISED 92,000 -> 93,000, and this row is worth reading because
      NOTHING ON THIS ROUTE CHANGED. /about/terms added a 19th route, and the
      irreducible cost of registering one is ~391 B raw in the EAGER entry
@@ -1681,7 +1698,8 @@ const ROUTE_BUDGET_GZ = {
      chunk-load retry+reload guard (+186 B gzip across all 19 routes) crossed
      it by 10 B. 93,000 restores 990 B margin. Note: /about/sources holds
      under 98,000 (97,934 B, 66 B margin) and is deliberately NOT raised while green. */
-  '/operate/node':           93_500, // -12 (follow-ups): raised 93_000 -> 93_250 (measured 93,036 B gz via eager registerLoader; Aqua approved)
+  // -78 (a title for every page): raised 93_500 -> 93_750 (measured 93,648 B gz: every first load has about 175 more, to see which page stands)
+  '/operate/node':           93_750, // -12 (follow-ups): raised 93_000 -> 93_250 (measured 93,036 B gz via eager registerLoader; Aqua approved)
   //   -30: raised 93_250 -> 93_500, same cause as /future/protocol above: 93,250 -> 93,267 B gz.
   // p4·04: NEW ROW — the 15th route. Built 97,918 on the FINAL tree, margin
   //  3,082. Set from measurement, never by eye, for the reason the row below
@@ -2181,7 +2199,11 @@ const ROUTE_BUDGET_GZ = {
    `mempool-shared`, `mem-stats`, `live-detail`, `tx-detail`, `MempoolPage` and
    `MempoolTxPage` with their sources; and two shared ones, `PanelBoundary` and `index`
    (the registry of the views), which Rollup folded into chunks that stay. None arrived. */
-const CHUNK_COUNT = 58;
+/* -58 — RE-CENTRED 58 -> 63, the band's width untouched. The build measures 63 against the base's 57,
+   and each of the six that came can be named, all of them the Tree's: `TreePage`, its router chunk; `app`
+   and `life`, which it asks for one after the other; and of the worker, which Vite builds apart,
+   `tree.worker`, `geometry` and `parts`. §3e holds that nothing else loads one of them. */
+const CHUNK_COUNT = 63;
 const CHUNK_BAND = 4;
 
 /* ── XMRIRISH-20261226-54 · THE PAGES IN FOLDERS HAVE THEIR LIMITS BESIDE THEM ──
@@ -2197,12 +2219,20 @@ const CHUNK_BAND = 4;
  * A simulator is a folder in the folder of its page, src/v7/sim/<p>/, and has its own limits.json. Its
  * first load is that of the page with its form, its cssGz what it links beside the sheet of the page, or
  * 0. The page has a line for each of them, and room for it, so that adding one moves no other limit. */
-const ENGINE = 'src/stage/engine.ts', ENGINE_GZ = 9_000, FOLDERS_RAW = 600_000;
+const ENGINE = 'src/stage/engine.ts', ENGINE_GZ = 9_000;
+/** All 51 folders weigh 1,086,731 bytes together, with the engine, and this is 5 % more (XMRIRISH-20261227-83). A reader loads only the
+ *  one that he opens, and each has its own limit. */
+const FOLDERS_RAW = 1_141_000;
 /** What the folders cost the pages outside them: each has a LINE in the entry, and what one shares with an
  *  old page is CUT out into a chunk of its own, which packs worse. The old pages get that much more room,
  *  so that a session that adds a folder has no limit to raise here. Measured with 30 folders: 70 B gzip and
  *  212 raw a line, up to 889 and 505 a cut. */
 const LINE = { gz: 100, raw: 250 }, CUT = { gz: 1_000, raw: 800 };
+/** Home has no such room. It may go above the 105,000 bytes that XMRIRISH-20261226-57 gives it by exactly what V7 has added to it since that
+ *  measure (XMRIRISH-20261227-83): 104,871 then, up to 105,151 now (the names of the files change it a little). Measured merge by merge, it is
+ *  all in the site's entry, 33,560 then and 33,954 now: the pages on the shared stage brought 2,200, the header of -55 took 1,707 away, the
+ *  titles of -78 brought 87 and what -83 repaired 15, and 201 fell away because Home and the header drop some of the same lines. */
+const HOME_ADDS = 280;
 /** What the pages in folders bring into the modules of the stage that all of them load. The simulators had their limits
  *  measured before the pages came. -69 measures every limits.json anew, on the tree with all folders, and takes this out. */
 const STAGE_GZ = 4_000;
@@ -2333,13 +2363,95 @@ const UPD_JS = new Set(updJsOk ? [updJsFile, ...cutFrom(updJsFile)] : []);
 const UPD_FACTS = new Set(updFactsOk ? [updFactsFile] : []);
 const UPD_CSS = new Set(updCssOk ? updCssFiles : []);
 
-const siteJs = minus(jsFiles, MM_JS, UPD_JS, UPD_FACTS, V7_JS);
-const siteCss = minus(cssFiles, MM_CSS, UPD_CSS, V7_CSS);
+/* ── XMRIRISH-20261226-57 · AND SO ARE HOME'S ──────────────────────────────
+ * `/` has a script and a stylesheet of its own. The boot, which draws the orb and the doors as well,
+ * comes after them in a chunk that is no part of the first load. All three are taken out of the site's
+ * rows on the same condition as above: that nothing but Home loads them.
+ * The boot may have 30,000 bytes gzip, by that handoff. The other limits are what was measured plus
+ * 2,000 bytes, and plus 500 for the stylesheet (Node 22, zlib level 9):
+ *   assets/LandingPage-*.js    raw 39,881 · gzip 15,418
+ *   assets/engine-*.js         raw 43,910 · gzip 18,990
+ *   assets/LandingPage-*.css   gzip 4,485 */
+const HM_ROUTE = '/';
+const HM_BOOT = 'src/landing/boot/engine.ts';
+const HM_BUDGET = {
+  jsRaw: 41_881,
+  bootRaw: 45_910,
+  bootGz: 30_000,
+  cssGz: 4_985,
+};
+const hmJsChunks = chunksFor(PAGE_MODULE[HM_ROUTE]);
+const hmBootChunks = graph.chunks.filter((c) => c.facadeModuleId === HM_BOOT);
+const hmCssFiles = cssFiles.filter((f) => /^assets\/LandingPage-[A-Za-z0-9_-]+\.css$/.test(f));
+const hmJsFile = hmJsChunks.length === 1 ? hmJsChunks[0].fileName : null;
+const hmBootFile = hmBootChunks.length === 1 ? hmBootChunks[0].fileName : null;
+/** Who loads the boot, and how: only Home's script may, and only later. */
+const hmBootUsers = graph.chunks.flatMap((c) => [...(c.imports.includes(hmBootFile) ? [`${c.fileName}, at once`] : []), ...(c.dynamicImports.includes(hmBootFile) ? [c.fileName] : [])]);
+const hmLinked = documentsWith(hmCssFiles);
+const hmJsOk = hmJsFile !== null && hmJsChunks[0].isDynamicEntry && !EAGER.has(hmJsFile) && pathsWith(hmJsFile).join() === HM_ROUTE;
+const hmBootOk = hmJsOk && hmBootFile !== null && hmBootUsers.join() === hmJsFile && pathsWith(hmBootFile).length === 0;
+const hmCssOk = hmCssFiles.length === 1 && hmLinked.join() === 'index.html';
+const HM_JS = new Set(hmJsOk ? [hmJsFile, ...cutFrom(hmJsFile)] : []);
+const HM_GL = new Set(hmBootOk ? [hmBootFile, ...cutFrom(hmBootFile)] : []);
+const HM_CSS = new Set(hmCssOk ? hmCssFiles : []);
+
+/* ── XMRIRISH-20261226-55 · AND THE STYLESHEET OF THE MAP BEHIND "ALL PAGES" ──
+ * What comes with the first press on its button may weigh 9,000 bytes gzip, without its pictures:
+ * the map's script and stylesheet, and the dialog it stands in. No page loads any of it by itself,
+ * and on that condition the stylesheet is taken out of the site's row. */
+const MAP_FACADE = 'src/nav/AllPages.tsx';
+const MAP_GZ = 9_000;
+const mapChunks = graph.chunks.filter((c) => c.facadeModuleId?.replace(/\\/g, '/').endsWith(MAP_FACADE));
+const mapFile = mapChunks.length === 1 && mapChunks[0].isDynamicEntry ? mapChunks[0].fileName : null;
+const mapFiles = mapFile === null ? [] : [...staticClosure(mapFile)].filter((f) => !EAGER.has(f))
+  .concat(cssFiles.filter((f) => /^assets\/AllPages-[A-Za-z0-9_-]+\.css$/.test(f)));
+const mapOk = mapFiles.some((f) => f.endsWith('.css')) && !EAGER.has(mapFile) && pathsWith(mapFile).length === 0
+  && documentsWith(mapFiles.filter((f) => f === mapFile || f.endsWith('.css'))).length === 0;
+const MAP_CSS = new Set(mapOk ? mapFiles.filter((f) => f.endsWith('.css')) : []);
+
+/* ── XMRIRISH-20261226-58 · AND SO ARE THE TREE'S ──────────────────────────
+ * `/future/tree` has a stylesheet and six scripts of its own: the page, what works on it, the living tree,
+ * and the three of the worker, which Vite builds apart, so the graph does not know them: what names them in
+ * the build is the script that starts the worker, or one of the three. They are taken out of the site's rows
+ * on the same condition: that nothing but this page loads them. A file that fails it goes back into the rows
+ * above, where there is no room for it. The living tree is the scene's chunk, which the handoff holds to
+ * 45,000 bytes gzip. Each other limit is what was measured plus 2,000 bytes, and plus 500 for the stylesheet
+ * (Node 22, zlib level 9):
+ *   the six scripts           raw 114,230   (life 44,443 · tree.worker 24,473 · app 22,119 · geometry 13,629 ·
+ *                                            TreePage 8,596 · parts 970)
+ *   assets/life-*.js          gzip 20,500
+ *   assets/TreePage-*.css     gzip 6,425 */
+const TREE_ROUTE = '/future/tree';
+const TREE_BUDGET = {
+  jsRaw: 116_230,
+  sceneGz: 45_000,
+  cssGz: 6_936,
+};
+const treePage = chunksFor(PAGE_MODULE[TREE_ROUTE]);
+const treeApp = graph.chunks.filter((c) => treePage[0]?.dynamicImports.includes(c.fileName));
+const treeLife = graph.chunks.filter((c) => treeApp[0]?.dynamicImports.includes(c.fileName) && !EAGER.has(c.fileName));
+const treeWorker = jsFiles.filter((f) => !byFile.has(f));
+const treeCss = cssFiles.filter((f) => /^assets\/TreePage-[A-Za-z0-9_-]+\.css$/.test(f));
+const treeFiles = [...treePage, ...treeApp, ...treeLife].map((c) => c.fileName).concat(treeWorker);
+/** The scripts of the build that name this one: those that load it, and none other. */
+const namedBy = (file) => jsFiles.filter((f) => f !== file && readFileSync(join(DIST, f), 'utf8').includes(file.slice('assets/'.length)));
+const treeStrangers = [...new Set(treeFiles.slice(1).flatMap(namedBy))].filter((f) => !treeFiles.includes(f));
+const treeStems = treeFiles.map((f) => /^assets\/(.+)-[A-Za-z0-9_-]{8}\.js$/.exec(f)?.[1]);
+const treeLinked = documentsWith(treeCss);
+const treeJsOk = treeStems.join() === 'TreePage,app,life,geometry,parts,tree.worker' && !treeStrangers.length && treeFiles.every((f) => !EAGER.has(f)) && pathsWith(treeFiles[0]).join() === TREE_ROUTE;
+const treeCssOk = treeCss.length === 1 && treeLinked.join() === `${TREE_ROUTE.slice(1)}/index.html`;
+const TREE_JS = new Set(treeJsOk ? treeFiles : []);
+const TREE_CSS = new Set(treeCssOk ? treeCss : []);
+
+const siteJs = minus(jsFiles, MM_JS, UPD_JS, UPD_FACTS, HM_JS, HM_GL, TREE_JS, V7_JS);
+const siteCss = minus(cssFiles, MM_CSS, UPD_CSS, HM_CSS, MAP_CSS, TREE_CSS, V7_CSS);
 
 BUDGETS.eagerJsGz += room('gz', EAGER);
 BUDGETS.eagerJsRaw += room('raw', EAGER);
 for (const row of ['lazyJsRaw', 'totalJsRaw']) BUDGETS[row] += room('raw', new Set(siteJs));
 UPD_BUDGET.jsRaw += CUT.raw * cutFrom(updJsFile).length;
+HM_BUDGET.jsRaw += CUT.raw * cutFrom(hmJsFile).length;
+HM_BUDGET.bootRaw += CUT.raw * cutFrom(hmBootFile).length;
 
 const kb = (n) => (n / 1024).toFixed(2).padStart(8);
 const pct = (m, b) => `${((m / b) * 100).toFixed(0)}%`.padStart(5);
@@ -2371,6 +2483,16 @@ const mmCssGz = sum([...MM_CSS], 'gz') + INFLATE;
 const updJsRaw = sum([...UPD_JS], 'raw') + INFLATE;
 const updFactsRaw = sum([...UPD_FACTS], 'raw') + INFLATE;
 const updCssGz = sum([...UPD_CSS], 'gz') + INFLATE;
+/* -57: and Home's four. */
+const hmJsRaw = sum([...HM_JS], 'raw') + INFLATE;
+const hmBootRaw = sum([...HM_GL], 'raw') + INFLATE;
+const hmBootGz = sum([...HM_GL], 'gz') + INFLATE;
+const hmCssGz = sum([...HM_CSS], 'gz') + INFLATE;
+const mapGz = sum(mapFiles, 'gz') + INFLATE;
+/* -58: and the Tree's three. */
+const treeJsRaw = sum([...TREE_JS], 'raw') + INFLATE;
+const treeSceneGz = sum(treeLife.map((c) => c.fileName), 'gz') + INFLATE;
+const treeCssGz = sum([...TREE_CSS], 'gz') + INFLATE;
 /* `+ INFLATE` on all of these readings, deliberately. Each is an independent
  * measurement, so the hook must be able to redden each one on its own — a new
  * budget the break-test hook cannot reach is a budget nobody can prove goes
@@ -2390,6 +2512,17 @@ R.info(`  the Updates page, carved out as well: ${[...UPD_JS, ...UPD_FACTS, ...U
 R.info(`updJsRaw       ${kb(updJsRaw)}    ${kb(UPD_BUDGET.jsRaw)}   ${pct(updJsRaw, UPD_BUDGET.jsRaw)}`);
 R.info(`updFactsRaw    ${kb(updFactsRaw)}    ${kb(UPD_BUDGET.factsRaw)}   ${pct(updFactsRaw, UPD_BUDGET.factsRaw)}`);
 R.info(`updCssGz       ${kb(updCssGz)}    ${kb(UPD_BUDGET.cssGz)}   ${pct(updCssGz, UPD_BUDGET.cssGz)}`);
+R.info(`  and Home: ${[...HM_JS, ...HM_GL, ...HM_CSS].join(', ') || 'none'}`);
+R.info(`hmJsRaw        ${kb(hmJsRaw)}    ${kb(HM_BUDGET.jsRaw)}   ${pct(hmJsRaw, HM_BUDGET.jsRaw)}`);
+R.info(`hmBootRaw      ${kb(hmBootRaw)}    ${kb(HM_BUDGET.bootRaw)}   ${pct(hmBootRaw, HM_BUDGET.bootRaw)}`);
+R.info(`hmBootGz       ${kb(hmBootGz)}    ${kb(HM_BUDGET.bootGz)}   ${pct(hmBootGz, HM_BUDGET.bootGz)}`);
+R.info(`hmCssGz        ${kb(hmCssGz)}    ${kb(HM_BUDGET.cssGz)}   ${pct(hmCssGz, HM_BUDGET.cssGz)}`);
+R.info(`  the map behind "All pages": ${mapFiles.join(', ') || 'none'}`);
+R.info(`mapGz          ${kb(mapGz)}    ${kb(MAP_GZ)}   ${pct(mapGz, MAP_GZ)}`);
+R.info(`  the Tree, carved out as well: ${[...TREE_JS, ...TREE_CSS].join(', ') || 'none'}`);
+R.info(`treeJsRaw      ${kb(treeJsRaw)}    ${kb(TREE_BUDGET.jsRaw)}   ${pct(treeJsRaw, TREE_BUDGET.jsRaw)}`);
+R.info(`treeSceneGz    ${kb(treeSceneGz)}    ${kb(TREE_BUDGET.sceneGz)}   ${pct(treeSceneGz, TREE_BUDGET.sceneGz)}`);
+R.info(`treeCssGz      ${kb(treeCssGz)}    ${kb(TREE_BUDGET.cssGz)}   ${pct(treeCssGz, TREE_BUDGET.cssGz)}`);
 // 254,399 = `wc -c` over the five sheets main.tsx:26-30 imports. The old
 // literal here said 203,896 and was ~50 kB stale — the worst placement such a
 // figure can have, since this line PRINTS two measured numbers beside one
@@ -2412,20 +2545,15 @@ for (const route of PATHS) {
     continue;
   }
   const mod = PAGE_MODULE[route];
-  let closure;
-  if (mod === null) {
-    closure = EAGER;
-  } else {
-    const found = chunksFor(mod);
-    if (found.length !== 1) {
-      routeProblems.push(`${route} → ${mod} matched ${found.length} chunks (expected exactly 1)`);
-      continue;
-    }
-    closure = new Set([...EAGER, ...staticClosure(found[0].fileName)]);
+  const found = chunksFor(mod);
+  if (found.length !== 1) {
+    routeProblems.push(`${route} → ${mod} matched ${found.length} chunks (expected exactly 1)`);
+    continue;
   }
+  const closure = new Set([...EAGER, ...staticClosure(found[0].fileName)]);
   const gz = sum([...closure], 'gz') + INFLATE;
   routeMeasured[route] = gz;
-  const budget = (ROUTE_BUDGET_GZ[route] += room('gz', closure));
+  const budget = (ROUTE_BUDGET_GZ[route] += route === '/' ? HOME_ADDS : room('gz', closure));
   const by = FOLDERS.find((f) => f.at === route)?.id;
   R.info(`${route.padEnd(11)} ${kb(gz)}    ${budget ? kb(budget) : '       —'}   ${budget ? pct(gz, budget) : '    —'}   (${closure.size} chunks${by ? `; the old page, the address opens the folder ${by}` : ''})`);
 }
@@ -2530,6 +2658,51 @@ R.ok(engineFiles.size === 1 && engineJs.some(draws) && engineGz <= ENGINE_GZ, `t
   `it is ${ENGINE}, in one lazy chunk, and it has the heads of its shaders`);
 R.ok(early.length === 0, 'the engine is in no page\'s first load', `it is in that of ${early.join(', ')}`);
 R.ok(foldersRaw <= FOLDERS_RAW, `all folders together, with the engine, ${foldersRaw} B raw ≤ ${FOLDERS_RAW}`, 'the sum that holds V7\'s pages, whoever adds the next one');
+
+R.group('3e · -57 · Home\'s script, its boot and its stylesheet, carved out in the same way');
+R.ok(hmJsOk,
+  `${HM_ROUTE} has one script of its own, and it is the only path that loads it (${hmJsChunks.map((c) => c.fileName).join(', ') || 'none'})`,
+  `loaded by: ${pathsWith(hmJsFile).join(', ') || 'none'}`);
+R.ok(hmBootOk,
+  `the boot is a chunk of its own, which only that script loads, and only later (${hmBootChunks.map((c) => c.fileName).join(', ') || 'none'})`,
+  `loaded by: ${hmBootUsers.join(' · ') || 'none'}`);
+R.ok(hmCssOk,
+  `${HM_ROUTE} has one stylesheet of its own, and no other prerendered page links it (${hmCssFiles.join(', ') || 'none'})`,
+  `linked from: ${hmLinked.join(', ') || 'none'}`);
+R.ok(hmJsOk && hmJsRaw <= HM_BUDGET.jsRaw,
+  `Home JS ${hmJsRaw} B raw ≤ ${HM_BUDGET.jsRaw}`,
+  'its own ceiling, the measured size + 2,000');
+R.ok(hmBootOk && hmBootRaw <= HM_BUDGET.bootRaw,
+  `the boot ${hmBootRaw} B raw ≤ ${HM_BUDGET.bootRaw}`,
+  'its own ceiling, the measured size + 2,000');
+R.ok(hmBootOk && hmBootGz <= HM_BUDGET.bootGz,
+  `the boot ${hmBootGz} B gzip ≤ ${HM_BUDGET.bootGz}`,
+  'the ceiling that handoff XMRIRISH-20261226-57 gives it');
+R.ok(hmCssOk && hmCssGz <= HM_BUDGET.cssGz,
+  `Home CSS ${hmCssGz} B gzip ≤ ${HM_BUDGET.cssGz}`,
+  'its own ceiling, the measured size + 500');
+
+R.group('3f · XMRIRISH-20261226-55 · the map behind "All pages", which comes with the first press');
+R.ok(mapOk, `one lazy script and one stylesheet, and no page loads either by itself (${mapFiles.join(', ') || 'none'})`,
+  `scripts: ${mapChunks.map((c) => c.fileName).join(', ') || 'none'} · first loads with it: ${pathsWith(mapFile).join(', ') || 'none'}`);
+R.ok(mapOk && mapGz <= MAP_GZ, `with the dialog it stands in ${mapGz} B gzip ≤ ${MAP_GZ}, without its pictures`);
+
+R.group('3g · -58 · the Tree\'s scripts and stylesheet, carved out in the same way');
+R.ok(treeJsOk,
+  `${TREE_ROUTE} has six scripts of its own, and nothing else loads one of them (${treeFiles.join(', ')})`,
+  `named elsewhere by: ${treeStrangers.join(', ') || 'none'} · the page is loaded by: ${pathsWith(treeFiles[0]).join(', ') || 'none'}`);
+R.ok(treeCssOk,
+  `${TREE_ROUTE} has one stylesheet of its own, and no other prerendered page links it (${treeCss.join(', ') || 'none'})`,
+  `linked from: ${treeLinked.join(', ') || 'none'}`);
+R.ok(treeJsOk && treeJsRaw <= TREE_BUDGET.jsRaw,
+  `the Tree's JS ${treeJsRaw} B raw ≤ ${TREE_BUDGET.jsRaw}`,
+  'its own ceiling, the measured size + 2,000 (handoff XMRIRISH-20261226-58)');
+R.ok(treeLife.length === 1 && treeSceneGz <= TREE_BUDGET.sceneGz,
+  `the living tree ${treeSceneGz} B gzip ≤ ${TREE_BUDGET.sceneGz}`,
+  'the scene\'s chunk, held to what the handoff allows it');
+R.ok(treeCssOk && treeCssGz <= TREE_BUDGET.cssGz,
+  `the Tree's CSS ${treeCssGz} B gzip ≤ ${TREE_BUDGET.cssGz}`,
+  'its own ceiling, the measured size + 500');
 
 const biggest = jsFiles.map((f) => [f, size.get(f).raw]).sort((a, b) => b[1] - a[1])[0];
 R.ok(biggest[1] + INFLATE <= BUDGETS.maxChunkRaw,

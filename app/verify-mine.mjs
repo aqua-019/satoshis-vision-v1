@@ -488,7 +488,7 @@ for (const [what, k, many, most] of [[A, 0, [3999, 13329], 13329], [B, 1, [7843,
 
 /** The button over the picture has led to the warning: all of it is on the screen, below the site's header, and the heading after it too. */
 const lands = (page) => page.waitForFunction(() => {
-  const box = (e) => e.getBoundingClientRect(), bar = document.querySelector('.topbar'), top = Math.max(0, box(bar).bottom), after = document.querySelector('.warn').closest('section').nextElementSibling.querySelector('h2');
+  const box = (e) => e.getBoundingClientRect(), bar = document.querySelector('.n-head'), top = Math.max(0, box(bar).bottom), after = document.querySelector('.warn').closest('section').nextElementSibling.querySelector('h2');
   return box(document.querySelector('.warn')).top >= top - 1 && box(after).bottom <= innerHeight;
 }, null, { timeout: 5000 }).then(() => true, () => false);
 
@@ -504,7 +504,7 @@ R.group('§5 · by keyboard, with a picture that rests');
   R.ok(same(chip, ['Model']) && same(states, [['false,true', 'MEMORY 256 MiB Light mode needs an eighth of it and is much slower. It is meant for checking blocks.'], ['true,false', 'MEMORY 2,080 MiB Every program reads from it at random. One dot is 32 KiB.']]), 'light mode and back, each read out and alone in its pane, and the picture is a model', JSON.stringify([chip, states]));
   await key('Tab'); await key('Tab'); await key('Enter');
   const down = await lands(page);
-  R.ok(down && await page.$eval('.topbar', (e) => e.getBoundingClientRect().top === 0), 'the button leads down to the warning, with the four systems right below, and the site’s header stays where it is');
+  R.ok(down && await page.$eval('.n-head', (e) => e.getBoundingClientRect().top === 0), 'the button leads down to the warning, with the four systems right below, and the site’s header stays where it is');
 
   // every system by its arrow, every line by its button, and what the clipboard holds
   const order = [], copied = [];

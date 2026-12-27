@@ -32,6 +32,7 @@ import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import { BASE, coldBootOff, launchChromium, makeReporter, mockStatus } from './verify-lib.mjs';
 import { oldPage } from './scripts/folders.mjs';
+import { PAGES } from './src/nav/ia.ts';
 
 const APP = dirname(fileURLToPath(import.meta.url));
 const R = makeReporter('verify-future');
@@ -481,10 +482,14 @@ part('§2 · what only this page loads', async (ok) => {
     }, sheet);
     ok(rules.n > 200 && !rules.loose.length && !rules.frames.length, `each of the sheet's ${rules.n} selectors begins with the page's root (${[...rules.loose, ...rules.frames].slice(0, 3)})`);
   });
-  for (const path of ['/', '/future/protocol?p=fcmp', '/operate/superstress']) await visit({ path }, async (page, seen) => {
-    await page.waitForLoadState('load');
-    const got = seen.addresses.filter((a) => [sheet, ...scripts].some((f) => a.includes(f)) || a.includes('src=upgrade'));
-    ok(seen.addresses.length > 5 && !got.length, `${path} loads none of it and does not ask for the facts (${got})`);
+  // the page of FCMP++ asks for its own two parts of the facts. For all of them it asks when a reader comes near what needs the rest
+  for (const [path, parts, there] of [['/', [], 'main'], ['/future/protocol?p=fcmp', ['fork', 'protocols'], 'main .p-fcmp section.b'], ['/operate/superstress', ['versions', 'fork', 'protocols'], 'main']]) await visit({ path }, async (page, seen) => {
+    const asks = (part, a) => a.endsWith(`src=upgrade&part=${part}`);
+    await page.waitForLoadState('networkidle'); // a page asks for its feeds once its script runs, and that is after `load`
+    await page.locator(there).first().waitFor();
+    await until(page, (all) => all.every((part) => performance.getEntriesByType('resource').some((r) => r.name.endsWith(`part=${part}`))), parts);
+    const got = seen.addresses.filter((a) => [sheet, ...scripts].some((f) => a.includes(f)) || (a.includes('src=upgrade') && !parts.some((part) => asks(part, a))));
+    ok(seen.addresses.length > 5 && !got.length && parts.every((part) => seen.addresses.some((a) => asks(part, a))), `${path} loads none of it and ${parts.length ? `asks for ${parts.join(' and ')} alone` : `does not ask for the facts${path === '/' ? ' before a reader comes to its doors' : ''}`} (${got})`);
   });
 });
 
@@ -921,19 +926,22 @@ for (const width of [1180, 1440]) part(`§9 · the strip while the site's own ba
   const LINKS = '.u-strip nav a', top = [await free('#page-title'), await free(LINKS)];
   await page.keyboard.press('Tab');
   await page.locator(LINKS).first().focus();
+  // it glides, and so does the site's own row
+  const out = () => until(page, () => Math.abs(document.querySelector('.u-strip').getBoundingClientRect().top - document.querySelector('.degraded-banner').getBoundingClientRect().bottom) < 1);
+  await out();
   const keyed = await free(LINKS);
   ok(same(top, [true, false]) && keyed, `at the very top the strip leaves the headline free, and comes out when the keyboard is in it (${top}, ${keyed})`);
   const got = [];
   for (const n of [5, 4, 2, STRIP.length, 3, 6]) {
     if (!got.length) await page.evaluate(() => { document.activeElement.blur(); document.querySelector('main.main').scrollTop = 120; });
-    await until(page, () => document.querySelector('.u-strip').getBoundingClientRect().top > 100);
-    const link = page.locator(`${LINKS}:nth-child(${n})`), out = await free(LINKS), to = await link.getAttribute('href');
-    await link.click({ timeout: 3000 }).catch(() => {}); // what covers it is told by `out`
+    await out();
+    const link = page.locator(`${LINKS}:nth-child(${n})`), bare = await free(LINKS), to = await link.getAttribute('href');
+    await link.click({ timeout: 3000 }).catch(() => {}); // what covers it is told by `bare`
     const y = await rest(page, to);
     await until(page, (h) => document.querySelector('.u-strip [aria-current]')?.getAttribute('href') === h, to);
-    got.push([to, out, y, await page.evaluate(() => document.querySelector('.u-strip [aria-current]')?.getAttribute('href'))]);
+    got.push([to, bare, y, await page.evaluate(() => document.querySelector('.u-strip [aria-current]')?.getAttribute('href'))]);
   }
-  ok(got.every(([to, out, y, marked]) => out && Math.abs(y - 16) <= 2 && marked === to), `once the page has moved each link of the strip is free, leads to its section, 16 px below the strip, and is marked there (${got.map((g) => g.join(' ')).join(', ')})`);
+  ok(got.every(([to, bare, y, marked]) => bare && Math.abs(y - 16) <= 2 && marked === to), `once the page has moved each link of the strip is free, leads to its section, 16 px below the strip, and is marked there (${got.map((g) => g.join(' ')).join(', ')})`);
 }));
 
 part('§9 · an address that names something around the page, or nothing', async (ok) => {
@@ -1234,7 +1242,7 @@ for (const width of [390, 1440]) part(`§16 · what the keyboard reaches, at ${w
   await laidOut(page);
   const got = await page.evaluate(() => {
     const page = document.querySelector('.upd'), phone = innerWidth <= 768, scroller = phone ? document.scrollingElement : document.querySelector('main'), under = [];
-    const [head, foot] = phone ? [0, innerHeight] : [scroller.getBoundingClientRect().top, scroller.getBoundingClientRect().bottom], bar = phone ? document.querySelector('.tabbar-anchor').getBoundingClientRect().top : foot;
+    const [head, foot] = phone ? [0, innerHeight] : [scroller.getBoundingClientRect().top, scroller.getBoundingClientRect().bottom], bar = phone ? document.querySelector('.n-bar').getBoundingClientRect().top : foot;
     for (const fold of page.querySelectorAll('details')) fold.open = true;
     const all = [...page.querySelectorAll('a[href], button, summary, input, [tabindex]')].filter((el) => el.checkVisibility() && !el.closest('.u-strip') && el.offsetHeight < 300), box = (el) => el.getBoundingClientRect();
     // Each is put at the very edge of the window, where the strip or the site's bar covers it, and has to come out when the focus gets there.
@@ -1259,7 +1267,8 @@ part('§17 · what stands under the sections', async (ok) => {
       outlook: document.querySelector('#outlook').textContent, titles: document.querySelectorAll('#page-title').length,
       coming: [...document.querySelector('#outlook .u-when').parentElement.parentElement.parentElement.parentElement.children].map((entry) => entry.firstElementChild.children[1].textContent),
     }));
-    ok(same(got.links, ['FCMP++ /future/protocol?p=fcmp', 'Seraphis /future/protocol?p=seraphis', 'Jamtis /future/protocol?p=jamtis', 'Carrot /future/protocol?p=carrot', 'Cuprate /future/protocol?p=cuprate', 'Superstress hub /operate/superstress']), `links to the five protocol pages and the Superstress hub (${got.links.join(', ')})`);
+    const due = PAGES.filter((x) => /^\/future\/protocol\?p=|^\/operate\/superstress$/.test(x.p)).map((x) => `${x.l} ${x.p}`);
+    ok(due.length === 6 && same(got.links, due), `links to the five protocol pages and the Superstress hub, by the names of the site's one list and in its order (${got.links.join(', ')})`);
     ok(/Privacy demand is structural/.test(got.outlook) && /The final accounting/.test(got.outlook) && got.titles === 1, 'and the Outlook, whole and without a title of its own');
     ok(got.order.every((y, i) => !i || y > got.order[i - 1]), 'in that order, below the sections');
     ok(same(got.coming, ['EU AMLR Full Enforcement', 'FCMP++', 'Fifth Bitcoin Halving', 'Seraphis', 'Jamtis']), `what the Outlook says is coming, in its order (${got.coming.join(', ')})`);
@@ -1281,7 +1290,7 @@ part('§17 · what stands under the sections', async (ok) => {
   const left = [...SRC, ...built].flatMap((f) => OLD.filter((name) => f.text.includes(name)).map((name) => `${name} in ${f.path}`));
   ok(built.length > 60 && !left.length, `nothing is left of the old cards in ${SRC.length} files of app/src and ${built.length} of the build (${left.slice(0, 4).join(', ')})`);
   const tabs = new Set(read(join(APP, 'dist/monero/index.html')).match(/href="\/monero\/[a-z]+"/g)), future = built.filter((f) => f.path.endsWith('.html') && f.text.includes('href="/monero/future"')).map((f) => f.path);
-  if (oldPage('/monero', '§17: its tabs have an address of their own', R)) ok(tabs.size > 5, `the Monero page has ${tabs.size} tabs with an address of their own`);
+  ok(tabs.size > 5, `the Monero page leads to ${tabs.size} others that have their address under its own`);
   ok(!future.length, `and nothing leads to the Future tab of old (${future})`);
 });
 
@@ -1337,17 +1346,31 @@ const textsOf = ({ path, text }) => {
 };
 const monthsIn = (sources, now) => [...new Set(sources.flatMap((file) => [...linesOf(file), ...textsOf(file)]).flatMap(({ path, line, own }) => toCome(line, own, now).map((time) => `${path}: ${time} in "${line.slice(0, 90)}"`)))];
 
+/** The pages of the protocols are made of these texts of the day's facts, and may say there what somebody said, as the Updates page may. A bare month or quarter is none of them. */
+const TOLD = [...JSON.stringify(['protocols', 'fork', 'phases', 'stages', 'decisions', 'changes'].map((key) => SNAPSHOT[key])).matchAll(/"(?:[^"\\]|\\.)*"/g)].map(([t]) => JSON.parse(t))
+  .filter((t) => [TIME, LOOSE].some((time) => t.search(time) >= 0) && /[a-z]{4}/i.test([DATED, TIME, LOOSE].reduce((left, time) => left.replace(time, ' '), t)));
 /**
- * What a page, or each of some documents, says with a time in it, but for the facts of the Updates page. A short label is told with what it
+ * What a page, or each of some documents, says with a time in it, but for the facts: the Updates page, and `told` on the pages of the protocols. A short label is told with what it
  * stands at. Where a figure is a year, a month in its note is told with that year when the words before it say that something was done in it.
- * All of a note that has another year, or speaks of what is to come, stays as it is.
+ * All of a note that has another year, or speaks of what is to come, stays as it is. The day of an entry and the day of its source are
+ * no saying on the pages of the protocols, if they are the day that their element or their address gives, and that is not after the day
+ * of the facts. One after it is told without its year, so that it is found. Only what this site reads off the chain itself may be younger.
  */
-const sayings = (page, documents) => page.evaluate(([docs, dated, loose, month, ahead]) => {
+const sayings = (page, documents, told = TOLD, until = CHECKED) => page.evaluate(([docs, dated, loose, month, ahead, told, at, until]) => {
+  const facts = new RegExp(`(?<!\\w)(?:${told.sort((a, b) => b.length - a.length).map((t) => t.replace(/[^\w\s]/g, '\\$&')).join('|')})(?!\\w)`, 'gi');
+  const dayIn = (t) => {
+    const el = t.parentElement.closest('time[datetime], a[href^="http"]'), day = el && (/^\d{4}-\d\d-\d\d/.exec(el.getAttribute('datetime'))?.[0] ?? /\/(20\d\d)([01]\d)([0-3]\d)(?!\d)/.exec(el.getAttribute('href'))?.slice(1).join('-'));
+    if (!day) return t.data;
+    const said = new Date(day).toUTCString().slice(5, 11).replace(/^0/, ''), whole = new RegExp(`(?<!\\d)${said}(?: ${day.slice(0, 4)}\\b|\\b(?! \\d{4}))`);
+    if (day <= until) return t.data.replace(whole, ' ');
+    return el.closest('[data-fact]')?.querySelector('a[href^="/live/"]') ? t.data : t.data.replace(whole, said);
+  };
+  const own = (t) => (t.parentElement.closest(at) ? dayIn(t).replace(facts, ' ') : t.data);
   const timed = (text) => /20[2-9]\d/.test(text) || new RegExp(loose, 'i').test(text.replace(new RegExp(dated, 'gi'), ' '));
   const of = (doc) => {
     const texts = (el) => { const out = [], walk = doc.createTreeWalker(el, NodeFilter.SHOW_TEXT); while (walk.nextNode()) if (!walk.currentNode.parentElement.closest('script, style, .u-page')) out.push(walk.currentNode); return out; };
-    const say = (el) => texts(el).map((t) => t.data).join(' ').replace(/\s+/g, ' ').trim();
-    return [...[...doc.head.querySelectorAll('title, meta[content]')].map((el) => el.content ?? el.textContent), ...texts(doc.body).filter((t) => timed(t.data)).map((t) => {
+    const say = (el) => texts(el).map(own).join(' ').replace(/\s+/g, ' ').trim();
+    return [...[...doc.head.querySelectorAll('title, meta[content]')].map((el) => el.content ?? el.textContent), ...texts(doc.body).filter((t) => timed(own(t))).map((t) => {
       let el = t.parentElement;
       const label = say(el).length, year = el.closest('div')?.querySelector(':scope > .fig')?.textContent;
       while (label < 40 && say(el).length < label + 12 && el !== doc.body) el = el.parentElement;
@@ -1356,7 +1379,7 @@ const sayings = (page, documents) => page.evaluate(([docs, dated, loose, month, 
     })];
   };
   return docs ? docs.map((html) => of(new DOMParser().parseFromString(html, 'text/html'))) : of(document);
-}, [documents, DATED.source, LOOSE.source, MONTH, AHEAD.source]);
+}, [documents, DATED.source, LOOSE.source, MONTH, AHEAD.source, told, ['protocols', 'cuprate', ...FOUR.split('|')].map((id) => `.p-${id}`).join(), new Date(until).toISOString().slice(0, 10)]);
 
 part('§18 · no month for the fork, on any page', async (ok) => {
   /* The old text of each place, as it was on 25 Dec 2026. The first 17 are the ones that were ruled out by name. */
@@ -1383,7 +1406,7 @@ part('§18 · no month for the fork, on any page', async (ok) => {
     ['src/pages/monero/OutlookTab.tsx', '{ d: "Mid-2026 (tentative)", t: "FCMP++ Mainnet Deployment", c: "var(--tk-accent)",'],
     ['src/pages/monero/OutlookTab.tsx', '{ d: "2026 – 2028", t: "Seraphis & Jamtis", c: "var(--p-50)",'],
     ['src/data/timeline.ts', '{ d: "Mid-2026 (tentative)", t: "FCMP++ Mainnet Hard Fork", c: "monero",'],
-    ['src/pages/home/passages.ts', '  {\n    id: "fcmp-outlook",\n    meta: "Mid-2026 (tentative)",\n  },'],
+    ['src/landing/names.ts', '  {\n    id: "fcmp-outlook",\n    meta: "Mid-2026 (tentative)",\n  },'],
   ].map(([path, text]) => ({ path, text }));
   const missed = OLD.filter((old) => !monthsIn([old], THEN).length).map((old) => `${old.path}: ${old.text}`);
   ok(!missed.length, `each of the ${OLD.length} old texts is found (${missed})`);
@@ -1419,6 +1442,14 @@ part('§18 · no month for the fork, on any page', async (ok) => {
       figure('2024', 'proposed in March, explained on getmonero.org in April') + figure('2027', 'activated in March') + figure('2024', 'activates on mainnet in June') + figure('2024', 'to be released in October') + figure('2024', 'released in July of 2027') + figure('Jamtis', 'activated in April')]);
     const control = [facts, list, figures].map((of) => of.flatMap((text) => toCome(text, false, THEN)).join());
     ok(same(control, ['', '2026,2028,By May', '2027,March 2027,March 2027,June,June,October,October,2027,July,2027,July,April']), `on a page a date is read with what it stands at, a month below a year is one of that year where the note says what was done in it, and the facts of the Updates page may say what somebody said (${control.join(' | ')})`);
+    const said = '<p>Tech meeting, 21 Dec ·</p>', on = (text) => `<div class="p-jamtis">${text}</div>`, TYPED = [said, ...['<p>Jamtis comes on 21 Dec.</p>', '<p>The hard fork activates in February.</p>', row('Q3', 'FCMP++ on mainnet', 'Every output.'), row('Q4 2027', 'FCMP++ Mainnet Deployment', 'Every output.'), row('Mid-March', 'Carrot in every wallet', 'New addresses.')].map(on)];
+    const [fact, ...typed] = (await sayings(page, [on(said), ...TYPED], [...TOLD, 'Tech meeting, 21 Dec'])).map((of) => of.flatMap((text) => toCome(text, true, THEN)).join());
+    ok(!fact && typed.every(Boolean), `on the pages of the protocols a text of the facts may say it, but no other one there, and not that one anywhere else (${fact} | ${typed.join(' | ')})`);
+    const entry = (iso, day) => `<p>The new curves need a review of their own. <time datetime="${iso}">${day}</time></p>`, source = (of, day) => `<p>The new curves need a review of their own. <a href="https://libera.monerologs.net/monero-dev/${of}#c1">channel log, ${day} ↗</a></p>`;
+    const DAYS = [entry('2026-12-21', '21 Dec'), entry('2026-12-25', '25 Dec 2026'), source('20261225', '25 Dec')].map(on);
+    const NOT = [...[entry('2026-12-26', '26 Dec 2026'), entry('2026-12-26', '26 Dec'), source('20261226', '26 Dec'), source('20261221', '26 Dec'), source('20261221', 'Dec'), '<p>Start of the upgrade: <time datetime="2026-12-21">December</time></p>', '<p>Start of the upgrade: 21 Dec</p>', source('20261221', '21 Dec').replace('The new curves need a review of their own.', 'The upgrade starts in March.')].map(on), source('20261221', '21 Dec')];
+    const all = (await sayings(page, [...DAYS, ...NOT], TOLD, THEN)).map((of) => of.flatMap((text) => toCome(text, true, THEN)).join());
+    ok(same(all.map(Boolean), [...DAYS.map(() => false), ...NOT.map(() => true)]), `and so may the day of an entry and that of its source, up to the day of the facts: not one after it, not another than the address gives, no month beside the start of the upgrade, and none on another page (${all.join(' | ')})`);
     const told = await sayings(page, html.map((f) => read(join(APP, 'dist', f))));
     const months = told.flatMap((of, i) => of.flatMap((text) => toCome(text).map((time) => `${html[i]}: ${time} in "${text.slice(0, 90)}"`)));
     ok(html.length > 25 && told.flat().length > 100 && !months.length, `none stands in the ${html.length} static pages (${months.slice(0, 3).join(' · ')})`);
@@ -1430,7 +1461,7 @@ part('§18 · no month for the fork, on any page', async (ok) => {
   // The static page of every simulator is Time tide, which has a title as well. So its stage has to be gone, and nothing may still be on its way.
   const come = 'main:not(:has([data-stage="sim"], .route-loading)) #page-title';
   await Promise.all(script.map((path) => visit({ path, date: AT }, async (page) => {
-    await page.locator(!old.includes(path) ? come : path.startsWith('/learn') ? '.proto-head .kicker' : '[data-protocol-switcher]').first().waitFor({ timeout: 8000 });
+    await page.locator(!old.includes(path) ? (path.startsWith('/learn') ? come : `main .p-${path.split('=')[1]} section.b`) : path.startsWith('/learn') ? '.proto-head .kicker' : '[data-protocol-switcher]').first().waitFor({ timeout: 8000 });
     pages[path] = { text: await page.locator('main').textContent(), months: (await sayings(page)).flatMap((text) => toCome(text, true)) };
   })));
   const say = script.filter((path) => pages[path].months.length || (old.includes(path) && !/no date set|BETA/i.test(pages[path].text)));
@@ -1576,8 +1607,8 @@ for (const width of [390, 768, 1180, 1440, 1760]) part(`§20 · where the wire s
 }));
 
 part('§20 · the wire beside the sections without a script', (ok) => visit({ script: false, path: '/future#work' }, async (page) => {
-  const box = await page.evaluateHandle(() => { const [w, m] = [document.querySelector('#wire'), document.querySelector('main')].map((el) => el.getBoundingClientRect()); return { top: w.top, foot: m.bottom - w.bottom, held: w.top - m.top < 100 }; }), { foot, held } = await box.jsonValue();
-  ok(held && foot >= 0, `it ends above the foot of the window, under the list of the site's pages too (${Math.round(foot)} px above it)`);
+  const box = await page.evaluateHandle(() => { const [w, m] = [document.querySelector('#wire'), document.querySelector('main')].map((el) => el.getBoundingClientRect()); return { foot: m.bottom - w.bottom, under: w.top - document.querySelector('.n-row').getBoundingClientRect().bottom }; }), { foot, under } = await box.jsonValue();
+  ok(under >= 0 && under < 100 && foot >= 0, `it stands under the site's header (${Math.round(under)} px), and ends above the foot of the window (${Math.round(foot)} px)`);
 }));
 part('§20 · a replay, and newer facts during it', (ok) => { const { answer, call } = onCall(LATER); return visit({ time: AT, answer }, async (page, seen) => {
   const button = page.locator('.u-replay'), was = await listed(page), counts = [], first = [];
@@ -1658,8 +1689,9 @@ part('§21 · what happens next, by the clock of who reads', async (ok) => {
     }
     if (from === AT) {
       await page.evaluate(() => document.querySelector('#ahead').scrollIntoView());
-      await until(page, () => document.querySelector('#ahead').getBoundingClientRect().top < 176 && !document.querySelector('.u-strip [aria-current]'));
-      ok(await page.evaluate(() => document.querySelector('#ahead').getBoundingClientRect().top < 176 && !document.querySelector('.u-strip [aria-current]')), 'while this is read, the strip, which does not name it, marks no other section');
+      const reads = () => { const e = document.querySelector('#ahead').getBoundingClientRect().top - document.querySelector('.u-strip').getBoundingClientRect().bottom; return e >= 0 && e < 30 && !document.querySelector('.u-strip [aria-current]'); };
+      await until(page, reads);
+      ok(await page.evaluate(reads), 'while this is read, the strip, which does not name it, marks no other section');
     } else if (!steps.at(-1)[1]) {
       const says = (await page.locator('#ahead > p').allTextContents()).at(-1);
       ok(says === 'No date on the list is still ahead.', `when nothing is left it says so (${says})`);

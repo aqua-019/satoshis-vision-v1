@@ -3,6 +3,8 @@ import react from "@vitejs/plugin-react";
 import { fileURLToPath } from "node:url";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
+import { HOME, PAGES } from "./src/nav/ia";
+import { doorFacts } from "./scripts/door-facts";
 import { PLACES } from "./scripts/folders.mjs";
 
 /**
@@ -88,6 +90,12 @@ function bundleGraph(): Plugin {
   };
 }
 
+/** The links on index.html's fallback screen. HTML cannot import the list of pages, so the build writes them in. */
+function fallbackPages(): Plugin {
+  const links = [HOME, ...PAGES].map(({ l, p }) => `<li><a class="shell__a" href="${p}">${l}</a></li>`).join("");
+  return { name: "xmri-fallback-pages", transformIndexHtml: (html) => html.replace("<!-- pages -->", links) };
+}
+
 // Static-export friendly Vite config.
 // Goals:
 //  - Tor / I2P-safe (no third-party CDNs at runtime; CoinGecko is optional)
@@ -96,9 +104,13 @@ function bundleGraph(): Plugin {
 //
 // Override `base` to a sub-path if you embed the build under /v5/ etc.
 export default defineConfig({
-  plugins: [react(), bundleGraph()],
-  // which page in a folder stands at which address, for src/v7/folders.ts
-  define: { __V7_AT__: JSON.stringify(PLACES) },
+  plugins: [react(), bundleGraph(), fallbackPages()],
+  define: {
+    // which page in a folder stands at which address, for src/v7/folders.ts
+    __V7_AT__: JSON.stringify(PLACES),
+    // What Home says of the upgrade before the site's server has answered. The Updates page loads the file itself.
+    ...doorFacts,
+  },
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   base: process.env.VITE_BASE ?? "/",
   build: {
@@ -127,6 +139,11 @@ export default defineConfig({
         },
       },
     },
+  },
+  // The Tree's worker fetches the tree's geometry only where a tree is drawn. Such an import inside a worker takes a module.
+  worker: {
+    format: "es",
+    rollupOptions: { output: { entryFileNames: "assets/[name]-[hash:8].js", chunkFileNames: "assets/[name]-[hash:8].js" } },
   },
   // Dev-only proxy: forward /api and /ws to a live v4 origin so `npm run dev`
   // exercises the real endpoints SAME-ORIGIN (no CORS, no browser→third-party).

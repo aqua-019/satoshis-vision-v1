@@ -28,6 +28,10 @@
 //   §4  section presence and ORDER, from the rendered DOM
 //   §5  nav and IA integrity — the About column's own header destination
 //   §6  LICENSE tells the truth about third-party integrations
+//   §7  the fourteen clauses, word for word: each one's fingerprint, number,
+//       anchor and plain sentence, and the day that goes with the wording
+//   §8  with scripts off: an anchor leads to its clause, and a clause unfolds
+//   §9  from another page: the same, and the site's navigation stays in place
 //
 // ── WHAT §2 PROVES, AND WHAT IT CANNOT ───────────────────────────────────
 // It proves the SENTENCE is present, byte-for-byte, in the document a parser
@@ -51,7 +55,7 @@
 // imports ROUTES purely as a membership predicate (`.includes()`), the shape
 // that gate's §0 carves out. Installing a bypass this gate does not need reds
 // §0 with "DETECTOR STALE". It is also structurally unnecessary:
-// coldboot/gate.ts's predicate ends `return pathname === R.HOME`.
+// landing/boot/gate.ts lets the boot run at `/` alone.
 //
 // BLIND SPOTS (stated, not hidden):
 //   — Whether the promise is KEPT. See above. This is a document gate.
@@ -68,13 +72,13 @@
 // Run against serve-dist (NOT vite preview — see verify-future.mjs header):
 //   npm run build && npm run wait-preview && node verify-terms.mjs
 
+import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { launchChromium } from './verify-lib.mjs';
 import { makeReporter } from './verify-reporter.mjs';
 import { ROUTES, R as ROUTE_MAP } from './scripts/routes.mjs';
-import { oldPage } from './scripts/folders.mjs';
 
 const BASE = 'http://localhost:4173';
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -123,7 +127,7 @@ function textOf(html) {
     .replace(/&mdash;/g, '—').replace(/&rsquo;/g, '’')
     .replace(/&ldquo;/g, '“').replace(/&rdquo;/g, '”')
     .replace(/&middot;/g, '·').replace(/&amp;/g, '&')
-    .replace(/&apos;|&#39;/g, "'").replace(/&quot;/g, '"')
+    .replace(/&apos;|&#39;|&#x27;/g, "'").replace(/&quot;/g, '"')
     .replace(/&nbsp;/g, ' ')
     .replace(/\s+/g, ' ');
 }
@@ -169,7 +173,8 @@ function nokycFailures(html) {
   const block = nokycBlock(html);
   if (block === null) out.push('2b: no [data-terms-nokyc] element');
   else {
-    const bt = textOf(block).toLowerCase();
+    // and in the plain sentence before it, which many will read instead
+    const bt = `${textOf(block)} ${plainOf(html, 'identity')}`.toLowerCase();
     for (const h of HEDGES) if (bt.includes(h)) out.push(`2b: hedge "${h}" inside the guarantee`);
   }
 
@@ -183,17 +188,75 @@ function nokycFailures(html) {
   return out;
 }
 
+/**
+ * The clauses in their order, and a fingerprint of the wording that each had on DAY. It takes in the
+ * number, the title and the text, and no markup. Clause 13 promises that the day at the top changes with
+ * the terms: whoever changes a clause changes DAY on the page and here, and puts in the new fingerprint.
+ */
+const DAY = '25 December 2026';
+const CLAUSES = [
+  ['what', '18e947755156'], ['identity', 'f24a74f40483'], ['custody', '42506fbb1491'], ['data', 'f7eb1c09167f'], ['access', '1ffd463041bd'],
+  ['accuracy', 'bc9d317be160'], ['content', '17338c512b14'], ['funding', '4c001046e008'], ['legal', 'b068f2bd4cfa'], ['use', 'b026bf0861cc'],
+  ['source', '94d0ac6d0a93'], ['warranty', 'ba36a05fb5f4'], ['changes', '3c6a306c879a'], ['contact', 'eec960ed3ee4'],
+];
+
+/**
+ * What stands before the clauses, in the same order. Many will read only this, so it may promise neither more nor less
+ * than its clause does. Whoever changes a line here has read that clause against it.
+ */
+const PLAIN = [
+  'What this is: A place to learn, and a window on the chain. It is not a bank and not a shop.',
+  'Who you are: We never ask. Not today and not later. This clause can’t be changed.',
+  'Your money: We never hold it, so we can’t freeze it, lose it or send it back.',
+  'Your data: We keep no log and set no cookie. If you look up a payment, its ID goes through our server to a node, and we don’t store it.',
+  'Who may come in: Anyone, from anywhere, also through Tor and without JavaScript.',
+  'Is it right?: A live figure is one that we received, or it is a dash. Check what matters with your own node. Nothing here is advice.',
+  'Taking it with you: Quote it, translate it, teach from it. If you take a large part, say where it is from.',
+  'Who pays: Gifts, and the operator. So there is nobody who could ask for an exception.',
+  'Demands from others: We weigh each one on its merits. What we don’t have, we can’t hand over.',
+  'Please don’t: Break it, break in, or hammer it. That is all.',
+  'The code: It is public, under the MIT licence.',
+  'No guarantee: You use the site as it is, and at your own risk.',
+  'If this changes: The date at the top changes too. Clause 2 stays as it is.',
+  'Write to us: aqua@xmr.irish',
+];
+/** Heading and plain sentence of the clause `id`. */
+const plainOf = (html, id) => (html.match(new RegExp(`<li id="${id}"[\\s\\S]*?<h3>([\\s\\S]*?)</h3><p class="pl">([\\s\\S]*?)</p>`)) ?? []).slice(1).map(wordsOf).join(': ');
+
+/** textOf, with a space where a block ends: the last word of a paragraph and the first of the next stay two. */
+const wordsOf = (html) => textOf(html.replace(/<\/?(?:p|li|ul|div|h2|h3|summary|details|span)\b[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim();
+
+/** The part of the static file that holds the clauses. */
+const clausesOf = (html) => { const at = html.indexOf('<ol id="clauses"'); return at < 0 ? '' : html.slice(at, html.indexOf('</ol>', at)); };
+
+/** §7 as a function of the file, so that the planted faults below run through the checks that ship. */
+function clauseFailures(html) {
+  const out = [], all = clausesOf(html), at = [...all.matchAll(/<li id="([^"]*)" data-terms-section="([^"]*)"/g)];
+  if (at.length !== CLAUSES.length) return [`7a: ${at.length} clauses with an anchor, not ${CLAUSES.length}`];
+  at.forEach((m, i) => {
+    const li = all.slice(m.index, at[i + 1]?.index), [id, print] = CLAUSES[i], n = li.match(/<span class="no">(\d+)<\/span>/)?.[1];
+    if (m[1] !== id || m[2] !== id || n !== String(i + 1)) out.push(`7a: number ${i + 1} should be #${id}, and is number ${n}, #${m[1]}`);
+    const title = wordsOf(li.match(/full clause: ([\s\S]*?)<\/(?:summary|p)>/)?.[1] ?? ''), plain = li.match(/<p class="pl">([\s\S]*?)<\/p>/), says = plainOf(li, id), folded = li.indexOf('<details');
+    const full = folded < 0 ? plain?.[1] ?? '' : li.slice(li.indexOf('<div class="full">'), li.lastIndexOf('</details>'));
+    const got = createHash('sha256').update(`${n} ${title} ${wordsOf(full)}`).digest('hex').slice(0, 12);
+    if (got !== print) out.push(`7b: clause ${i + 1} (${id}) does not read as it did on ${DAY}: ${got}`);
+    if (says !== PLAIN[i] || (folded >= 0 && folded < plain.index)) out.push(`7c: before clause ${i + 1} (${id}) stands "${says}"`);
+    if (/<details open/.test(li) !== (id === 'identity')) out.push(`7d: clause ${i + 1} (${id}) stands ${id === 'identity' ? 'folded' : 'open'}`);
+  });
+  const text = wordsOf(html);
+  if (!text.includes('The full clause is the one that counts.')) out.push('7e: the page does not say that the full clause counts');
+  if (!text.includes(`Effective ${DAY} · last updated ${DAY}`) || /In force from/i.test(text)) out.push(`7f: the page does not say ${DAY}`);
+  const asked = html.match(/<ul class="none18">([\s\S]*?)<\/ul>/)?.[1].match(/<li>/g)?.length ?? 0;
+  if (!asked || !text.includes(`0 of ${asked}`) || !text.includes('We know none of these things about you:')) out.push(`7g: ${asked} things in the list of what is not known`);
+  return out;
+}
+
 /* ══ §0 · instrument floors ═════════════════════════════════════════════
    Every check below is vacuously true if its parse returns nothing — the
    defect verify-ia §7b, verify-superstress §0 and verify-site §0 each open
    with a floor to prevent. Asserted BEFORE anything reads them. */
 R.group('§0 · instrument floors — the parses everything below depends on');
 
-const LICENSE = readFileSync(join(repoRoot, 'LICENSE'), 'utf8');
-R.ok(LICENSE.length > 1500, `LICENSE read (${LICENSE.length} chars)`);
-
-// Up to §5 this is about the page itself. The menu and the licence stay whatever page stands there.
-if (oldPage(TERMS, '§1 to §4: the terms in the static page, the no-KYC guarantee word for word, what is true of the site and the four claims that are not, the fifteen sections in their order', R)) {
 const DIST = join(__dirname, 'dist/about/terms/index.html');
 R.ok(existsSync(DIST), `dist/about/terms/index.html exists — the route prerendered`);
 const PRE = existsSync(DIST) ? readFileSync(DIST, 'utf8') : '';
@@ -204,8 +267,11 @@ R.ok(PRE_TEXT.length > 6000,
   `the prerendered document carries ${PRE_TEXT.length} chars of TEXT with every tag and script stripped`,
   'a JS-off reader — and kycnot\'s parser — sees this and nothing else');
 
-const PAGE_SRC = readFileSync(join(__dirname, 'src/pages/TermsPage.tsx'), 'utf8');
-R.ok(PAGE_SRC.length > 8000, `TermsPage.tsx read (${PAGE_SRC.length} chars)`);
+const PAGE_SRC = readFileSync(join(__dirname, 'src/v7/terms/clauses.tsx'), 'utf8');
+R.ok(PAGE_SRC.length > 8000, `v7/terms/clauses.tsx read (${PAGE_SRC.length} chars)`);
+
+const LICENSE = readFileSync(join(repoRoot, 'LICENSE'), 'utf8');
+R.ok(LICENSE.length > 1500, `LICENSE read (${LICENSE.length} chars)`);
 
 R.ok(nokycBlock(PRE) !== null,
   '[data-terms-nokyc] resolves in the prerendered HTML — §2b has a subject');
@@ -242,8 +308,9 @@ R.group('§1 · the route resolves, and a reader with no JavaScript gets the ter
   // interstitials and non-text formats; the first and third are absent from
   // this repo by decision and the second is what the assertions above rule
   // out. This one rules out the fourth.
-  R.ok(!/<canvas|<img[^>]+terms/i.test(PRE),
-    '1 · the terms are TEXT — not an image, not a canvas, not an embedded document');
+  // The stage above them has a picture. The clauses have none.
+  R.ok(!/<canvas/i.test(PRE) && clausesOf(PRE).length > 15000 && !/<(?:img|picture|svg|object|embed|iframe|video)\b/i.test(clausesOf(PRE)),
+    `1 · the terms are TEXT: no image, no canvas, no embedded document in the ${clausesOf(PRE).length} chars of the clauses`);
 }
 
 /* ══ §2 · the guarantee ═════════════════════════════════════════════════ */
@@ -297,6 +364,9 @@ R.group('§2 · the no-KYC guarantee — present, verbatim, unhedged, and perman
     '2d · CONTROL: and §2a is among the failures — the SENTENCE check is what catches it');
   R.ok(controlFails.some((f) => f.includes('currently')),
     '2d · CONTROL: the hedge sweep independently catches "currently" — two checks, one mutation');
+  const PLAINLY = PRE.replace('We never ask. Not today', 'We never ask at this time. Not today');
+  R.ok(PLAINLY !== PRE && nokycFailures(PLAINLY).some((f) => f.includes('at this time')),
+    '2d · CONTROL: a hedge in the plain sentence before the guarantee is caught too');
   R.info(`control failures: ${controlFails.join(' | ')}`);
 }
 
@@ -426,17 +496,16 @@ R.group('§4 · the fifteen sections render, in the shipped order');
   // about privacy and then leaks. There is exactly one outbound scheme here
   // and it is mailto:, which issues no request until a reader clicks it.
   const anchors = await p.evaluate(() => {
-    const main = document.querySelector('main');
-    const all = main ? [...main.querySelectorAll('a[href]')] : [];
+    const all = [...document.querySelectorAll('main .p-terms a[href]')]; // the page itself, and nothing that the site puts round it
     return {
       total: all.length,
       offOrigin: all.map((a) => a.href).filter((h) => h.startsWith('http') && !h.startsWith(location.origin)),
     };
   });
-  // FLOOR FIRST: "no off-origin anchor" is satisfied just as well by a <main>
+  // FLOOR FIRST: "no off-origin anchor" is satisfied just as well by a page
   // that renders no anchors at all, or by a selector that found nothing.
   R.ok(anchors.total >= 2,
-    `4 · <main> carries ${anchors.total} anchors — the off-origin sweep has a real subject`);
+    `4 · the page carries ${anchors.total} anchors — the off-origin sweep has a real subject`);
   R.ok(anchors.offOrigin.length === 0,
     `4 · and NONE of them leaves this origin (${anchors.offOrigin.length})`,
     anchors.offOrigin.join(', '));
@@ -444,41 +513,20 @@ R.group('§4 · the fifteen sections render, in the shipped order');
   await ctx.close();
 }
 
-await browser.close();
-}
-
 /* ══ §5 · nav and IA integrity ══════════════════════════════════════════ */
-R.group('§5 · the About column gained a leaf without moving its own header');
+R.group('§5 · the terms stand in the list of pages, and where no script has run');
 {
-  const iaModule = await import(pathToFileURL(join(__dirname, 'src', 'nav', 'ia.ts')).href);
-  const about = Array.isArray(iaModule.IA) ? iaModule.IA.find((s) => s.key === 'about') : null;
-  R.ok(about != null, '5 · the About section resolves in nav/ia.ts');
+  const { IA } = await import('./src/nav/ia.ts');
+  const about = IA.find((s) => s.key === 'about');
+  const items = about?.cols.flatMap((c) => c.items) ?? [];
+  R.ok(items.map((i) => i.p).join(' ') === `/about/sources /about/site ${TERMS}`,
+    `5 · About has Sources, Mission and the terms, in this order (${items.map((i) => i.l).join(', ')})`);
 
-  if (about) {
-    const items = about.cols[0].items;
-    R.ok(items.length === 4, `5 · the About column has 4 items (${items.length})`);
-    R.ok(items[items.length - 1].p === TERMS,
-      `5 · ${TERMS} is LAST in the column (got "${items[items.length - 1].p}")`);
-
-    /* THE ORDERING TRAP, caught mechanically. `nav/ia.ts`'s section header
-       navigates to cols[0].items[0].p, so a leaf placed FIRST would silently
-       move where clicking "About" in the nav goes — a regression with no
-       visible symptom until someone notices the wrong page opening. This is
-       the assertion that makes "declared LAST" a mechanism rather than a
-       comment in three files. */
-    R.ok(items[0].p === '/about/sources',
-      `5 · and the About header still resolves to /about/sources (got "${items[0].p}")`);
-    R.ok(items.filter((i) => i.p === TERMS).length === 1,
-      '5 · the terms leaf appears exactly once');
-  }
-
-  // The JS-off shell nav is a separate hand-copied list and nothing derives
-  // it — the surface CLAUDE.md records the registration sweep repeatedly
-  // missing. For THIS page it matters more than usual: a reader with no
-  // JavaScript who cannot reach the terms cannot read them.
-  const INDEX = readFileSync(join(__dirname, 'index.html'), 'utf8');
-  R.ok(INDEX.includes('href="/about/terms"'),
-    '5 · index.html\'s #boot-fallback nav offers the terms with no JS and no bundle');
+  /* The build writes the links of the fallback screen from the same list, so
+     the built page is read: a reader without the bundle has to reach them too. */
+  const fallback = readFileSync(join(__dirname, 'dist', 'about', 'terms', 'index.html'), 'utf8')
+    .match(/<ul class="shell__nav">([\s\S]*?)<\/ul>/)?.[1] ?? '';
+  R.ok(fallback.includes(`href="${TERMS}"`), '5 · the fallback screen for a bundle that did not load leads to the terms');
 }
 
 /* ══ §6 · the licence tells the truth ═══════════════════════════════════ */
@@ -523,4 +571,82 @@ R.group('§6 · LICENSE no longer advertises an integration that does not exist'
     '6 · and it still permits NAMING a third party editorially — the line the correction had to draw');
 }
 
+/* ══ §7 · the wording ═══════════════════════════════════════════════════ */
+R.group(`§7 · fourteen clauses, each as it reads since ${DAY}`);
+{
+  const fails = clauseFailures(PRE);
+  R.ok(fails.length === 0, `7 · fourteen clauses in order, word for word, each with its number, its anchor and its plain sentence before it, and only the second one open`, fails.join('\n     '));
+
+  // One planted fault for each of the checks, through the same function.
+  const FAULTS = [
+    ['7a', 'an anchor is gone', (h) => h.replace('<li id="custody"', '<li')],
+    ['7a', 'two clauses change places', (h) => { const a = h.indexOf('<li id="use"'), b = h.indexOf('<li id="source"'), c = h.indexOf('<li id="warranty"'); return h.slice(0, a) + h.slice(b, c) + h.slice(a, b) + h.slice(c); }],
+    ['7b', 'one word of clause 9 is another', (h) => h.replace('We evaluate any takedown request', 'We follow any takedown request')],
+    ['7b', 'a title is another', (h) => h.replace('Custody and funds', 'Custody')],
+    ['7c', 'a plain sentence is gone', (h) => h.replace(/<p class="pl">Break it[^<]*/, '<p class="pl">')],
+    ['7c', 'one promises what its clause does not', (h) => h.replace('We weigh each one on its merits.', 'We read each one and answer it.')],
+    ['7d', 'the guarantee is folded', (h) => h.replace('<details open=""', '<details')],
+    ['7d', 'a second clause is open', (h) => h.replace('<details><summary>The full clause: <!-- -->Source code', '<details open=""><summary>The full clause: <!-- -->Source code')],
+    ['7e', 'the clause no longer counts', (h) => h.replace('The full clause is the one that counts.', '')],
+    ['7f', 'the day is another', (h) => h.replaceAll(DAY, '1 January 2027')],
+    ['7g', 'a thing is taken out of the list', (h) => h.replace('<li><i></i>Email</li>', '')],
+  ];
+  for (const [check, what, plant] of FAULTS) {
+    const bad = plant(PRE), found = clauseFailures(bad);
+    R.ok(bad !== PRE && found.some((f) => f.startsWith(check)), `7 · CONTROL: ${what}, and ${check} says so`, bad === PRE ? 'the fault did not take' : found.join(' | ') || 'nothing was found');
+  }
+}
+
+/** Once the letters are there: where a clause's title stands below the top of what scrolls, or below the site's header
+ *  where that stays over it, and whether the header is still in the window. The header is the box beside `main` with the
+ *  link home, whatever it is called. Letters that come in the moment of the jump can take a line from the text above. Then
+ *  the title stands 23 px higher, and still whole.
+ *  Without a script the window itself scrolls past the site's notice, whose height is no whole number of pixels: hence the
+ *  one pixel. Looked at twice, because the site sets the place of a page for its first 12 frames. */
+async function standing(p, id) {
+  for (let i = 0, last; ; i++) {
+    const at = await p.evaluate((id) => {
+      const main = document.querySelector('main'), title = document.querySelector(`#${id} h3`), inside = main.scrollHeight > main.clientHeight && getComputedStyle(main).overflowY !== 'visible';
+      let head = [...document.querySelectorAll('a[href="/"]')].find((a) => !main.contains(a) && a.checkVisibility());
+      while (!head.parentElement.contains(main)) head = head.parentElement;
+      const it = head.getBoundingClientRect(), below = Math.round(title.getBoundingClientRect().top - Math.max(inside ? main.getBoundingClientRect().top : 0, it.bottom));
+      return { below, top: below >= 0 && below <= 30, header: !inside || (it.height > 30 && it.top > -1), letters: document.fonts.status };
+    }, id);
+    if ((at.letters === 'loaded' && at.top && last === at.below) || i === 20) return at;
+    last = at.below; await p.waitForTimeout(300);
+  }
+}
+
+/* ══ §8 · without scripts ═══════════════════════════════════════════════ */
+R.group('§8 · with scripts off an anchor leads to its clause, and a clause unfolds');
+for (const [width, height] of [[1440, 900], [390, 844]]) {
+  const ctx = await browser.newContext({ viewport: { width, height }, javaScriptEnabled: false });
+  const p = await ctx.newPage();
+  await p.goto(`${BASE}${TERMS}#custody`, { waitUntil: 'load' });
+  const at = await standing(p, 'custody'), full = p.locator('#custody .full');
+  R.ok(at.top && at.header, `8 · ${width}: #custody opens with clause 3 at the top, its title whole, and the navigation is where it was`, JSON.stringify(at));
+  const before = await full.isVisible();
+  const box = await p.locator('#custody summary').boundingBox();
+  await p.mouse.click(box.x + box.width / 2, box.y + box.height / 2); // `click` can wait for ever on a page without a script
+  const after = await full.isVisible(), left = await p.locator('#clauses .full').evaluateAll((l) => l.filter((e) => e.checkVisibility()).length);
+  R.ok(!before && after && left === 2, `8 · ${width}: it is folded, a click unfolds it, and the second one is still open (${left} open)`);
+  await ctx.close();
+}
+
+/* ══ §9 · from another page ═════════════════════════════════════════════ */
+R.group('§9 · a link on another page leads to a clause too');
+{
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const p = await ctx.newPage();
+  await p.goto(`${BASE}/about/sources`, { waitUntil: 'domcontentloaded' });
+  await p.waitForFunction(() => window.__XMR_NAV_DEBUG__); // from now on the site answers a press on a link itself
+  await p.evaluate((to) => { window.__same = true; document.body.insertAdjacentHTML('beforeend', `<a id="way" href="${to}" style="position:fixed;inset:50% auto auto 50%;z-index:99999">x</a>`); }, `${TERMS}#custody`);
+  await p.click('#way');
+  await p.waitForSelector('#custody h3', { timeout: 8000 }).catch(() => {});
+  const at = await standing(p, 'custody').catch(() => null), same = await p.evaluate(() => window.__same === true && document.querySelectorAll('#clauses > li').length === 14);
+  R.ok(at?.top && at.header && same, '9 · the page opens in place with clause 3 at the top, its title whole, all fourteen are there, and the navigation is where it was', JSON.stringify(at));
+  await ctx.close();
+}
+
+await browser.close();
 process.exit(R.finish());

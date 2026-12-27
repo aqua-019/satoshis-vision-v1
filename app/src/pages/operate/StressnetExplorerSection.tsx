@@ -60,9 +60,8 @@ const useIsoLayoutEffect = typeof window !== "undefined" ? React.useLayoutEffect
 /* ── the persistent banner ───────────────────────────────────────────────── */
 
 /**
- * Sticky inside `<section id="explorer">`. `main.main` is the scroller above
- * 768px and the document scrolls at <=768px, so `position: sticky; top: 0` pins
- * this to the top of the viewport for the entire scroll range of `#explorer`
+ * Sticky inside `<section id="explorer">`: it stays under the site's header
+ * (`--stick`, styles-nav.css) for the entire scroll range of `#explorer`
  * without overlaying content outside the section.
  */
 function BetanetBanner() {
@@ -71,7 +70,7 @@ function BetanetBanner() {
       data-betanet-banner
       role="note"
       style={{
-        position: "sticky", top: 0, zIndex: 40,
+        position: "sticky", top: "var(--stick)", zIndex: 40,
         display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10,
         margin: "0 0 18px", padding: "9px 13px",
         background: "var(--bg-0)",

@@ -79,10 +79,10 @@ try {
 console.log('engine:', engine);
 
 /* COLD-BOOT BYPASS — added p4·02, and it closes a REAL hole rather than a
- * theoretical one. ROUTES[0] here is `{ path: '/' }`, where ColdBoot mounts a
- * `position:fixed; inset:0` splash over an opaque floor, so without this the
- * `/` row of every table below measures THE SPLASH and reports a confident
- * page-shell number about the wrong page state.
+ * theoretical one. ROUTES[0] here is `{ path: '/' }`, where a first visit
+ * begins with the boot, so without this the `/` row of every table below
+ * measures THE BOOT and reports a confident page-shell number about the wrong
+ * page state.
  *
  * `verify-coldboot-live`'s audit did not see this gate for years because its
  * "a route ARRAY containing '/'" pattern matches BARE STRING elements, and
@@ -98,7 +98,8 @@ const ok = (cond, msg) => { console.log((cond ? '✅ ' : '❌ ') + msg); if (!co
 const PAGE_W = { wide: 1680, standard: 1440, reading: 1180 };
 
 const ROUTES = [
-  { path: '/',                   label: '/',                    tier: 'wide' },
+  // Home bends its container too: its ground goes from edge to edge, and what stands below the console is as wide as `wrap`.
+  { path: '/',                   label: '/',                    tier: 'wide', wrap: 1360 },
   { path: '/live/mempool',       label: '/live/mempool',             tier: 'fluid' },
   { path: `/live/mempool/tx/${TXID}`, label: '/live/mempool/tx/<64-hex>', tier: 'fluid' },
   { path: '/live/markets',       label: '/live/markets',             tier: 'standard', rail: true },
@@ -109,6 +110,8 @@ const ROUTES = [
   { path: '/monero/bottomline',  label: '/monero/bottomline',   tier: 'reading' },
   // U-1 — the Updates page bends its container: its ground goes from edge to edge, and what stands on it is as wide as `wrap`.
   { path: '/future',             label: '/future',              tier: 'wide', wrap: 1360 },
+  // The Tree bends its container the same way: the stage goes from edge to edge, the record under it is as wide as `wrap`.
+  { path: '/future/tree',        label: '/future/tree',         tier: 'wide', wrap: 1280 },
   { path: '/future/protocol',    label: '/future/protocol (index)',   tier: 'standard' },
   { path: '/operate/peers',      label: '/operate/peers',             tier: 'standard' },
   { path: '/learn/sim',          label: '/learn/sim',            tier: 'fluid' },
@@ -196,7 +199,8 @@ function probe() {
       docS: de.scrollWidth, docC: de.clientWidth,
       mainS: main ? main.scrollWidth : null,
       mainC: main ? main.clientWidth : null,
-      ownOver: own ? own.scrollWidth - own.clientWidth : 0,
+      // where the whole page scrolls, this box does not, and the line of the foot goes past it to the edge of the window
+      ownOver: own && getComputedStyle(own).overflowX !== 'visible' ? own.scrollWidth - own.clientWidth : 0,
       mainW: main ? r(main) : null,
       gtc: shell ? getComputedStyle(shell).gridTemplateColumns : null,
       psN: shells.length,
@@ -204,7 +208,7 @@ function probe() {
       psDataW: shells.length ? shells[0].getAttribute('data-w') : null,
       psClass: shells.length ? shells[0].className : null,
       folder: Array.from(document.querySelectorAll('[data-v7-page]')).map((el) => el.dataset.v7Page).join(),
-      wraps: Array.from(document.querySelectorAll('.page-shell .u-wrap')).map((el) => {
+      wraps: Array.from(document.querySelectorAll('.page-shell :is(.u-wrap, .t-wrap, .h-wrap)')).map((el) => {
         const [at, box] = [el.getBoundingClientRect(), shells[0].getBoundingClientRect()];
         return [at.width, at.left - box.left, box.right - at.right].map(Math.round);
       }),
@@ -262,10 +266,10 @@ for (const w of WIDTHS) {
           }
         }
       }
-      // ── 3. home-hero passthrough ─────────────────────────────────────
+      // ── 3. Home's own class goes through: every rule of its sheet hangs on it ──
       if (route.path === '/') {
-        ok(m.psN === 1 && /(^|\s)home-hero(\s|$)/.test(m.psClass || ''),
-          `${tag}: the single .page-shell also carries "home-hero" (class="${m.psClass}")`);
+        ok(m.psN === 1 && /(^|\s)hm(\s|$)/.test(m.psClass || ''),
+          `${tag}: the single .page-shell also carries "hm" (class="${m.psClass}")`);
       }
     }
 
@@ -323,20 +327,7 @@ ok(rails.every((r) => !r.shellChild || r.display === 'none'),
   '/live/markets@1024: the shell-level NetRail is still collapsed at 1024');
 }
 
-// ════════════════════════════════════════════════════════════════════════
-// 6. TAB STRIPS — wrap on wide desktop, scroll (nowrap) below 1280.
-// ════════════════════════════════════════════════════════════════════════
-console.log('\n──────── tab strips ────────');
-for (const [w, want] of [[1024, 'nowrap'], [1920, 'wrap']]) {
-  await p.setViewportSize({ width: w, height: 1000 });
-  for (const r of ['/monero', '/learn'].filter((r) => !folderAt(r))) {
-    await visit(r);
-    const strip = await p.$('.tabstrip');
-    if (!strip) { ok(false, `${r}@${w}: .tabstrip not found`); continue; }
-    const got = await strip.evaluate((el) => getComputedStyle(el).flexWrap);
-    ok(got === want, `${r}@${w}: .tabstrip flex-wrap is "${got}" (want "${want}")`);
-  }
-}
+// 6 went with its subject: the tab strips on /monero/* and /learn/* (XMRIRISH-20261226-55).
 
 // ════════════════════════════════════════════════════════════════════════
 // 7. THE MEMPOOL PAGE REFLOWS on phones instead of panning.
@@ -346,7 +337,7 @@ await p.setViewportSize({ width: 390, height: 844 });
 
 await visit('/live/mempool');
 const mempool = await p.evaluate(() => {
-  const el = document.querySelector('[data-mm-root]');
+  const el = document.querySelector('main.main:has([data-mm-root])');
   return { scrollW: el.scrollWidth, clientW: el.clientWidth };
 });
 console.log('   mempool page:', JSON.stringify(mempool));

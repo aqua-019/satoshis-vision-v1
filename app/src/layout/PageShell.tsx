@@ -16,7 +16,7 @@
  * This is load-bearing, not stylistic. An inline declaration cannot be beaten by any class
  * rule, so the mobile layer was reduced to string-matching the padding literal it needed to
  * override (`.main [style*="padding: 32px 48px"]` and friends) — which silently missed every
- * page whose literal drifted, and left `.home-hero`'s `padding: … !important` fighting an
+ * page whose literal drifted, and left a `padding: … !important` of the old Home fighting an
  * inline value forever. Keeping geometry in the sheet is what retires those hacks. If a page
  * needs to bend the container, pass `className` and add a rule; do not reach for `style`.
  *

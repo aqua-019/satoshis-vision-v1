@@ -29,6 +29,7 @@ import "./styles.css";
 import "./styles-ambient.css";
 import "./styles-theme.css";
 import "./styles-motion.css";
+import "./styles-nav.css";
 import "./styles-legibility.css";
 
 // v6.0.7 — boot defensively. Every failure path here used to end in a blank
@@ -39,15 +40,11 @@ import "./styles-legibility.css";
 // watchdog if nothing mounts. Mounting successfully is what cancels it.
 const bootFallback = () => document.getElementById("boot-fallback");
 
-/** THIRD remover of index.html's `cb-pending` floor — the two failure paths
- *  below reveal #boot-fallback, and that panel is useless behind an opaque
- *  floor covering #root. ColdBoot's layout effect is the ordinary remover and
- *  the boot watchdog is the backstop; neither runs when the mount itself throws
- *  or #root is missing, which is exactly when a visitor most needs to see
- *  something. Deliberately NOT called on the success path: doing so would
- *  un-hide #root before ColdBoot's chunk arrives and re-introduce the very
- *  flash the floor exists to prevent. */
-const releaseColdBootFloor = () => document.documentElement.classList.remove("cb-pending");
+/** On the two failure paths below nobody else shows the page again that
+ *  index.html dimmed for the boot of Home (`cb-pending`): landing/boot/Stage
+ *  does it once the page runs. Not called on success, or the page would flash
+ *  before the storm. */
+const showThePage = () => document.documentElement.classList.remove("cb-pending");
 
 interface BootRecoverableError {
   message: string;
@@ -69,7 +66,7 @@ if (!root) {
   // No container at all. Nothing to render into, so surface the static
   // fallback immediately rather than throwing into a blank page.
   console.error("[xmr.irish] Missing #root element in index.html");
-  releaseColdBootFloor();
+  showThePage();
   bootFallback()?.removeAttribute("hidden");
 } else {
   try {
@@ -134,13 +131,11 @@ if (!root) {
     }
 
     // Proof that the MODULE bundle executed, which is a different claim from
-    // "scripting is enabled". styles.css hides `.nav-noscript` on this flag:
-    // NavTop's six section triggers are <button>s and the dropdown holding the
-    // real links is absent while closed, so without that always-rendered list
-    // 6 of the 13 prerendered routes have no anchor at all when the bundle is
-    // blocked (Shields, a 404'd chunk over Tor) or scripting is off.
-    // index.html's inline pre-paint script cannot serve as this signal — it
-    // runs even when the module is blocked, which is exactly the case covered.
+    // "scripting is enabled". Where it does not come (Shields, a 404'd chunk
+    // over Tor), index.html's watchdog writes "dead", and styles-nav.css then
+    // takes the button away that opens the map. The words and their row are
+    // links and lead to every page. That inline script cannot serve as this
+    // signal itself: it runs even when the module is blocked.
     document.documentElement.dataset.boot = "ok";
 
     // D1911 — React 18 concurrent roots (`hydrateRoot` and `createRoot`)
@@ -156,7 +151,7 @@ if (!root) {
     // mount, so it cannot help here. Reveal the fallback NOW rather than
     // leaving the user on a blank page for the rest of the 10s watchdog.
     console.error("[xmr.irish] mount failed, revealing boot fallback:", err);
-    releaseColdBootFloor();
+    showThePage();
     bootFallback()?.removeAttribute("hidden");
   }
 }

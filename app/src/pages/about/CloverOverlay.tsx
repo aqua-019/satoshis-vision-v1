@@ -15,39 +15,20 @@
  * when it unmounts. The gate measures that with a real PerformanceObserver
  * against this repo's own 0.005 ceiling rather than asserting the mechanism.
  *
- * ── Z-INDEX, AND THE IMPORT THAT IS DELIBERATELY NOT HERE ───────────────
- * A local constant. The obvious version — `import { COLDBOOT_Z } from
- * "@/coldboot/ColdBoot"`, so there is one authority for the top of the stack —
- * was written first and MEASURED, and it cost this route 40 KB raw:
- *
- *     ColdBoot            31,577      the splash itself
- *     mem-stats            3,551  ┐   ColdBootConsole reads useMoneroLive(),
- *     useNodePopulation    2,825  │   so the whole live-feed closure follows
- *     Skeleton             1,133  │   the one constant in
- *     useFeedEvents        1,066  ┘
- *
- * — a 9-chunk closure on a page that never renders a splash. Rollup chunks per
- * MODULE, not per export, so importing one number imports its whole file. This
- * repo has recorded that five times (canvasColor · repoPulse · future/data.ts ·
- * Disclosure · and p3·15's /about/peers, where one import dragged in two
- * components the route does not render).
- *
- * There is no authority to share, because there is no ordering to resolve.
- * `coldboot/gate.ts#coldBootWillRender` ends `return pathname === R.HOME`, so
- * the splash is a Home-only surface: it and this overlay can never be on
- * screen together. Measured at `768ba13`, not assumed.
+ * ── Z-INDEX ─────────────────────────────────────────────────────────────
+ * A local constant. There is no order to settle with the boot of Home: that
+ * runs on Home only, so the two are never on the screen together.
  *
  * 1000 is the rung `.v6-modal-veil` uses (styles.css:2268) — the app's "on top
  * of everything" value. What must stay ABOVE it is `.skip-link` at 9999
  * (styles.css:2571), and that is deliberate: a keyboard user pressing Tab must
  * reach the skip link, not a decorative canvas. (They also dismiss this
- * overlay by doing so — every keydown ends it.) Nav dropdowns sit at 55 and
- * are the only other thing that can coexist here.
+ * overlay by doing so — every keydown ends it.) The header sits at 310
+ * (styles-nav.css) and is the only other thing that can coexist here.
  *
  * ── REDUCED MOTION: NO LOOP, NO CANVAS, NO OVERLAY ──────────────────────
  * The CALLER owns the preference — the house rule this repo records against
- * both clock hooks and against coldboot/field.ts ("reduced motion is the
- * HOST's decision"). Under `prefers-reduced-motion` this component returns
+ * both clock hooks. Under `prefers-reduced-motion` this component returns
  * `null` before any canvas is created and before any rAF is requested. There
  * is no frozen frame to interpret and nothing to dismiss; the reader gets the
  * page immediately.
@@ -89,8 +70,7 @@ import { cloverCellCount, drawClover, resetCloverGeometry, T_FORMED } from "./cl
 /** Total wall-clock run. See the header for the phase budget behind it. */
 export const RUN_MS = 3400;
 
-/** See the z-index note in the header for why this is a local literal and not
- *  an import of `COLDBOOT_Z`. */
+/** See the z-index note in the header. */
 const OVERLAY_Z = 1000;
 
 /** device-pixel-ratio ceiling — past this the backing store costs more than it

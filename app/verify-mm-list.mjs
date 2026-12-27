@@ -54,7 +54,7 @@ const canvas = async (page) => new Uint8Array(Buffer.from(await page.evaluate(()
   return btoa(s);
 }), 'base64'));
 /** Where an element stands in what is on show: whole, or not. */
-const inView = (page, sel) => page.$eval(sel, (e) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; });
+const inView = (page, sel) => page.$eval(sel, (e) => { const r = e.getBoundingClientRect(), [from, to] = window.__clear(); return r.top >= from - 0.5 && r.bottom <= to + 0.5; });
 
 /* ══ §1 · the fee tiers ═══════════════════════════════════════════════════ */
 const SHAPES = [1530, 2220, 2910, 4970];
@@ -366,8 +366,9 @@ section(null, ...[[1440, 900], [1000, 900], [800, 900], [390, 844]].map(([width,
   await point();
   w.rows = w.rows.filter((r) => r.n !== 8 && r.n !== 9);
   await step(a, () => cards('four'));
-  // at the end of the page, where a page that gets shorter goes back by itself. In one column the nodes stand under the table: there the window is made so high that the table is at its middle then
-  if (width < 1136) await page.setViewportSize({ width, height: touch ? 2000 : 1500 });
+  // at the end of the page, where a page that gets shorter goes back by itself. The door and the foot stand there, and in one column the nodes: the window is made so high that the row is in it then
+  const under = await page.$eval(sel, (e) => { const mm = document.querySelector('.mm'), s = getComputedStyle(mm).overflowY === 'visible' ? document.scrollingElement : mm; return s.scrollHeight - mm.scrollTop - scrollY - e.getBoundingClientRect().top + (s === mm ? mm.getBoundingClientRect().top : 0); });
+  await page.setViewportSize({ width, height: Math.ceil(under) + 500 });
   await page.evaluate(() => { document.querySelector('.mm').scrollTop = 1e6; scrollTo(0, 1e6); });
   const b = await where(sel);
   await step(b, () => act(6));
@@ -603,11 +604,9 @@ section(null, ...[[1440, 900], [800, 900], [390, 600]].map(([width, height]) => 
     await page.waitForTimeout(ms);
     n++;
     const got = await page.evaluate((sel) => {
-      const lost = [], r = document.querySelector(sel).getBoundingClientRect(), bar = document.querySelector('.tabbar').getBoundingClientRect();
-      // from 769 px the page starts under the site's header, and what is above its edge is cut off
-      const edge = Math.max(0, document.querySelector('.mm').getBoundingClientRect().top);
+      const lost = [], r = document.querySelector(sel).getBoundingClientRect(), [from, to] = window.__clear();
       for (let e = document.querySelector('.mm').parentElement; e !== document.documentElement; e = e.parentElement) if (e.scrollTop || e.scrollLeft) lost.push(`${e.className || e.tagName} is scrolled by ${e.scrollLeft}, ${e.scrollTop}`);
-      if (r.top < edge - 1 || r.bottom > (bar.height ? bar.top : innerHeight) + 1) lost.push(`it is at ${r.top.toFixed(0)} to ${r.bottom.toFixed(0)}`);
+      if (r.top < from - 1 || r.bottom > to + 1) lost.push(`it is at ${r.top.toFixed(0)} to ${r.bottom.toFixed(0)}`);
       return lost.join(' and ');
     }, sel);
     if (got) bad.push(`${what}: ${got}`);
@@ -625,7 +624,7 @@ section(null, ...[[1440, 900], [800, 900], [390, 600]].map(([width, height]) => 
   // the box is at the top of the page, so that is where a reader is who asks for a block
   for (const h of [H - 9, H - 1]) await step(`block ${h}`, async () => { await page.evaluate(() => { document.querySelector('.mm').scrollTop = 0; scrollTo(0, 0); }); await enter(String(h))(); }, `[data-key="${h}"]`);
   for (let i = 1; i <= 14 && await page.evaluate(() => !document.activeElement.closest('.mm-tm')); i++) await step(`Tab ${i}`, keys('Tab'), at, 40);
-  R.ok(bad.length === 0 && n > 30, `${width} × ${height}: what is found, and where the arrow keys and the Tab key go, ${n} times: it is in view, clear of the site's tab bar, and nothing around the page is scrolled`, bad.slice(0, 6).join(' · '));
+  R.ok(bad.length === 0 && n > 30, `${width} × ${height}: what is found, and where the arrow keys and the Tab key go, ${n} times: it is in view, clear of the site's header and bar, and nothing around the page is scrolled`, bad.slice(0, 6).join(' · '));
   await ctx.close();
 }));
 
@@ -723,8 +722,9 @@ section('§5 · the lane — from the pool to ten confirmations',
     await answers(page, w, 2);
     same([out, w.asked], [[1, 2, 3, 4, 5].map((n) => `${n} ${LAST}`), []], 'no pool list for 150 s, and then a block: the five tracked ones are last seen pending, and nobody is asked about them');
     Object.assign(w, { queue: 'ok', rows: QROWS.filter((r) => r.n !== 1), known: { [`tx/${id(1)}`]: txIn(id(1), H + 1) } });
+    // after so many bad answers the page asks again only after up to 12.5 s
     const words = `in ${fI(H + 1)} · 1 of 10 · ~18 min to go`;
-    await laneSays(page, 1, words);
+    await told(page, '[data-mm-tracked="1"] [data-mm-k="state"]', words, 20_000);
     await answers(page, w, 1);
     same([(await lane(page)).slice(0, 2), w.asked], [[`1 ${words}`, '2 pending · seat 1 · block +1'], [`tx/${id(1)}`]], 'the list is back without one of them: that one is asked about, once, and no other');
     same([no, await page.$(row(102)) !== null, await text(page, '[data-mm-refused]')], [full, true, null], 'what a row was told goes with the list, and is not there when it comes back');
@@ -1147,7 +1147,7 @@ section('§9 · every state in its own words at 1440, 1000 and 390 px; type, con
     return [lane.t >= forecast && lane.b <= chain.b && lane.l >= chain.l && lane.r <= chain.r, tiers.t >= row.b && table.t >= tiers.b, [tiers, table].map((x) => [x.l - row.l, Math.round((100 * (x.r - x.l)) / (row.r - row.l))]),
       [...chr.children].filter((e) => !e.matches('.mm-find') && box(e).t < find.b && box(e).b > find.t).length];
   });
-  same(laid, [true, true, width === 1440 ? [[0, 50], [0, 67]] : [[0, 100], [0, 100]], width === 390 ? 0 : 2], `${width} px: the lane is under the forecast in the chain's cell, the tiers and then the table are under both cells, ${width === 1440 ? 'half and two thirds as wide as they are' : 'and as wide as they are'}, and find ${width === 390 ? 'has a row of its own' : 'shares the row of the path and the switch'}`);
+  same(laid, [true, true, width === 1440 ? [[0, 50], [0, 67]] : [[0, 100], [0, 100]], width === 390 ? 0 : 1], `${width} px: the lane is under the forecast in the chain's cell, the tiers and then the table are under both cells, ${width === 1440 ? 'half and two thirds as wide as they are' : 'and as wide as they are'}, and find ${width === 390 ? 'has a row of its own' : 'shares the row of the switch'}`);
   w.unlisted = 40;
   await is('cut', list('first 12 of 52 listed'));
   w.unlisted = undefined; w.complete = false;

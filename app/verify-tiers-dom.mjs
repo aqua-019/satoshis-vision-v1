@@ -31,7 +31,7 @@ import { existsSync, readdirSync } from 'node:fs';
 import { oldPage } from './scripts/folders.mjs';
 
 const base = 'http://localhost:4173';
-/** The polling belongs to the site, so A to D ask it of a page that no folder will take the place of. */
+/** The polling belongs to the site, so A to C ask it of a page that no folder will take the place of, and D of another. */
 const PAGE = '/future';
 
 function findChrome() {
@@ -224,7 +224,8 @@ async function setup({ count = true, tiers = TEST_TIERS, tip = () => tipHeight, 
 {
   tipHeight = H - 1;
   const { p, kill } = await setup({ count: false });
-  await p.goto(base + PAGE, { waitUntil: 'load' });
+  // the height is what it follows, and of the pages that stay only the Mempool prints it
+  await p.goto(base + '/live/mempool', { waitUntil: 'load' });
   await p.waitForFunction((h) => document.body.innerText.includes(h), H.toLocaleString('en-US'), { timeout: 8000 })
     .catch(() => {});
   let body = await p.evaluate(() => document.body.innerText);

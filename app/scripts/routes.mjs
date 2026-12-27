@@ -38,6 +38,7 @@ export const R = {
   LEARN_SIM: "/learn/sim",
   MONERO: "/monero",
   FUTURE: "/future",
+  FUTURE_TREE: "/future/tree",
   // p4·06 — the SEVENTEENTH route, and the first route on this site whose
   // CONTENT is selected by a query parameter rather than by its path. One
   // route, five destinations (`?p=fcmp|seraphis|jamtis|carrot|cuprate`),
@@ -125,7 +126,7 @@ export const R = {
 };
 
 /**
- * The 19 routes App.tsx serves that have a fixed path, in R's declared
+ * The routes App.tsx serves that have a fixed path, in R's declared
  * order. Consumed by prerender.mjs (emits dist/<route>/index.html, so the
  * site works with JS off) and gen-sitemap.mjs (emits sitemap.xml).
  *

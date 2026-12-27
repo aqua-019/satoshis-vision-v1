@@ -1,7 +1,7 @@
 /**
  * design/viewTransition.ts — the ONLY module in this app that branches on
  * View Transition API support. Every consumer — useViewTransitionNavigate,
- * VisualContext's setTheme — calls `startVt()` and nothing else; no other file
+ * VisualContext's setter — calls `startVt()` and nothing else; no other file
  * ever touches `document.startViewTransition` or reads/writes the
  * `data-vt`/`data-vt-dir` attributes directly.
  *

@@ -22,7 +22,7 @@
 
 @layer frame {
 /* the whole width, a ground of its own, and nothing that moves behind it */
-.main--page { padding: 0; gap: 0; background: #050506; }
+.main--page { --in-x: 0px; --in-y: 0px; padding: 0; gap: 0; background: #050506; }
 body:has(.main--page)::before { animation: none; }
 
 .v7 {
@@ -35,6 +35,8 @@ body:has(.main--page)::before { animation: none; }
   --sans: var(--f-sans); --mono: var(--f-mono); --voice: "Newsreader", "Newsreader as Georgia", "Newsreader as Times", "Newsreader as Noto", Georgia, serif; --ease: cubic-bezier(.22, .8, .24, 1);
   /* what the header and the bar at the foot leave free; both say how high they are, or are as high as today */
   --stage: max(760px, calc(100dvh - var(--head, 61px) - var(--foot, 28.5px)));
+  /* what is only read out stands somewhere, too: it must not make the site's frame higher than the window */
+  position: relative;
   flex: none; background: var(--bg); color: var(--tx); font: 16px/1.55 var(--sans); -webkit-font-smoothing: antialiased; overflow-wrap: normal;
 }
 /* inks and lines are the theme's; the picture and what goes with it keep their colours */
@@ -63,6 +65,9 @@ body:has(.main--page)::before { animation: none; }
 .v7 .live canvas.on { opacity: 1; }
 .v7 .over { position: absolute; inset: 0; z-index: 1; padding: 26px 28px 22px; pointer-events: none; }
 .v7 .over > * { pointer-events: auto; }
+/* beside its buttons one reaches what the picture has there */
+.v7 .dock, .v7 .dock > .sp { pointer-events: none; }
+.v7 .dock > * { pointer-events: auto; }
 .v7 .leads { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
 .v7 .leads path { fill: none; stroke: rgba(var(--ink), .42); stroke-width: 1; }
 .v7 .leads circle { fill: var(--bg); stroke: rgba(var(--ink), .85); stroke-width: 1.2; }
@@ -112,15 +117,26 @@ body:has(.main--page)::before { animation: none; }
 .v7 .src a:hover { color: var(--tx); }
 .v7 .photo { display: block; width: 100%; height: auto; }
 
+/* The site's notice that its feeds are silent hangs under the row, over the top of the picture. So the stage goes down by as much, and
+   what comes after it: moved, and not laid out anew. The cards and the buttons keep their places to each other. On a desk the notice is
+   lower than the air under the buttons, so these stay above the foot of the window, and the row is not seen through until it is gone.
+   Where one walks through a picture, cards pass over it that know their places in it. There only the title and its lede go down. */
+.shell:has(> .main--page) { --degraded-h: 30px; }
+.degraded-banner:has(~ .main--page) { padding-block: 6px; }
+.degraded-banner ~ * .stage:not(.run > *), .degraded-banner ~ * .stage:not(.run > *) ~ *, .degraded-banner ~ * .run :is(h1.t, .lede) { translate: 0 var(--degraded-h); }
+@media (min-width: 901px) {
+  .shell:has(> .main--page) { --degraded-h: 20px; }
+  .degraded-banner:has(~ .main--page) { padding-block: 1px; line-height: 17px; }
+  :root:has(.degraded-banner ~ .main--page) .n-row { background-color: #050506; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .v7 *, .v7 *::before, .v7 *::after { animation: none !important; transition: none !important; }
 }
-/* on a phone the header scrolls away with the page, and the bar at the foot stands at the page's end */
+/* on a phone the whole page scrolls, under the words of the header, and the site's foot keeps the room for the bar */
 @media (max-width: 768px) {
-  .v7 { --stage: max(620px, calc(100svh - var(--head, 91px))); }
-}
-@media (max-width: 720px) {
-  .main--page { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+  .v7 { --stage: max(620px, calc(100svh - var(--head, 54px))); }
+  .v7 .run > .stage { top: var(--head, 54px); }
 }
 @media (max-width: 900px) {
   .v7 .stage { height: auto; }

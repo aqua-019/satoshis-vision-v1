@@ -4,11 +4,9 @@
 .p-bitcoin { --hue: #FFA04D; --hue2: #FFDDBE; --btc: #FF9A4A; --xmr: #FFDDBE; }
 .p-bitcoin h1.t { margin-top: 24px; max-width: 4.56em; }
 .p-bitcoin .lede { margin-top: 18px; width: fit-content; }
-.p-bitcoin .pin { top: 18px; width: 252px; }
+.p-bitcoin .pin { top: 54px; width: 252px; }
 .p-bitcoin .pin[data-pin="btc"] { left: 34%; --pin: var(--btc); }
 .p-bitcoin .pin[data-pin="xmr"] { right: 28px; --pin: var(--xmr); }
-/* the banner that names the silent feeds would lie on both names: the cards give way, moved and not laid out anew */
-@media (min-width: 901px) { .p-bitcoin:is(.degraded-banner ~ * *) .pin { translate: 0 calc(var(--degraded-h, 44px) - 10px); } }
 
 /* the still of the second state, where nothing moves: over the first one, and under a veil like the frame's */
 .p-bitcoin .before { display: none; position: absolute; z-index: -1; inset: 0; }
