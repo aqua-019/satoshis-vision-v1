@@ -189,7 +189,7 @@ LOOP LOG: to follow
 | "A murmuration of starlings. Pick one bird. Now pick one of the same kind out of a flock of 150 million birds, all flying together, all indistinguishable." | The picture itself, and "Tap the bird that you think is real." That they are starlings: M. |
 | "Where ring signatures hand the analyst 15 alternatives, FCMP++ hands them every output ever made." | The two drawings of "A grain for each that it could be". |
 | "prove that the spent output is somewhere in a commitment tree (the chain's entire UTXO set) without identifying which leaf", and step 2, "Proof of inclusion" | "A payment proves that its coin is somewhere on the chain", and "The proof only says that it is one of the flock." "UTXO set" was wrong: nobody can see which coins are spent, so those are in it, too. |
-| "Combined with linkability — to prevent double-spending — the construction is privacy-preserving with no sampling step at all", and step 3: "A deterministic image of the spent key is published — duplicate keys = double spend, detectable without revealing which output." | "No others are picked." Each payment in `/live/mempool` shows its key images, and `/future/protocol?p=fcmp` names them. That they keep a coin from being spent twice: M, and it stands nowhere else. |
+| "Combined with linkability — to prevent double-spending — the construction is privacy-preserving with no sampling step at all", and step 3: "A deterministic image of the spent key is published — duplicate keys = double spend, detectable without revealing which output." | "No others are picked." Each payment in `/live/mempool` shows its key images, and `/future/protocol?p=fcmp` names them. That they keep a coin from being spent twice: M. It stands nowhere else but for a hint in the console of the cold boot, "key image · unique", and -57 builds that anew. |
 | Step 1: "All outputs are inserted into a Curve Tree, a depth-bounded hierarchy of group commitments. New leaves are added per block." | M, and it stands nowhere else. |
 | Step 4: "Output ownership and scanning machinery carry over. It needs new addresses: the curves it is moving to don't fit today's." | M. The addresses stand at `/future/protocol?p=fcmp`, in the Updates and in the Timeline. "Carry over" is out of date: with new addresses and curves a wallet scans in another way. |
 | "Tx fees: slight increase (larger proofs)" | Out of date. "Fee of a small transaction: about 4 to 5 times today’s", from the facts. |
@@ -202,7 +202,7 @@ LOOP LOG: to follow
 | **The old Bloodhound** (`src/protocols/metaphors.tsx`) | |
 | "MONERO ATTACKS · 13 · PRIVACY DEFENSE", "Ready", "10 yrs holding", "YEARS HOLDING 10+ since 2014" | M. |
 | "Six stations. The bloodhound loses the scent at every one." | "Where did the scent go?" One station, the ring, three times in a row. The other five are the next rows. |
-| "RING SIGS · 15 false trails" | "At each payment sixteen coins could have been spent." |
+| "RING SIGS · 15 false trails" | "At each payment sixteen coins could have been spent", said while the hound runs. Where the picture stands still it does not run, and "After three payments there were 4,096 ways" says it. |
 | "STEALTH · no recurring scent", "RINGCT · amounts erased" | M. `?p=stealth`, `?p=ringct` and the tab Tech of `/monero`. |
 | "DANDELION++ · false origin" | "Who runs your node", with the way to Botanical bloom. |
 | "VIEW TAGS · scent unrelated", "View tags hide who's scanning" | Wrong, they hide nothing. "One byte tells a wallet what to skip", says the wall, and `?p=viewtags` shows it. |
@@ -216,6 +216,8 @@ LOOP LOG: to follow
 | "Ring signatures hide which input was spent. Stealth addresses hide who received. RingCT hides how much. Dandelion++ hides where it came from." | The first is the picture. The others stand in the tab Tech, and in the tab Bottom Line as "Protects · Receiver", "Amount" and "Network". |
 | "TRAIL ↓", "? ?" | M. |
 | Nothing to press | "Let it run", the two kinds of trail and "Show the way", with a count of the runs. |
+
+Not in the table, because they say nothing of their own: the headings of the panels and of the four steps of the old Murmuration, and in the old Bloodhound "known bounties", "reported" and "The bloodhound is good".
 
 **Two rows of the list in -68 are out of date with this.** It says that `?p=fcmp` has the term "anonymity set", and CLSAG. The new one has neither. The other places that it names, and those above, stand.
 
@@ -232,7 +234,8 @@ LOOP LOG: to follow
 *Murmuration*
 - **Which bird is real.** The mockup counts its seed on by one, and then the real bird is each time a neighbour of the last one: 5, 4, 3, 2, 1, 0, 15, 14. Who has seen that knows the next. Here the seeds come in no order. The first payment is the mockup's.
 - The scene hears which bird is real when it is shown, and forgets it when its light is out. In the mockup it knows from the start, and the words "this one" already hang on the bird, unseen.
-- The orange dot of the sixteen in the drawing is another one, because it gave the first bird away.
+- The orange dot of the sixteen in the drawing is another one, because it gave the first bird away. For a screen reader the drawing says that one of its dots is orange.
+- "…and that is all that a guesser gets from it", not "…has". Who guesses has the age of the coins, too, and that is what Camouflage tailor is about.
 - In the whole flock the light goes out by itself after 1.8 seconds. In the mockup it stays on. The handoff asks for the first.
 - With the other way begins another payment, or who saw the bird in the flock would know it in the ring.
 - **The figures** are the facts': how many coins, what a grain stands for, the state, the date, the four of the cost, and the day on which they were last looked up. The mockup has the first two typed. A missing one is a dash, and what cannot be said without it goes.
@@ -245,9 +248,11 @@ LOOP LOG: to follow
 - The seeds come in no order, for the same reason. The first trail is the mockup's.
 - Each run and each choice has a trail of its own, and the orange of the last way does not flash up on the next. The points of a new trail come in pieces, and the hound waits for them.
 - The hound sets out from the place where it waits on the still, so the picture does not jump.
-- "The orange one was right" is said where one is orange. Else it is "One of them".
+- **"The orange one was right" is said only where a reader sees something orange.** The camera follows the hound only part of the way, as in the mockup, and at the end of about four runs in ten nothing of the coin's way is in the picture (385 of 1,000 at 1,440 px, 379 at 1,760, 461 at 390). The scene works that out when the hound stands, for the place where the camera comes to rest. Then it is "One of them was right", and on an open ledger "There is only the one", without "and it is marked".
+- **On the still no way can light up,** so a band of orange light lies over it on the way of the coin, as soon as that is marked.
+- "What you do after that, it can only guess", not "it can't see". An exchange knows the coin that it paid out, and can look for it in later rings.
 - After "Show the way" on an open ledger the card says that there is only the one, because after each button it has other words. The button shows that it is pressed.
-- **Below** stand six boxes in place of one drawing with words in it, for the words can be read out and grow with the page. They have the whole day of each upgrade. Before the first of them stands "until 22 Mar 2016" and not "2014", for which there is no source. A phone has two columns.
+- **Below** stand six boxes in place of one drawing with words in it, for the words can be read out and grow with the page. They have the whole day of each upgrade. The light round a cluster goes by its ring, and its dots are smaller on a narrow screen. Before the first of them stands "until 22 Mar 2016" and not "2014", for which there is no source. A phone has two columns.
 - `pow()` in the shader never gets a number below zero, on no computer.
 
 *Both*
@@ -260,15 +265,15 @@ LOOP LOG: to follow
 |---|---|---|
 | The sums | the real bird of 40 payments | the hound's choice and the coin's way in 40 runs |
 | The scene | 262,728 points with 13 numbers each, the shader, the camera, the second of the still | 226,777 points on each of two trails, the shader, the camera, the second of the still |
-| The state | the 64 numbers of the shader, the light, the fog and the camera, at 4 moments in 4 states, and where the 16 birds are | the same at 3 moments in 4 states, and a run of 620 pictures on a ring and one on an open ledger, with where each ends |
+| The state | the 64 numbers of the shader, the light, the fog and the camera, at 4 moments in 4 states, and where the 16 birds are | the same at 3 moments in 4 states. And three runs, two on trails with rings and one on an open ledger, picture by picture from the last one before the hound sets out to the 620th, with where each ends |
 | Both | the title, the chip, the picture in motion (90 of 100 of the light at the same place), the parts and the controls by name, and at least as many labels, drawings and sources | |
 
-**The faults that were planted.** Each line of the two `check.mjs` was red at least once, on a copy with the fault. Unbroken, all are green.
+**The faults that were planted.** Each line of the two `check.mjs` was red at least once, on a copy with the fault, in one browser. Unbroken, all are green. No assertion of a shared gate went.
 
 | Simulator | Fault → what turned red |
 |---|---|
-| Murmuration, 12 lines | another constant in the cast → the 40 birds · one blade of reed less → the scene · the scene never forgets the real bird → it is not told · a range taken for a number → the number of coins · one figure typed, and once the day → another file of facts, and the figures that were built in · the date of the fork never asked → a missing figure is a dash · twice as many grains in one piece → the drawings · every tap counts as right → a thousand taps · a space more in the name of the real bird → the page looks the same whichever is real · the picture is told at once → it hears of the bird when it is shown · in the flock the light stays on → it is lost again |
-| Bloodhound, 11 lines | another constant in the cast, and once a square for the cube → the 40 runs and the ways · the valley a little steeper → the scene · the right way glows from the start → no way has more light · a faster hound → the run · it does not wait for its points → on a new trail it waits · only a hundred trails → each way about as often, and right by luck · one right choice of three is enough → "Right, for once" · the way is marked while the hound still runs → a run is over when it stands · an open ledger counts as a guess → that is no guess · one grain too many → the six clusters · a link to another simulator → where it leads |
+| Murmuration, 15 lines | another constant in the cast → the 40 birds · one blade of reed less → the scene · the scene never forgets the real bird → it is not told · a range taken for a number → the number of coins · one figure typed, and once the day → another file of facts, and the figures that were built in · the date of the fork never asked → a missing figure is a dash · twice as many grains in one piece → the drawings · every tap counts as right → a thousand taps · a space more in the name of the real bird → the page looks the same whichever is real · the picture is told at once → it hears of the bird when it is shown · in the flock the light stays on → it is lost again · the seeds count on → one real bird does not give the next away · the orange dot of the drawing is the first real bird → which dot is orange · the real bird in a title below the stage → the page is the same whichever is real · two figures of the upgrade typed into a sentence → no figure is typed |
+| Bloodhound, 15 lines | another constant in the cast, and once a square for the cube → the 40 runs and the ways · the valley a little steeper → the scene · the right way glows from the start → no way has more light · a faster hound → the run · it does not wait for its points → on a new trail it waits · only a hundred trails → each way about as often, and right by luck · one right choice of three is enough → "Right, for once" · the way is marked while the hound still runs → a run is over when it stands · an open ledger counts as a guess → that is no guess · one grain too many → the six clusters · a link to another simulator → where it leads · the seeds count on → one trail does not give the next away · in the picture the hound takes the ways of the first run every time, and once the words stand at the way of the first trail → the run · the scene says of every last picture that the coin's way is in it, once it looks where the camera is and not where it comes to rest, once it leaves out the left of the picture and its lowest quarter, and once a way 200 px outside counts as in it → what the scene says of its last picture · the card says "the orange one" whatever the scene says → the words after a run · the band lies on the ways of the hound, once it has no colour, once there is none on an open ledger, and once the card does not say that the way is marked; and the way of the coin itself is wrong: on the other side, another third payment, half of each stretch, without the height of the snow → the band on the still · in motion the card does not say so → an open ledger has one way |
 | Both, a line of `verify-p-sim` | a fact without its link → "5 fixed facts, each with a link" |
 
 DECISIONS: none in this session.

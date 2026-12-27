@@ -78,20 +78,28 @@ export default async function check({ R, open, load, mock, until, ready }) {
   R.ok(first.join() === '-1640,1,1' && waits[0] === 470 && waits[1] < 0.01 && !waits[2] && there[0][1] === 1 && there[1][0] < 350 && !there[1][2],
     'on a new trail the hound waits at the start until its points are there, and the light of the last way does not fall on it', JSON.stringify({ first, waits, there }));
 
-  // the camera does not follow the hound all the way, so what is orange may be outside the last picture. The scene says so when the hound stands, and here the camera comes to rest
-  const { camMat } = await load('../../../stage/camera.ts'), { stepBack } = await load('../../../stage/stills.ts'), says = { yes: 0, no: 0, wrong: [] };
-  // on the last five the way is in the picture as long as the camera moves, and then it is not
-  for (const [w, h] of [[1440, 811], [1760, 901], [390, 857]]) for (const n of [...Array.from({ length: 95 }, (_, i) => i + 1), 104, 263, 448, 521, 600]) {
-    const scene = make(), a = new Float32Array(64), fit = stepBack(w, h), wide = w > 900;
-    let lens, t = 0, end;
+  /** The way of the coin on each of these trails, as the mockup has it on its snow: `m` points and one more on each stretch. */
+  const coin = async (trails, m = 24) => {
+    const ways = await mock.evaluate(([all, m]) => { const it = App.pages.bloodhound; return all.map((p) => it.idx(p).flatMap((i, l) => Array.from({ length: m + 1 }, (_, k) => { const [x, z] = it.way(l, i, k / m); return [x, it.hy(x, z) + 2.5, z]; }))); }, [trails.map((n) => T.trail(n).real), m]);
+    return trails.map((n, i) => [n, ways[i]]);
+  };
+
+  // the camera does not follow the hound all the way, so what is orange may be outside the last picture. The scene says so when the hound stands
+  const { camMat } = await load('../../../stage/camera.ts'), { stepBack } = await load('../../../stage/stills.ts');
+  /** What the scene says of the last picture of each trail, and how many pixels of the coin's way are free in it once the camera rests: in a picture of w by h, and not behind what the page has over it. */
+  const last = ([w, h, over], trails) => trails.map(([n, snow]) => {
+    const scene = make(), a = new Float32Array(64), fit = stepBack(w, h);
+    let lens, t = 8 + n, end, px = 0, was = null;
     const draw = () => { const { cam } = scene.state({ t: (t += 1 / 30), w, h, scroll: 0, moving: true, project: (p) => lens?.proj(...p) ?? null }, a, { run: n, open: n % 2, rev: 1 }, { run: n }); lens = camMat(fit > 1 ? { ...cam, d: cam.d * fit, ox: 0, oy: cam.oy + 0.16 } : cam, w, h); };
     while (!(end = scene.places.end())) draw();
     for (let i = 0; i < 90; i++) draw();
-    const at = T.along(T.trail(n).real).map((p) => lens.proj(...p)).filter(Boolean), within = (left, side, top, low) => at.some(([x, y]) => x > left && x < w - side && y > top && y < h * low);
-    says[end[1] ? 'yes' : 'no']++;
-    if (end[1] ? !within(wide ? 380 : 20, 20, 20, 0.8) : within(wide ? 430 : 60, 80, 80, 0.7)) says.wrong.push(`trail ${n} at ${w} px: ${end[1]}`);
-  }
-  R.ok(!says.wrong.length && says.yes > 60 && says.no > 60, `when a run is over the scene says whether some of the coin's way is in the picture, and once the camera rests that is so: on ${says.yes} trails of 300 it is, on ${says.no} it is not`, `${says.wrong.length}: ${says.wrong.slice(0, 5).join(' · ')}`);
+    for (const p of snow) {
+      const s = lens.proj(...p), free = s && s[0] > 0 && s[0] < w && s[1] > 0 && s[1] < h && !over.some(([l, t, r, b]) => s[0] > l && s[0] < r && s[1] > t && s[1] < b);
+      if (free && was) px += Math.hypot(s[0] - was[0], s[1] - was[1]);
+      was = free ? s : null;
+    }
+    return { yes: end[1] === 1, px, at: `trail ${n} at ${w} px` };
+  });
 
   // where the still has its camera
   const poses = JSON.parse(/addStills\((.*)\);/.exec(readFileSync(new URL('./stills/index.ts', import.meta.url), 'utf8'))[1].replace(/"src":s\d+,/g, ''))['sim-bloodhound'];
@@ -105,13 +113,13 @@ export default async function check({ R, open, load, mock, until, ready }) {
       return { w, h, all };
     });
     const z = Math.max(w / still.w, h / still.h) / 2, see = ([x, y, d]) => { const to = (j) => M[j] * x + M[j + 4] * y + M[j + 8] * d + M[j + 12], c = to(3); return [w / 2 + (to(0) / c) * still.w * z, h / 2 - (to(1) / c) * still.h * z]; };
-    const off = all.map(([n, d], i) => {
+    const snow = await coin(all.map(([n]) => n)), off = all.map(([, d], i) => {
       if (i % 4 === 0) return d === null ? 0 : Infinity;
-      const on = d?.slice(1, -1).split('L').map((s) => s.split(' ').map(Number)) ?? [], due = T.along(T.trail(n).real).map(see);
+      const on = d?.slice(1, -1).split('L').map((s) => s.split(' ').map(Number)) ?? [], due = snow[i][1].map(see);
       return on.length === 200 ? Math.max(...due.map(([x, y], k) => Math.hypot((on[k][0] + on[199 - k][0]) / 2 - x, (on[k][1] + on[199 - k][1]) / 2 - y))) : Infinity;
     });
-    // the light itself, where the first stretch is half over
-    const [x, y] = see(T.along(T.trail(1).real)[12]).map(Math.round), box = await page.locator('.stage .live').boundingBox(), colour = async () => {
+    // the light itself, where the first stretch is half over: that one is the same on every trail
+    const [x, y] = see(snow[0][1][12]).map(Math.round), box = await page.locator('.stage .live').boundingBox(), colour = async () => {
       const png = await page.screenshot({ clip: { x: box.x + x - 1, y: box.y + y - 1, width: 3, height: 3 } });
       return mock.evaluate(async (src) => { const i = new Image(); i.src = src; await i.decode(); const c = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d'); c.drawImage(i, 0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data]; }, `data:image/png;base64,${png.toString('base64')}`);
     };
@@ -176,6 +184,18 @@ export default async function check({ R, open, load, mock, until, ready }) {
       await press('Let it run');
       const far = await says('It stands in the snow.') && await text('.dcard');
       R.ok(/^Trail 1\..* The orange one was right/.test(near) && /^Trail 5\..* One of them was right/.test(far), 'after a run the card speaks of “the orange one” where that is in the picture, and of “one of them” where it is not', `${near}\n     ${far}`);
+
+      // whether it is, on a hundred trails, half of them open ledgers, with the title, the card and the controls where this page has them
+      const hundred = await coin(Array.from({ length: 100 }, (_, i) => i + 1), 96), all = [];
+      for (const [width, height] of [[1440, 900], [1760, 990], [390, 844]]) {
+        await page.setViewportSize({ width, height });
+        all.push(...last(await page.evaluate(() => {
+          const live = document.querySelector('.stage .live'), o = live.getBoundingClientRect();
+          return [live.clientWidth, live.clientHeight, [...document.querySelectorAll('.stage :is(h1, .chip, .dcard, .dock > *)')].map((e) => { const r = e.getBoundingClientRect(); return [r.left - o.left, r.top - o.top, r.right - o.left, r.bottom - o.top]; })];
+        }), hundred));
+      }
+      const yes = all.filter((r) => r.yes).sort((a, b) => a.px - b.px), no = all.filter((r) => !r.yes).sort((a, b) => b.px - a.px);
+      R.ok(yes.length > 60 && no.length > 60 && yes[0].px > 10 && no[0].px < 100, `and that is so once the camera rests, at 1440, 1760 and 390 px: where the scene says that it is in the picture, on ${yes.length} trails of 300, at least ${yes[0]?.px.toFixed()} px of the coin's way are free, and on the other ${no.length} at most ${no[0]?.px.toFixed()}`, [...yes.filter((r) => r.px <= 10), ...no.filter((r) => r.px >= 100)].slice(0, 6).map((r) => `${r.at}: ${r.yes ? 'yes' : 'no'}, ${r.px.toFixed()} px`).join(' · '));
       await page.context().close();
     },
 
