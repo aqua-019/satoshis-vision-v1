@@ -105,8 +105,8 @@ const at = (p: string) => PAGES.find((x) => x.p === p);
 
 /**
  * The page at an address. Home and an address that nobody serves have none.
- * A simulator belongs to Simulators and a payment to the Mempool. A tab or a
- * protocol that does not exist shows the first one, as its page does.
+ * A simulator belongs to Simulators and a payment to the Mempool. A protocol
+ * that does not exist shows Protocols, as its page does.
  */
 export function pageAt(pathname: string, search = ""): IaItem | undefined {
   const path = pathname.replace(/\/+$/, "");
@@ -117,7 +117,8 @@ export function pageAt(pathname: string, search = ""): IaItem | undefined {
     at(
       path === R.LEARN_SIM ? `${R.LEARN}/simulators`
       : parent === `${R.LIVE_MEMPOOL}/tx` ? R.LIVE_MEMPOOL
-      : parent === R.MONERO || parent === R.LEARN ? parent
+      : path === `${R.MONERO}/overview` ? R.MONERO
+      : path === `${R.LEARN}/journey` ? R.LEARN
       : "",
     )
   );

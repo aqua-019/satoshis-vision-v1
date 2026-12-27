@@ -1190,6 +1190,13 @@ try {
         checkContent: async (page) =>
           page.evaluate(() => /404|not found/i.test(document.querySelector('main#main')?.textContent || '')),
       },
+      ...[`${RT.MONERO}/nope`, `${RT.LEARN}/nope`].map((url) => ({
+        label: `${url}, a chapter that does not exist, shows the page for a missing address, as any other`,
+        url,
+        expectMode: 'render',
+        checkContent: async (page) =>
+          page.evaluate((url) => document.querySelector('main#main > [data-v7-page="gap"] [data-route-404]')?.textContent.includes(url) === true && document.title.startsWith('No page here') && !document.querySelector('.n-head [aria-current], .n-row'), url),
+      })),
       {
         label: '/future/protocol?p=fcmp takes createRoot',
         url: `${RT.FUTURE_PROTOCOL}?p=fcmp`,

@@ -70,15 +70,14 @@ export function resetResolvedChunksForTests(): void {
 // `handle` is react-router's own arbitrary-per-route-data extension point;
 // a string handle here is that route's key into `resolved` and `LOADERS`
 // (see nav/usePrefetch.ts), matching `lazyRoute(key, ...)` in App.tsx.
-// `handle: null` on the redirect sources keeps `/monero/future` from falling
-// through to `${R.MONERO}/:tab`, and the others from looking like addresses
-// that the site does not know.
+// `handle: null` on the redirect sources keeps them from looking like addresses
+// that the site does not know. The chapters of Monero and Learn are not in here:
+// each is a page in a folder, and folderAt() knows them. So `/monero/nope` is an
+// address that the site does not know, as any other.
 const ROUTE_TABLE: RouteObject[] = [
   ...ROUTES.map((path) => ({ path, handle: path })),
   { path: `${R.LIVE_MEMPOOL}/tx/:txid`, handle: R.LIVE_MEMPOOL },
-  { path: `${R.LEARN}/:tab`, handle: R.LEARN },
   ...REDIRECTS.map(({ from }) => ({ path: from, handle: null })),
-  { path: `${R.MONERO}/:tab`, handle: R.MONERO },
   { path: "*", handle: "*" },
 ];
 
@@ -110,7 +109,7 @@ export function chunkKeyFor(address: string): string | null {
   if (!matches || matches.length === 0) return null;
   const handle = matches[matches.length - 1].route.handle;
   if (typeof handle !== "string") return null;
-  const id = folderAt(handle === "*" ? handle : pathname, search);
+  const id = folderAt(pathname, search) ?? (handle === "*" ? folderAt(handle) : null);
   return id ? FOLDER + id : handle;
 }
 

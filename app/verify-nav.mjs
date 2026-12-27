@@ -918,7 +918,7 @@ part('§14 · pointing at a word, by a clock that stands still', async ({ tab, s
   crossed.push(await after(3000));
   same(crossed, Array(6).fill('Live'), 'a pointer that crosses all five words changes nothing');
 
-  for (const [path, name] of [['/', 'Home'], ['/nowhere', 'the page of an unknown address']]) {
+  for (const [path, name] of [['/', 'Home'], ['/nowhere', 'the page of an unknown address'], ['/monero/nope', 'that of an unknown chapter']]) {
     const bare = await tab(path);
     /** How many rows, how many words that are marked, how far the page begins below the words, and whether a row lies over it. */
     const state = () => bare.evaluate(() => { const row = document.querySelector('.n-row'), words = document.querySelector('.n-top').getBoundingClientRect(), r = row?.getBoundingClientRect(); return [document.querySelectorAll('.n-row').length, document.querySelectorAll('.n-words [aria-current]').length, document.querySelector('main.main').getBoundingClientRect().top - words.bottom, r && [r.top - words.bottom, r.height, row.contains(document.elementFromPoint(5, r.top + 20))].join()]; });
