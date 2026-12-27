@@ -45,4 +45,4 @@ export function card(e: Engine, state?: string): { head: string; text: string; s
 }
 
 /** What the scene is told: 1 for three parts, for another first one, and for standing still. */
-export const picture = (e: Engine) => ({ sep: +(e.kind === "three"), big: +e.changed, jam: +(e.tries > 0) });
+export const picture = (e: Engine) => ({ apart: +(e.kind === "three"), big: +e.changed, jam: +(e.tries > 0) });

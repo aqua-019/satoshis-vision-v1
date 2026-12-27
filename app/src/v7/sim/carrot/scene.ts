@@ -39,7 +39,7 @@ void scene(float kind,float seed,float aux,inout vec3 p,vec3 q,inout vec3 c,inou
     *build(G, { levels }) {
       const r = rng(44), n3 = noise3(8);
       for (let i = 0; i < 92000; i++) {
-        if (i % 4000 === 0) yield;
+        if (i % 2000 === 0) yield; // its noise is slow at first
         const x = (r() + r() - 1) * 900, y = -126 + r() * 560, px = ((x % 118) + 118) % 118, py = (y + 126) % 94, seam = px < 3 || py < 3, rivet = Math.hypot(px - 12, py - 12) < 3.2 || Math.hypot(px - 106, py - 82) < 3.2;
         const b = (rivet ? 1.1 : seam ? 0.55 : 0.14 + 0.3 * n3(x * 0.02, y * 0.02, 1)) * Math.exp(-Math.abs(x) / 620);
         G.pt(x, y, -250 + (rivet ? 4 : 0) + (seam ? -3 : 0), mul([0.42, 0.58, 0.62], b), 1.5, 0, r(), 0);
@@ -54,7 +54,7 @@ void scene(float kind,float seed,float aux,inout vec3 p,vec3 q,inout vec3 c,inou
         }
       }
       yield;
-      for (let i = 0; i < 7000; i++) { const c = r() < 0.45; G.pt(0, 0, r() * 2 - 1, [0.62, 0.62, 0.62], 1.8, 1, r(), 0, c ? r() * 6.2832 : r() * 6.2, c ? 0 : 1, r()); }
+      for (let i = 0; i < 7000; i++) { if (i === 5000) yield; const c = r() < 0.45; G.pt(0, 0, r() * 2 - 1, [0.62, 0.62, 0.62], 1.8, 1, r(), 0, c ? r() * 6.2832 : r() * 6.2, c ? 0 : 1, r()); }
       G.pt(0, 0, 0, [0.3, 0.3, 0.3], 150, 1, 0.5, 0, 0, 0, 0);
       for (let i = 0; i < 52000; i++) {
         if (i % 5000 === 0) yield;
@@ -71,10 +71,12 @@ void scene(float kind,float seed,float aux,inout vec3 p,vec3 q,inout vec3 c,inou
       // thirty coins: what came in, change, and what was spent
       const R0 = lcg(515);
       for (let i = 0; i < 9; i++) R0();
+      const spots: V3[] = [];
       let n = 0;
-      heaps = [14, 8, 8].map((many, ty) => {
+      for (const [ty, many] of [14, 8, 8].entries()) {
         let mean = 0, front = -Infinity;
         for (let k = 0; k < many; k++) {
+          if (k % 7 === 0) yield;
           const line = Math.floor(k / 4), x = [-150, 56, 190][ty] + (k % 4) * (ty ? 36 : 46) + R0() * 16 - 8, z = [10, -30, 20][ty] + line * (ty ? 74 : 62) + R0() * 18, R = 9 + R0() * 11;
           mean += x / many; front = Math.max(front, z);
           for (let i = 0; i < 620; i++) {
@@ -85,20 +87,19 @@ void scene(float kind,float seed,float aux,inout vec3 p,vec3 q,inout vec3 c,inou
           G.pt(0, 0, R, [0.16, 0.16, 0.16], R * 4, 4, 0.5, n, ty, x, z);
           n++;
         }
-        return [mean, -150, front + 34];
-      });
-      yield;
+        spots.push([mean, -150, front + 34]);
+      }
+      heaps = spots;
       // the key: its bow with three holes, the shaft with three rings, and the teeth
-      const part = (many: number, k: number, f: () => readonly [number, number, number, number]) => { for (let i = 0; i < many; i++) { const v = f(); G.pt(v[0], v[1], v[2], mul([1, 1, 1], v[3]), 1.45, 5, r(), 0, k, 0, 0); } };
-      part(7000, 0, () => { const a = r() * 6.2832, b = r() * 6.2832, R = 40 + 8 * Math.cos(b); return [-96 + Math.cos(a) * R, Math.sin(a) * R, 8 * Math.sin(b), 0.35 + 0.7 * Math.max(0, Math.cos(b) * 0.4 + Math.sin(a) * 0.6)]; });
-      for (const s of [0, 1, 2]) part(900, 0, () => { const a = r() * 6.2832, b = s * 2.094 + 0.5; return [-96 + Math.cos(b) * 16 + Math.cos(a) * 11, Math.sin(b) * 16 + Math.sin(a) * 11, (r() - 0.5) * 5, 0.55]; });
-      yield;
-      part(7000, 0, () => { const a = r() * 6.2832, x = -52 + r() * 172; return [x, Math.cos(a) * 7.5, Math.sin(a) * 7.5, 0.3 + 0.65 * Math.max(0, Math.cos(a - 0.6))]; });
-      for (const x of [-46, -36, 112]) part(900, 0, () => { const a = r() * 6.2832; return [x + (r() - 0.5) * 5, Math.cos(a) * 11, Math.sin(a) * 11, 0.6]; });
-      yield;
+      const part = function* (many: number, k: number, f: () => readonly [number, number, number, number]) { for (let i = 0; i < many; i++) { if (i % 3500 === 0) yield; const v = f(); G.pt(v[0], v[1], v[2], mul([1, 1, 1], v[3]), 1.45, 5, r(), 0, k, 0, 0); } };
+      yield* part(7000, 0, () => { const a = r() * 6.2832, b = r() * 6.2832, R = 40 + 8 * Math.cos(b); return [-96 + Math.cos(a) * R, Math.sin(a) * R, 8 * Math.sin(b), 0.35 + 0.7 * Math.max(0, Math.cos(b) * 0.4 + Math.sin(a) * 0.6)]; });
+      for (const s of [0, 1, 2]) yield* part(900, 0, () => { const a = r() * 6.2832, b = s * 2.094 + 0.5; return [-96 + Math.cos(b) * 16 + Math.cos(a) * 11, Math.sin(b) * 16 + Math.sin(a) * 11, (r() - 0.5) * 5, 0.55]; });
+      yield* part(7000, 0, () => { const a = r() * 6.2832, x = -52 + r() * 172; return [x, Math.cos(a) * 7.5, Math.sin(a) * 7.5, 0.3 + 0.65 * Math.max(0, Math.cos(a - 0.6))]; });
+      for (const x of [-46, -36, 112]) yield* part(900, 0, () => { const a = r() * 6.2832; return [x + (r() - 0.5) * 5, Math.cos(a) * 11, Math.sin(a) * 11, 0.6]; });
       // without levels it is the mockup's key
       const teeth = levels || 4;
-      for (let k = 1; k <= teeth; k++) { const [at, half, long] = tooth(k, teeth); part(1700, k, () => { const f = Math.floor(r() * 3), x = r() * 2 - 1, y = r(), z = r() * 2 - 1; return [at + x * half, -8 - y * long, z * 4, f === 0 ? 0.85 : 0.45]; }); }
+      for (let k = 1; k <= teeth; k++) { const [at, half, long] = tooth(k, teeth); yield* part(1700, k, () => { const f = Math.floor(r() * 3), x = r() * 2 - 1, y = r(), z = r() * 2 - 1; return [at + x * half, -8 - y * long, z * 4, f === 0 ? 0.85 : 0.45]; }); }
+      yield;
       // new addresses, as plates on the wall
       for (let k = 0; k < 14; k++) {
         const s = k % 2 ? 1 : -1, x = s * (196 + (Math.floor(k / 2) % 4) * 70), y = 250 - Math.floor(k / 8) * 74;

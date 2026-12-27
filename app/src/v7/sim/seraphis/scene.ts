@@ -1,6 +1,6 @@
 /**
  * The new engine: three wheels on one shaft, one for each question. Today they are one block in a case.
- * Ported from docs/v7-mockups/pages/src/sims/45-seraphis.js. From the page come `set.sep` (1: three parts),
+ * Ported from docs/v7-mockups/pages/src/sims/45-seraphis.js. From the page come `set.apart` (1: three parts),
  * `set.big` (1: another first wheel) and `set.jam` (1: it stands still).
  */
 import { Camera } from "@/stage/camera";
@@ -27,13 +27,14 @@ function* wheel(G: Geo, r: () => number, kind: number, aux: number, R: number, n
     else { Rr = R * (0.13 + 0.13 * r()); x = (r() < 0.6 ? 1 : -1) * T * 1.25; br = 0.7; }
     G.pt(x, Math.cos(a) * Rr, Math.sin(a) * Rr, grey(b * br), 1.35, kind, r(), aux);
   }
-  for (let i = 0; i < (fine ? 9000 : 6400); i++) { const a = r() * 6.2832, q = rad(a); G.pt((i % 2 ? 1 : -1) * T, Math.cos(a) * q, Math.sin(a) * q, grey(b * (1.15 + 0.5 * Math.cos(a - 1))), 1.45, kind, r(), aux); }
+  for (let i = 0; i < (fine ? 9000 : 6400); i++) { if (i % 5000 === 0) yield; const a = r() * 6.2832, q = rad(a); G.pt((i % 2 ? 1 : -1) * T, Math.cos(a) * q, Math.sin(a) * q, grey(b * (1.15 + 0.5 * Math.cos(a - 1))), 1.45, kind, r(), aux); }
   yield;
   for (let k = 0; k < n * 2 && !fine; k++) {
     const a = (k * Math.PI) / n, lo = R * 0.925, hi = R * 1.075;
     for (let i = 0; i < 34; i++) { const q = lo + (hi - lo) * r(); for (const x of [-T, T]) G.pt(x, Math.cos(a) * q, Math.sin(a) * q, grey(b * 1.2), 1.4, kind, r(), aux); }
     for (let i = 0; i < 30; i++) G.pt((r() * 2 - 1) * T, Math.cos(a) * hi, Math.sin(a) * hi, grey(b * 1.2), 1.4, kind, r(), aux);
   }
+  yield;
   for (let i = 0; i < 2600; i++) { const a = r() * 6.2832; for (const f of [0.8, 0.26]) G.pt(T * 1.02, Math.cos(a) * R * f, Math.sin(a) * R * f, grey(b * 1.3), 1.4, kind, r(), aux); }
 }
 
@@ -71,20 +72,22 @@ void scene(float kind,float seed,float aux,inout vec3 p,vec3 q,inout vec3 c,inou
         G.pt(24, Math.cos(a) * 118, Math.sin(a) * 118, [0.5, 0.5, 0.5], 15, 0, 0.5, 0);
       }
       yield* wheel(G, r, 1, 0, 168, 120, 20, 0.62, 20, true);
+      yield;
       for (let i = 0; i < 5200; i++) { const a = r() * 6.2832, R = 138 + 27 * r(); G.pt(22 + r() * 3, Math.cos(a) * R, Math.sin(a) * R, [1.2, 1.2, 1.2], 1.6, 1, r(), 0); }
       yield* wheel(G, r, 0, 1, 118, 14, 24, 0.72, 6, false);
       yield* wheel(G, r, 0, 2, 146, 22, 20, 0.72, 10, false);
       for (let i = 0; i < 9000; i++) {
+        if (i % 5000 === 0) yield;
         const x = (r() * 2 - 1) * 420, a = r() * 6.2832, R = (Math.abs(x) > 330 ? 18 : 12) + (Math.floor((a / 6.2832) * 8) % 2 ? 1.6 : 0);
         G.pt(x, Math.cos(a) * R, Math.sin(a) * R, mul([0.92, 0.9, 1.15], 0.24 + 0.4 * Math.max(0, Math.cos(a - 1))), 1.35, 4, r(), 0);
       }
       yield;
       cage(G, r, -136, -196, -196, 272, 392, 392, 900, [0.9, 0.9, 0.9], 1.5, 5);
       yield;
-      for (let i = 0; i < 7000; i++) { const f = Math.floor(r() * 4), u = (r() * 2 - 1) * 136, v = (r() * 2 - 1) * 196, s = f % 2 ? 196 : -196; G.pt(u, f < 2 ? v : s, f < 2 ? s : v, [0.12, 0.12, 0.12], 1.4, 5, r(), 0); }
+      for (let i = 0; i < 7000; i++) { if (i === 5000) yield; const f = Math.floor(r() * 4), u = (r() * 2 - 1) * 136, v = (r() * 2 - 1) * 196, s = f % 2 ? 196 : -196; G.pt(u, f < 2 ? v : s, f < 2 ? s : v, [0.12, 0.12, 0.12], 1.4, 5, r(), 0); }
       for (let k = 0; k < 4; k++) for (let i = 0; i < 260; i++) { const p = inb(r, 7); G.pt((k % 2 ? 1 : -1) * 122 + p[0], (k < 2 ? 1 : -1) * 182 + p[1], 196 + p[2], [0.9, 0.9, 0.9], 1.4, 5, r(), 0); }
       yield;
-      for (let i = 0; i < 6500; i++) G.pt(0, 0, 0, mul([1, 1, 1], 0.26 + 0.4 * r()), 1.4 + 0.8 * r(), 6, r(), 0, r(), 0.15 + 0.85 * Math.sqrt(r()), 0);
+      for (let i = 0; i < 6500; i++) { if (i === 5000) yield; G.pt(0, 0, 0, mul([1, 1, 1], 0.26 + 0.4 * r()), 1.4 + 0.8 * r(), 6, r(), 0, r(), 0.15 + 0.85 * Math.sqrt(r()), 0); }
       for (let i = 0; i < 3000; i++) G.pt((r() * 2 - 1) * 1000, (r() * 2 - 1) * 420, (r() * 2 - 1) * 560, mul([0.62, 0.9, 0.78], 0.08 + 0.42 * Math.pow(r(), 4)), 1.4 + r() * 1.6, 7, r(), 0);
       for (let i = 0; i < 26000; i++) {
         if (i % 5000 === 0) yield;
@@ -95,7 +98,7 @@ void scene(float kind,float seed,float aux,inout vec3 p,vec3 q,inout vec3 c,inou
     },
     state(v, a, set) {
       const dt = g.begin(v), jam = set.jam === 1;
-      a[0] = apart = g.to("sep", set.sep ?? 1, 0.06);
+      a[0] = apart = g.to("apart", set.apart ?? 1, 0.06);
       a[1] = g.to("big", set.big ?? 0, 0.045);
       // once it is let go, it gets under way in 0.8 seconds, and the red goes out in 1.2
       hold = jam ? 1 : Math.max(0, hold - dt * 1.26);
