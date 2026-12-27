@@ -133,19 +133,19 @@ In the mockup one file holds a whole simulator: `scene` is its picture, `dock` i
 
 ## 5 · DONE-CRITERIA
 
-- [ ] `verify-p-sim` is green for `cuprate`, `stressnet` and `auction`, at 390 and 1,440 px, with motion and without.
-- [ ] The `check.mjs` of each works the sums out in Node, and with the mockup's seeds they give the numbers of section 2. Fails when: one rule or one constant changes.
-- [ ] The rules agree with `blockchain.cpp`: for a median of 300 kB and one of 1 MB, a block of 1, 1.25, 1.5 and 2 times M costs the miner what the program says, to the last digit that the page shows.
-- [ ] The wait of the Auction's table is right against a count by hand for 34, 150, 333 and 1,200 payments a block at all four fees, and it never gets shorter when more payments come.
-- [ ] Other fees, another mix and another price in a test answer change the Auction's card, table, seats and figures. With a silent feed it runs on with the readings of 26 Dec 2026 and names that day.
-- [ ] In each of the six states of Twin engines the two lights, the card and the count say the same.
-- [ ] Every fixed fact has a link, and a day or at least a year, and the gate counts them. Fails when: one has none.
-- [ ] Every control works with the keyboard alone and by touch alone, and what it changes is read out once. With reduced motion every state can still be reached. Leaving the simulator stops it: no frame, no timer, no worker.
-- [ ] The list of D stands in section 7, and L2 can tick it off without opening the old three.
+- [x] `verify-p-sim` is green for `cuprate`, `stressnet` and `auction`, at 390 and 1,440 px, with motion and without.
+- [x] The `check.mjs` of each works the sums out in Node, and with the mockup's seeds they give the numbers of section 2. Fails when: one rule or one constant changes.
+- [x] The rules agree with `blockchain.cpp`: for a median of 300 kB and one of 1 MB, a block of 1, 1.25, 1.5 and 2 times M costs the miner what the program says, to the last digit that the page shows.
+- [x] The wait of the Auction's table is right against a count by hand for 34, 150, 333 and 1,200 payments a block at all four fees, and it never gets shorter when more payments come.
+- [x] Other fees, another mix and another price in a test answer change the Auction's card, table, seats and figures. With a silent feed it runs on with the readings of 26 Dec 2026 and names that day.
+- [x] In each of the six states of Twin engines the two lights, the card and the count say the same.
+- [x] Every fixed fact has a link, and a day or at least a year, and the gate counts them. Fails when: one has none.
+- [x] Every control works with the keyboard alone and by touch alone, and what it changes is read out once. With reduced motion every state can still be reached. Leaving the simulator stops it: no frame, no timer, no worker.
+- [x] The list of D stands in section 7, and L2 can tick it off without opening the old three.
 - [ ] `git diff --name-only origin/v7...HEAD`, after the last merge, names nothing outside YOURS.
 - [ ] Each new or changed assertion was seen to fail once on a broken copy, listed in section 7, and each that went is named with its subject. The section 6 commands exit 0.
-- [ ] The `verify` skill was run on `/learn/sim?p=cuprate`, `/learn/sim?p=stressnet` and `/learn/sim?p=auction`, each with every control moved once, at 1,760, 1,440 and 390 px, with the steps in section 7.
-- [ ] `design-reviewer` compared every section and state with the mockup, still and moving, in Classic, with one look each at Indigo and Phosphor. `director-quality` re-judged the rules against their sources, the numbers, and the list of D. Both in a fresh context. No finding of Medium or higher is left.
+- [x] The `verify` skill was run on `/learn/sim?p=cuprate`, `/learn/sim?p=stressnet` and `/learn/sim?p=auction`, each with every control moved once, at 1,760, 1,440 and 390 px, with the steps in section 7.
+- [x] `design-reviewer` compared every section and state with the mockup, still and moving, in Classic, with one look each at Indigo and Phosphor. `director-quality` re-judged the rules against their sources, the numbers, and the list of D. Both in a fresh context. No finding of Medium or higher is left.
 - [ ] Section 7 is filled, with a `LOG-LINE:` and `NOTES:`, and `status:` is `done`.
 - [ ] The draft pull request into `v7` is open with Known limits in its text, the last commit is pushed, and CI is green on it.
 
@@ -168,7 +168,7 @@ Then, with the built site served as `verify-site.mjs` says, these one after the 
 STATUS: in progress
 MODEL: the lead for the code, the gates and the pictures; `design-reviewer` and `director-quality` as judges, each on the model pinned for its seat in CLAUDE.md's lineup.
 EFFORT: the two seats as pinned. For the lead `printenv CLAUDE_EFFORT` prints `max`.
-GATE-TALLY: to follow
+GATE-TALLY: evaluated 15 boxes, 4 open. All four wait for -68 in `v7`: what the branch changes after the last merge, section 6 after it, this section as `done`, and the draft. Section 6 is rehearsed on the tree with all of -54 and -68 in it, every line exit 0: `verify-p-sim` 77 for the three, `verify-sims` 38, `verify-stage` 122, `verify-hydrate` 43, `verify-origins` 19, `verify-contrast` 151, `verify-mobile` 81, `verify:bundle` 75, `verify:static`, and the 19 of `api/_tests`. The run that counts comes after the last merge.
 REVIEW: two rounds, the most that section 4 allows, all in fresh contexts that did not build it. `director-quality` for the rules, the numbers, the checks and the list of D, `design-reviewer` for the look and the use.
 - Round 1, five passes: 33 findings, 4 High, 11 Medium, 18 Low. The High and Medium ones were reproduced and repaired.
 - Round 2, three passes, only on what had changed: 16 findings, 2 High, 7 Medium, 7 Low. The nine High and Medium ones were reproduced and repaired. Three of the Low ones were wrong lines of this section and are corrected, one went with a repair, and three stand under NOTES.
@@ -177,7 +177,7 @@ REVIEW: two rounds, the most that section 4 allows, all in fresh contexts that d
 SCENARIO-STATUS: none, normal mode
 LOOP LOG: round 1: 33 (4 High, 11 Medium, 18 Low) · round 2: 16 (2, 7, 7) · one fingerprint came back: `stressnet/storm.ts` · why the queue does not go away · High. The mockup says that a much larger block "doesn’t pay". My first repair named the size and kept that reason, and the reason is what is wrong: the blocks go on growing, only too slowly. Now the card says that, and the check asks of every storm that says it whether it is so.
 
-*Base: `c5afca0`, the branch of -68 as it was at the start, with its later commits up to `77a9b60` merged in. To follow: `v7` with -68 in it.*
+*Base: `c5afca0`, the branch of -68 as it was at the start, with its later commits up to `3fec511` merged in, and with them all of -54, up to `e80761f`. To follow: `v7` with both in it.*
 
 **Every number that the gate compares with the mockup**
 
@@ -191,7 +191,15 @@ LOOP LOG: round 1: 33 (4 High, 11 Medium, 18 Low) · round 2: 16 (2, 7, 7) · on
 
 The rules are held against the program itself, in whole piconero: a block of 1, 1.25, 1.5 and 2 times a median of 300 kB and of 1 MB, the four fees at both, and the block that pays best at each of them. The program then rounds each fee up to two digits, and page and check do not: with a median of 1 MB its highest fee is 1,300,000 piconero a byte, and here 1,280,000. At 300 kB there is nothing to round.
 
-**Sizes, in bytes:** to follow
+**Sizes, in bytes,** as `verify-bundle` counts them. The limits are what section 4 says.
+
+| | First load, gzip | Scripts, raw | Stylesheet, gzip | Scene, gzip | Stills, wide and tall |
+|---|---|---|---|---|---|
+| Twin engines | 109,640 | 6,154 | none | 2,974 | 83,306 and 38,492 |
+| Wind tunnel | 110,641 | 9,297 | none | 2,497 | 87,414 and 42,574 |
+| Auction | 108,410 | 10,484 | 201 | 4,179 | 81,762 and 43,788 |
+
+`firstLoadGz` is 110,000 in all three, and the gate adds 100 for each of the three folders of `src/v7` and of the four simulators in folders, because their list is part of it: 110,700.
 
 **The list of D: what the old three say and let the reader do, and where it is now.** `M` = left out by the mockup.
 
@@ -412,7 +420,7 @@ NOTES, for L2:
 - With `aloud={false}` the card gets its `aria-live` in the same step as the new words. Some screen readers may miss the first change.
 - Where the stage is wider than 16 to 9 the still is up to 10 of 100 larger than the moving picture, so it jumps when that comes.
 - On a phone the site's own banner, when the feeds do not answer, covers the first line of the title.
-- **The Wind tunnel's first load is FREE-BYTES bytes** under what `verify-p-sim` allows with four simulators in folders. Each further one adds about 24 bytes and raises the limit by 100, tried with 17 more in a throwaway copy.
+- **The Wind tunnel's first load is 59 bytes** under what `verify-bundle` allows with four simulators in folders. Each further one adds about 24 bytes and raises the limit by 100, tried with 17 more in a throwaway copy. The drafts of -55 and -57 say that they make every first load smaller.
 
 ## 8 · FEEDBACK (L2 to L3, read first)
 
