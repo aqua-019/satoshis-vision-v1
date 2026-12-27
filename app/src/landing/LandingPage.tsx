@@ -65,7 +65,7 @@ export function LandingPage() {
   const census = React.useMemo(() => censusOf(answer, phase), [answer, phase]);
   const orb = React.useRef<HTMLDivElement>(null);
   const glow = React.useRef<HTMLSpanElement>(null);
-  const canvases = React.useRef<Canvases>({ mempool: null, updates: null, tree: null });
+  const canvases = React.useRef<Canvases>({ mempool: null, updates: null, tree: null, river: null });
   const doors = React.useRef<HTMLElement>(null);
   const near = useNear(doors, 200);
   const { door, newest } = useFeeds(near);
@@ -87,7 +87,7 @@ export function LandingPage() {
         <div className="h-wrap">
           <Strip status={data.status} f={f} census={census} />
           <Doors ref={doors} status={data.status} f={f} door={door} canvases={canvases} />
-          <Learn door={door} />
+          <Learn door={door} canvases={canvases} />
           <Newest news={newest} />
         </div>
       </div>

@@ -48,12 +48,12 @@ export default function Timeline() {
   const [after, setAfter] = React.useState<typeof import("./after/after")>();
   React.useEffect(() => { import("./after/after").then(setAfter, () => {}); }, []);
 
-  // the links of the old page name an event
-  const { search } = useLocation(), old = after?.OLD[new URLSearchParams(search).get("e") ?? ""];
+  // an address can name an event by its day, or by its word: `next`. The links of the old page have names of their own
+  const { search } = useLocation(), named = new URLSearchParams(search).get("e") ?? "", asked = after?.OLD[named] ?? named;
   React.useEffect(() => {
-    const k = old ? river.findIndex((s) => s.day === old || s.word === old) : -1;
+    const k = asked ? river.findIndex((s) => s.day === asked || s.word.toLowerCase() === asked.toLowerCase()) : -1;
     if (k >= 0) setI(k);
-  }, [old, today === null]);
+  }, [asked, today === null]);
 
   const tags = React.useRef<HTMLDivElement>(null), slider = React.useRef<HTMLInputElement>(null);
   const wide = React.useRef(new Map<Element, number>()), seen = React.useRef<[View, Place]>();

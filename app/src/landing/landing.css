@@ -688,6 +688,7 @@ html:is(.cb-pending, .cb-boot) .hm .h-hot,
 
 /* ---------- below it ---------- */
 .hm .h-home {
+  container-type: inline-size;
   position: relative;
   border-top: 1px solid var(--ln);
   background: var(--bg);
@@ -853,121 +854,485 @@ html:is(.cb-pending, .cb-boot) .hm .h-hot,
   margin-top: 4px;
 }
 
-/* the upgrades on one line */
-.hm .h-line {
+/* the river: a light for every event. A place is a share of its length (--s) and so many pixels across it, and first it runs down the page */
+.hm .h-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 12px 28px;
+  margin: 6px 0;
+}
+.hm .h-head h2 {
+  color: var(--tx);
+  font: 500 clamp(26px, 2.6vw, 36px) / 1.15 var(--f-serif);
+  letter-spacing: 0.005em;
+}
+.hm .h-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+  color: var(--tx2);
+  font: 500 13px/1.2 var(--f-sans);
+}
+.hm .h-key i {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 8px currentColor;
+  vertical-align: 1px;
+}
+.hm .h-river {
+  --off: max(0px, (100cqw - 560px) / 2);
   position: relative;
-  height: 226px;
-  margin: 4px 0 26px;
+  isolation: isolate;
+  height: 1042px;
+  margin-inline: calc(50% - 50vw);
+  margin-inline: calc(50% - 50cqw);
+  overflow: hidden;
 }
-.hm .h-axis {
+.hm .h-water {
   position: absolute;
-  top: 50%;
-  right: 0;
-  left: 0;
-  height: 1px;
-  background: repeating-linear-gradient(90deg, var(--tx3) 0 4px, transparent 4px 9px);
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  -webkit-mask-image: linear-gradient(var(--to, 180deg), #000 90%, transparent);
+  mask-image: linear-gradient(var(--to, 180deg), #000 90%, transparent);
+  transition: opacity 0.8s;
 }
-.hm .h-axis > i {
+.hm .h-water[data-drawn] {
+  opacity: 1;
+}
+/* the quiet band: it thins out after today */
+.hm .h-band {
   position: absolute;
-  top: -1px;
-  left: 0;
-  height: 3px;
-  border-radius: 2px;
-  background: linear-gradient(90deg, var(--br), var(--or));
+  z-index: -1;
+  inset: 0;
+  filter: blur(9px);
+  opacity: 0.62;
+  -webkit-mask-image: linear-gradient(var(--to, 180deg), #000 var(--now, 856px), transparent calc(var(--now, 856px) + 100px));
+  mask-image: linear-gradient(var(--to, 180deg), #000 var(--now, 856px), transparent calc(var(--now, 856px) + 100px));
 }
-.hm .h-tick {
+.hm .h-band svg {
   position: absolute;
-  top: -3px;
-  width: 1px;
-  height: 7px;
-  background: var(--ln2);
+  overflow: visible;
 }
-.hm .h-tick.h-even {
-  top: -5px;
-  height: 11px;
+.hm .h-upright {
+  top: 64px;
+  left: var(--off);
+  width: 560px;
+  height: 792px;
+}
+.hm .h-river :is(.h-lying, .h-years, .h-side) {
+  display: none;
+}
+.hm .h-river svg {
+  max-width: none;
+}
+.hm .h-stems {
+  position: absolute;
+  top: 0;
+  left: var(--off);
+  width: 560px;
+  height: 1042px !important;
+  fill: none;
+  stroke-opacity: 0.5;
+}
+.hm .h-tight {
+  display: none;
 }
 .hm .h-now {
   position: absolute;
-  top: -5px;
-  width: 11px;
-  height: 11px;
-  margin-left: -5px;
-  border-radius: 50%;
-  background: #35c477;
-  box-shadow: 0 0 0 4px rgba(53, 196, 119, 0.18);
+  top: 856px;
+  left: calc(var(--off) + 24px);
+  width: 120px;
+  height: 1px;
+  background: #7fdcaa;
+  opacity: 0.85;
 }
 .hm .h-now em {
+  white-space: nowrap;
   position: absolute;
-  top: 18px;
-  left: 50%;
+  top: -6px;
+  left: 150px;
   color: #7fdcaa;
   font: 500 12px/1 var(--f-mono);
-  letter-spacing: 0.08em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   transform: translateX(-50%);
 }
-.hm .h-line li {
+.hm .h-river li {
   position: absolute;
-  width: 176px;
+  top: calc(64px + 792px * var(--s));
+  left: calc(var(--off) + var(--x));
 }
-.hm .h-line li.h-up {
-  bottom: 50%;
-  padding-bottom: 0;
+.hm .h-river li:is(:hover, :focus-within) {
+  z-index: 1;
 }
-.hm .h-line li.h-dn {
-  top: 50%;
-}
-.hm .h-line a {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  padding: 0 0 16px 12px;
-  border-left: 1px solid var(--or);
+.hm .h-river a {
   text-decoration: none;
 }
-.hm .h-dn a {
-  padding: 16px 0 0 12px;
+.hm .h-river a:focus-visible {
+  outline: none;
 }
-.hm .h-line li::before {
+.hm .h-river a:focus-visible i {
+  outline: 2px solid var(--or);
+  outline-offset: 1px;
+}
+/* a light, and around it as much as a finger needs */
+.hm .h-river li i {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+}
+.hm .h-river li i::before,
+.hm .h-river li i::after {
   content: "";
   position: absolute;
-  left: -4px;
-  width: 9px;
-  height: 9px;
+  top: 50%;
+  left: 50%;
+  width: var(--r);
+  height: var(--r);
   border-radius: 50%;
-  background: var(--or);
+  background: currentColor;
+  -webkit-mask-image: radial-gradient(closest-side, rgb(0 0 0 / 0.9), rgb(0 0 0 / 0.6) 16%, rgb(0 0 0 / 0.21) 45%, transparent);
+  mask-image: radial-gradient(closest-side, rgb(0 0 0 / 0.9), rgb(0 0 0 / 0.6) 16%, rgb(0 0 0 / 0.21) 45%, transparent);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
 }
-.hm .h-up::before {
-  bottom: -5px;
+.hm .h-river li i::after {
+  width: 5px;
+  height: 5px;
+  background: #fff;
+  -webkit-mask-image: none;
+  mask-image: none;
 }
-.hm .h-dn::before {
-  top: -5px;
+.hm .h-dim i::after {
+  width: 3px;
+  height: 3px;
 }
-.hm .h-line b {
+.hm .h-dim i::before {
+  opacity: 0.66;
+}
+.hm .h-word {
+  position: absolute;
+  top: var(--f);
+  left: calc(152px - var(--x));
+  width: max-content;
+  max-width: calc(100cqw - var(--off) - 162px);
+  text-shadow:
+    0 0 8px var(--bg),
+    0 0 14px var(--bg);
+}
+.hm .h-word b {
+  display: block;
+  color: #f6f0e6;
+  font: italic 400 18px/1.15 var(--f-serif);
+}
+.hm .h-word > span {
+  display: block;
+  margin-top: 3px;
+  font: 500 12px/1.2 var(--f-mono);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.hm .h-river a:is(:hover, :focus-visible) b {
+  color: #fff;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+/* what has no name here is named to those who hear the page */
+.hm .h-u0 .h-word {
+  opacity: 0;
+  pointer-events: none;
+}
+/* what comes next is no light yet */
+.hm .h-river .h-ahead {
+  top: 918px;
+  left: calc(var(--off) + 92px);
+}
+.hm .h-river .h-after {
+  top: 982px;
+}
+.hm .h-river .h-ahead i {
+  box-sizing: border-box;
+  width: 27px;
+  height: 27px;
+  border: 1.5px dashed;
+}
+.hm .h-river .h-ahead i::before {
+  width: 45px;
+  height: 45px;
+  -webkit-mask-image: radial-gradient(closest-side, rgb(0 0 0 / 0.05) 40%, rgb(0 0 0 / 0.3) 58%, transparent);
+  mask-image: radial-gradient(closest-side, rgb(0 0 0 / 0.05) 40%, rgb(0 0 0 / 0.3) 58%, transparent);
+}
+.hm .h-river .h-ahead i::after {
+  display: none;
+}
+.hm .h-ahead .h-word {
+  top: -18px;
+  left: 60px;
+  max-width: calc(100cqw - var(--off) - 162px);
+}
+.hm .h-ahead::before {
+  content: "";
+  position: absolute;
+  left: 15px;
+  width: 37px;
+  border-top: 1px solid;
+  opacity: 0.4;
+}
+.hm .h-after::after {
+  content: "";
+  position: absolute;
+  bottom: 15px;
+  left: -0.5px;
+  height: 34px;
+  border-left: 1px dashed;
+  opacity: 0.7;
+}
+.hm .h-river .h-sure i,
+.hm .h-sure::after {
+  border-style: solid;
+}
+/* what a light tells */
+.hm .h-told {
+  --at: calc(var(--off) + var(--x));
+  position: absolute;
+  z-index: 2;
+  top: calc(64px + 792px * var(--s));
+  left: clamp(12px, var(--at) - 140px, 100cqw - 292px);
+  width: 280px;
+  padding-block: 12px;
+}
+.hm .h-told.h-over {
+  transform: translateY(-100%);
+}
+.hm .h-told p {
+  padding: 12px 14px;
+  border: 1px solid var(--ln2);
+  border-radius: 10px;
+  background: #12100e;
+  color: var(--tx2);
+  font: 400 14px/1.45 var(--f-sans);
+}
+.hm .h-told :is(span, b) {
+  display: block;
+}
+.hm .h-told span {
+  color: inherit;
+  font: 500 12px/1.2 var(--f-mono);
+}
+.hm .h-told b {
+  margin: 4px 0 3px;
   color: var(--tx);
-  font: 500 20px/1.12 var(--f-serif);
+  font: 500 18px/1.2 var(--f-serif);
 }
-.hm .h-line a:hover b {
-  color: var(--or);
-}
-.hm .h-line a > span:last-child {
+.hm .h-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 24px;
+  margin: 4px 0 26px;
   color: var(--tx3);
-  font: 400 13px/1.4 var(--f-sans);
+  font: 400 13.5px/1.4 var(--f-sans);
 }
-.hm .h-line .h-next {
-  text-align: right;
-  transform: translateX(-100%);
+.hm .h-point {
+  display: none;
 }
-.hm .h-next a {
-  padding: 0 12px 16px 0;
-  border-right: 1px dashed var(--tx3);
-  border-left: 0;
+@media (hover: hover) and (scripting: enabled) {
+  .hm .h-point {
+    display: inline;
+  }
+  .hm .h-press {
+    display: none;
+  }
 }
-.hm .h-line .h-next::before {
-  right: -4px;
-  left: auto;
-  border: 1px solid var(--tx3);
-  background: var(--bg);
+@media (max-width: 359px) {
+  .hm .h-roomy,
+  .hm .h-more {
+    display: none;
+  }
+  .hm .h-tight {
+    display: inline;
+  }
+  .hm .h-river li:not(.h-ahead) .h-word {
+    top: var(--n);
+  }
+}
+/* and from here on it lies */
+@media (min-width: 1200px) {
+  .hm .h-river {
+    --from: 92px;
+    --past: 276px;
+    --now: calc(100% - var(--past));
+    --to: 90deg;
+    --k: 28px;
+    height: 596px;
+  }
+  .hm .h-river :is(.h-lying, .h-years, .h-side) {
+    display: block;
+  }
+  .hm .h-river :is(.h-upright, .h-stems) {
+    display: none;
+  }
+  .hm .h-lying {
+    top: 0;
+    left: var(--from);
+    width: calc(100% - var(--from) - var(--past));
+    height: 596px;
+  }
+  .hm .h-side {
+    position: absolute;
+    top: 14px;
+    left: calc(max(0px, 50% - 680px) + var(--gl));
+    color: var(--tx3);
+    font: 500 12px/1 var(--f-mono);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+  .hm .h-low {
+    top: 540px;
+  }
+  .hm .h-years {
+    position: absolute;
+    top: 570px;
+    left: 0;
+    width: calc(100% - var(--past));
+    border-top: 1px solid #3b342b;
+  }
+  .hm .h-years::after {
+    content: "";
+    position: absolute;
+    top: -1px;
+    left: 100%;
+    width: var(--past);
+    border-top: 1px dashed #3b342b;
+  }
+  .hm .h-years span {
+    position: absolute;
+    left: calc(var(--from) + (100% - var(--from)) * var(--s));
+    padding-top: 11px;
+    color: var(--tx3);
+    font: 500 12px/1 var(--f-mono);
+    transform: translateX(-50%);
+  }
+  .hm .h-years span::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 50%;
+    height: 6px;
+    border-left: 1px solid #5b5348;
+  }
+  .hm .h-now {
+    top: var(--y);
+    left: calc(100% - var(--past));
+    width: 1px;
+    height: var(--h);
+  }
+  .hm .h-now em {
+    top: -16px;
+    left: 0;
+  }
+  .hm .h-river :is(li, .h-told) {
+    --at: calc(var(--from) + (100cqw - var(--from) - var(--past)) * var(--s));
+    top: var(--y);
+    left: var(--at);
+  }
+  .hm .h-river .h-told {
+    left: clamp(12px, var(--at) - 140px, 100cqw - 292px);
+  }
+  .hm .h-river .h-ahead {
+    top: var(--y);
+    left: calc(100% - var(--past) + 92px);
+  }
+  .hm .h-river .h-word {
+    top: var(--t);
+    left: 8px;
+    max-width: none;
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .hm .h-river .h-ahead .h-word {
+    top: -18px;
+    left: 22px;
+    max-width: calc(var(--past) - 118px);
+  }
+  .hm .h-ahead::before {
+    display: none;
+  }
+  .hm .h-after::after {
+    height: 44px;
+  }
+  /* the stem runs from the light along the whole of the name */
+  .hm .h-river :is(.h-up, .h-dn)::before {
+    content: "";
+    position: absolute;
+    left: -0.5px;
+    border-left: 1px solid;
+    opacity: 0.5;
+  }
+  .hm .h-river .h-up::before {
+    top: calc(var(--t) + 3px);
+    bottom: 5px;
+  }
+  .hm .h-river .h-dn::before {
+    top: 5px;
+    height: calc(var(--t) + var(--k));
+  }
+}
+@media (min-width: 1200px) and (max-width: 1439px) {
+  .hm .h-river li {
+    --t: var(--l);
+  }
+  .hm .h-ll .h-word {
+    right: 8px;
+    left: auto !important;
+    text-align: right;
+  }
+  .hm .h-l0::before {
+    display: none;
+  }
+  .hm .h-river .h-l0 .h-word {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+@media (min-width: 1200px) and (max-width: 1319px) {
+  .hm .h-word b {
+    font-size: 16px;
+  }
+}
+@media (min-width: 1440px) {
+  .hm .h-river {
+    --from: 104px;
+    --past: 304px;
+    --k: 30px;
+  }
+  .hm .h-river li {
+    --t: var(--w);
+  }
+  .hm .h-wl .h-word {
+    right: 8px;
+    left: auto !important;
+    text-align: right;
+  }
+  .hm .h-w0::before {
+    display: none;
+  }
+  .hm .h-river .h-w0 .h-word {
+    opacity: 0;
+    pointer-events: none;
+  }
 }
 
 /* four ways in */
@@ -1181,40 +1546,6 @@ html:is(.cb-pending, .cb-boot) .hm .h-hot,
 @media (max-width: 1000px) {
   .hm .h-cards {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .hm .h-line {
-    height: auto;
-    margin-bottom: 22px;
-    padding-left: 5px;
-  }
-  .hm .h-axis {
-    display: none;
-  }
-  .hm .h-line ol {
-    display: grid;
-    gap: 16px;
-  }
-  .hm .h-line li:is(.h-up, .h-dn) {
-    position: relative;
-    inset: auto;
-    left: auto !important;
-    width: auto;
-    text-align: left;
-    transform: none;
-  }
-  .hm .h-line :is(.h-up, .h-dn, .h-next) a {
-    padding: 0 0 0 14px;
-    border-right: 0;
-    border-left: 1px solid var(--or);
-  }
-  .hm .h-line .h-next a {
-    border-left: 1px dashed var(--tx3);
-  }
-  .hm .h-line :is(.h-up, .h-dn, .h-next)::before {
-    top: 4px;
-    right: auto;
-    bottom: auto;
-    left: -4px;
   }
 }
 @media (max-width: 768px) {

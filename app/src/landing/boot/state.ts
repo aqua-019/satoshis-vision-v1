@@ -1,6 +1,6 @@
 /**
- * landing/boot/state.ts — what the page needs to know of its stage: whether the boot runs, whether the storm for it is being made, and
- * whether the orb and the doors are drawn by the stage. Kept outside of React's tree, so that the end of the boot does not draw the whole
+ * landing/boot/state.ts — what the page needs to know of its stage: whether the boot runs, whether the storm for it is being made,
+ * whether the orb and the doors are drawn by the stage, and whether there will be no stage at all. Kept outside of React's tree, so that the end of the boot does not draw the whole
  * page anew.
  */
 import * as React from "react";
@@ -10,8 +10,9 @@ export interface StageState {
   readonly boots: boolean;
   readonly made: boolean;
   readonly drawn: boolean;
+  readonly none: boolean;
 }
-const REST: StageState = { boots: false, made: true, drawn: false };
+const REST: StageState = { boots: false, made: true, drawn: false, none: false };
 
 let now = REST;
 const heard = new Set<() => void>();

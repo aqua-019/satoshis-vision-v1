@@ -158,7 +158,11 @@ export const Stage = React.memo(function Stage({ slot, doors, glow, live }: Stag
     const frame = page?.closest<HTMLElement>(".art");
     const hero = page?.querySelector<HTMLElement>(".h-hero");
     const place = slot.current;
-    if (!el || !page || !frame || !hero || !place || savesData() || !CSS.supports("selector(:has(a))")) return boot.current?.over(false);
+    const without = () => {
+      boot.current?.over(false);
+      setStage({ none: true });
+    };
+    if (!el || !page || !frame || !hero || !place || savesData() || !CSS.supports("selector(:has(a))")) return without();
     let left = false;
     let canvas: HTMLCanvasElement | null = null;
     const close = () => {
@@ -168,13 +172,13 @@ export const Stage = React.memo(function Stage({ slot, doors, glow, live }: Stag
       canvas?.remove();
       dropCanvas();
       delete page.dataset.stage;
-      setStage({ made: true, drawn: false });
+      setStage({ made: true, drawn: false, none: false });
     };
     const lost = (why: unknown) => {
       if (left) return;
       console.warn("Home stands without its stage:", why);
-      boot.current?.over(false);
       close();
+      without();
     };
     const open = ({ drawHome }: typeof import("./engine")) => {
       if (left || !canvas) return;
@@ -209,7 +213,7 @@ export const Stage = React.memo(function Stage({ slot, doors, glow, live }: Stag
       if (left) return;
       canvas = findCanvas();
       if (canvas) load().then(open).catch(lost);
-      else boot.current?.over(false);
+      else without();
     };
     if (boot.current) ask();
     else whenIdle(ask);

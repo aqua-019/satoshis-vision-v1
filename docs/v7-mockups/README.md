@@ -27,6 +27,17 @@ What is said further down holds for these files too: nothing in the app imports 
 edits them, and a file that is added has to pass `app/verify-future.mjs`. Unlike the five, they
 carry their fonts with them and ask no other server for anything.
 
+## The river on Home, in `home-timeline/`
+
+Added by XMRIRISH-20261227-84. Aqua approved it on 27 Dec 2026, in the place of the strip `.h-line` under "Learn" on Home. The
+page is L2's own work and may be taken over; `verify-landing` opens it and holds every name on Home to its place there.
+
+| File | Bytes | SHA-256 | Authoritative for |
+|---|---|---|---|
+| `home-timeline/home-timeline.html` | 16,229 | `780ce7d5b8553f02769c7ac2bc4458a5fb924375a5b6677b3f4898a498f26f63` | The river: form, places (`WIDE`, `LAPTOP`), colours and words |
+| `home-timeline/desktop.jpg` | 450,545 | `56e036df1438abd7b9c70014a51087033a89d478ea72af88a2d3e2c3ccbb5398` | How it looks at 1,440 px |
+| `home-timeline/phone.jpg` | 269,645 | `3e6a94f08dc738ef80325cab75a3007ce633c25c495af5ce6f3c1db9334fc34e` | How it looks at 390 px |
+
 ## The five files
 
 Each file is the artifact's page source, saved unchanged from the version named in the table.

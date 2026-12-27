@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
  * verify-home.mjs — what can be known of Home without opening it: that no name and no address of a page is typed in its files, how
- * its live tail takes a reading, what its door to the Updates page counts, and that the boot and the Home before it are gone.
+ * its live tail takes a reading, what its door to the Updates page counts, that its river has a light for every event of the Timeline page and
+ * no other, and that the boot and the Home before it are gone.
  *
  * What a reader sees of it is the subject of verify-landing.mjs, the boot's that of verify-coldboot.mjs and verify-boot-picture.mjs.
  */
@@ -10,10 +11,13 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import { R as PATH, ROUTES } from './scripts/routes.mjs';
-import { doorOf, newerDoor } from './src/landing/door-facts.ts';
+import { doorOf, newerDoor, stopsOf } from './src/landing/door-facts.ts';
+import { NAMES } from './src/landing/river.ts';
 import { EMPTY, FIRST, MOST, step } from './src/landing/tail.ts';
 import { IA } from './src/nav/ia.ts';
 import { SIMULATORS } from './src/nav/simulators.ts';
+import { EVENTS, KINDS } from './src/v7/timeline/facts.ts';
+import { doorFacts } from './scripts/door-facts.ts';
 import { makeReporter } from './verify-reporter.mjs';
 
 const R = makeReporter('verify-home');
@@ -138,8 +142,32 @@ R.ok(newerDoor(answer(facts), door) === null && newerDoor(answer({ ...decided, c
 const broken = [null, {}, answer(decided, 'unavailable'), answer({ ...later, decisions: [] }), answer({ ...later, decisions: [{ state: 'maybe' }] }), answer({ ...later, fork: null }), answer({ ...later, fork: { set: false } }), answer({ ...later, checkedAt: 'soon' })];
 R.ok(broken.every((b) => newerDoor(b, door) === null), `nor does one of ${broken.length} that cannot be read`, broken.map((b) => JSON.stringify(newerDoor(b, door))).join());
 
-/* ══ 4 · the old ones ══════════════════════════════════════════════════════ */
-R.group('── 4 · the boot and the Home before it are gone');
+/* ══ 4 · the river ═════════════════════════════════════════════════════════ */
+R.group('── 4 · the river and the Timeline page tell the same story');
+const BLOCK_1 = '2014-04-18';
+const since = EVENTS.filter((e) => e.day >= BLOCK_1 || (e.hangs ?? '') >= BLOCK_1);
+const [events, key, told] = ['__RIVER__', '__RIVER_KEY__', '__RIVER_TOLD__'].map((name) => JSON.parse(doorFacts[name]));
+const both = (list) => list.map(([day, kind, hangs]) => `${day} ${kind} ${hangs}`).sort();
+const [lights, wanted] = [both(events), both(since.map((e) => [e.day, e.kind, e.hangs ?? '']))];
+const [lacks, odd] = [wanted.filter((l) => !lights.includes(l)), lights.filter((l) => !wanted.includes(l))];
+R.ok(since.length >= 30 && lacks.length + odd.length === 0 && lights.length === since.length && key.count === EVENTS.length,
+  `each of the ${since.length} events since Monero's first block has a light of its kind, and no light is without an event`, `without a light: ${lacks.join(', ')} · without an event: ${odd.join(', ')}`);
+R.ok(new Set(EVENTS.map((e) => e.day)).size === EVENTS.length, 'no two events have the same day, by which a light names its stop');
+R.ok(Object.entries(KINDS).every(([kind, [, hue]]) => key.hues[kind] === hue), 'the hue of a kind is that of the Timeline page');
+R.ok(told.length === events.length && told.every(([title, text], i) => { const e = EVENTS.find((e) => e.day === events[i][0]); return e.title === title && e.text === text; }), 'what a light tells is the title and the sentence of its event');
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const astray = Object.entries(NAMES).filter(([day, [, small]]) => !since.some((e) => e.day === day) || small.split(' · ')[0] !== `${MONTHS[day.slice(5, 7) - 1]} ${day.slice(0, 4)}`);
+R.ok(astray.length === 0, `each of the ${Object.keys(NAMES).length} names belongs to an event, and has its month under it`, astray.map(([day, [words]]) => `${day} ${words}`).join(', '));
+const having = (place) => Object.values(NAMES).filter((n) => n[place]).length;
+R.ok(is([having(3), having(4), having(5)], [21, 18, 12]), '21 names stand on the wide river, 18 on the one from 1,200 px on, 12 on the one that runs down the page', [having(3), having(4), having(5)].join(', '));
+/** The facts, as they are with another line on when Jamtis comes. */
+const jamtis = (when, tone = 'lean', at = later) => newerDoor(answer({ ...at, protocols: facts.protocols.map((p) => (p.id === 'jamtis' ? { ...p, when, tone } : p)) }), door)?.jamtis;
+const ties = [jamtis('no date set · leaning for the next fork'), jamtis('no date set · in the next fork', 'done'), jamtis('no date set', 'open'), newerDoor(answer({ ...later, protocols: 'none' }), door)?.jamtis];
+R.ok(is(ties, [1, 2, 0, null]), 'whether Jamtis comes with the next fork follows the facts: leaning that way, on its way, not tied to it, and nothing where they do not say', JSON.stringify(ties));
+R.ok(is([2, 1, 0, null].map((jamtis) => stopsOf(EVENTS.length, { jamtis })), [3, 3, 2, 2].map((n) => EVENTS.length + n)), `and so does the count of the stops: ${stopsOf(EVENTS.length, { jamtis: 1 })} or ${stopsOf(EVENTS.length, { jamtis: 0 })}`);
+
+/* ══ 5 · the old ones ══════════════════════════════════════════════════════ */
+R.group('── 5 · the boot and the Home before it are gone');
 const GONE = ['src/coldboot', 'src/pages/home', 'src/pages/HomePage.tsx'];
 const there = GONE.filter((p) => existsSync(join(APP, p)));
 R.ok(there.length === 0, `${GONE.join(', ')} are not there`, there.join(', '));

@@ -2203,7 +2203,9 @@ const ROUTE_BUDGET_GZ = {
    and each of the six that came can be named, all of them the Tree's: `TreePage`, its router chunk; `app`
    and `life`, which it asks for one after the other; and of the worker, which Vite builds apart,
    `tree.worker`, `geometry` and `parts`. §3e holds that nothing else loads one of them. */
-const CHUNK_COUNT = 63;
+/* -84 — RE-CENTRED 63 -> 67, the band's width untouched. The build measures 70 against the base's 66, and each of the four
+   that came is the river's: `RiverStrip`, `river`, `boot/river` and `river-told`. §3e holds that only Home loads them. */
+const CHUNK_COUNT = 67;
 const CHUNK_BAND = 4;
 
 /* ── XMRIRISH-20261226-54 · THE PAGES IN FOLDERS HAVE THEIR LIMITS BESIDE THEM ──
@@ -2231,8 +2233,9 @@ const LINE = { gz: 100, raw: 250 }, CUT = { gz: 1_000, raw: 800 };
 /** Home has no such room. It may go above the 105,000 bytes that XMRIRISH-20261226-57 gives it by exactly what V7 has added to it since that
  *  measure (XMRIRISH-20261227-83): 104,871 then, up to 105,151 now (the names of the files change it a little). Measured merge by merge, it is
  *  all in the site's entry, 33,560 then and 33,954 now: the pages on the shared stage brought 2,200, the header of -55 took 1,707 away, the
- *  titles of -78 brought 87 and what -83 repaired 15, and 201 fell away because Home and the header drop some of the same lines. */
-const HOME_ADDS = 280;
+ *  titles of -78 brought 87 and what -83 repaired 15, and 201 fell away because Home and the header drop some of the same lines.
+ *  The river of -84 may add up to 3,000 to that and took 1,336: 106,487 now. */
+const HOME_ADDS = 280 + 1_336;
 /** What the pages in folders bring into the modules of the stage that all of them load. The simulators had their limits
  *  measured before the pages came. -69 measures every limits.json anew, on the tree with all folders, and takes this out. */
 const STAGE_GZ = 4_000;
@@ -2369,16 +2372,21 @@ const UPD_CSS = new Set(updCssOk ? updCssFiles : []);
  * rows on the same condition as above: that nothing but Home loads them.
  * The boot may have 30,000 bytes gzip, by that handoff. The other limits are what was measured plus
  * 2,000 bytes, and plus 500 for the stylesheet (Node 22, zlib level 9):
- *   assets/LandingPage-*.js    raw 39,881 · gzip 15,418
- *   assets/engine-*.js         raw 43,910 · gzip 18,990
- *   assets/LandingPage-*.css   gzip 4,485 */
+ *   assets/LandingPage-*.js    raw 41,969 · gzip 16,303
+ *   assets/engine-*.js         raw 46,263 · gzip 19,648
+ *   assets/LandingPage-*.css   gzip 5,805
+ * The river (XMRIRISH-20261227-84) comes once its reader is near, in four more scripts: its names, what all of it is
+ * measured by, its water, and the sentences, which wait until somebody points at a light. They are Home's, too, on the
+ * condition that nothing else loads them and that none is in the first load.
+ *   RiverStrip · river · boot/river · river-told   raw 14,629 · gzip 7,787, of which the water is 1,819 */
 const HM_ROUTE = '/';
 const HM_BOOT = 'src/landing/boot/engine.ts';
 const HM_BUDGET = {
-  jsRaw: 41_881,
-  bootRaw: 45_910,
+  jsRaw: 43_969,
+  bootRaw: 48_263,
   bootGz: 30_000,
-  cssGz: 4_985,
+  riverRaw: 16_629,
+  cssGz: 6_305,
 };
 const hmJsChunks = chunksFor(PAGE_MODULE[HM_ROUTE]);
 const hmBootChunks = graph.chunks.filter((c) => c.facadeModuleId === HM_BOOT);
@@ -2391,6 +2399,11 @@ const hmLinked = documentsWith(hmCssFiles);
 const hmJsOk = hmJsFile !== null && hmJsChunks[0].isDynamicEntry && !EAGER.has(hmJsFile) && pathsWith(hmJsFile).join() === HM_ROUTE;
 const hmBootOk = hmJsOk && hmBootFile !== null && hmBootUsers.join() === hmJsFile && pathsWith(hmBootFile).length === 0;
 const hmCssOk = hmCssFiles.length === 1 && hmLinked.join() === 'index.html';
+const hmRiver = graph.chunks.filter((c) => c.modules.some((m) => /^src\/landing\/(RiverStrip|river|river-told|boot\/river)\.tsx?$/.test(m))).map((c) => c.fileName);
+/** Who loads them, beside each other. */
+const hmRiverUsers = [...new Set(graph.chunks.filter((c) => !hmRiver.includes(c.fileName) && [...c.imports, ...c.dynamicImports].some((f) => hmRiver.includes(f))).map((c) => c.fileName))];
+const hmRiverOk = hmBootOk && hmRiver.length > 0 && hmRiverUsers.every((f) => f === hmJsFile || f === hmBootFile) && hmRiver.every((f) => !EAGER.has(f) && pathsWith(f).length === 0);
+const HM_RIVER = new Set(hmRiverOk ? hmRiver : []);
 const HM_JS = new Set(hmJsOk ? [hmJsFile, ...cutFrom(hmJsFile)] : []);
 const HM_GL = new Set(hmBootOk ? [hmBootFile, ...cutFrom(hmBootFile)] : []);
 const HM_CSS = new Set(hmCssOk ? hmCssFiles : []);
@@ -2443,7 +2456,7 @@ const treeCssOk = treeCss.length === 1 && treeLinked.join() === `${TREE_ROUTE.sl
 const TREE_JS = new Set(treeJsOk ? treeFiles : []);
 const TREE_CSS = new Set(treeCssOk ? treeCss : []);
 
-const siteJs = minus(jsFiles, MM_JS, UPD_JS, UPD_FACTS, HM_JS, HM_GL, TREE_JS, V7_JS);
+const siteJs = minus(jsFiles, MM_JS, UPD_JS, UPD_FACTS, HM_JS, HM_GL, HM_RIVER, TREE_JS, V7_JS);
 const siteCss = minus(cssFiles, MM_CSS, UPD_CSS, HM_CSS, MAP_CSS, TREE_CSS, V7_CSS);
 
 BUDGETS.eagerJsGz += room('gz', EAGER);
@@ -2483,10 +2496,11 @@ const mmCssGz = sum([...MM_CSS], 'gz') + INFLATE;
 const updJsRaw = sum([...UPD_JS], 'raw') + INFLATE;
 const updFactsRaw = sum([...UPD_FACTS], 'raw') + INFLATE;
 const updCssGz = sum([...UPD_CSS], 'gz') + INFLATE;
-/* -57: and Home's four. */
+/* -57: and Home's five. */
 const hmJsRaw = sum([...HM_JS], 'raw') + INFLATE;
 const hmBootRaw = sum([...HM_GL], 'raw') + INFLATE;
 const hmBootGz = sum([...HM_GL], 'gz') + INFLATE;
+const hmRiverRaw = sum([...HM_RIVER], 'raw') + INFLATE;
 const hmCssGz = sum([...HM_CSS], 'gz') + INFLATE;
 const mapGz = sum(mapFiles, 'gz') + INFLATE;
 /* -58: and the Tree's three. */
@@ -2516,6 +2530,7 @@ R.info(`  and Home: ${[...HM_JS, ...HM_GL, ...HM_CSS].join(', ') || 'none'}`);
 R.info(`hmJsRaw        ${kb(hmJsRaw)}    ${kb(HM_BUDGET.jsRaw)}   ${pct(hmJsRaw, HM_BUDGET.jsRaw)}`);
 R.info(`hmBootRaw      ${kb(hmBootRaw)}    ${kb(HM_BUDGET.bootRaw)}   ${pct(hmBootRaw, HM_BUDGET.bootRaw)}`);
 R.info(`hmBootGz       ${kb(hmBootGz)}    ${kb(HM_BUDGET.bootGz)}   ${pct(hmBootGz, HM_BUDGET.bootGz)}`);
+R.info(`hmRiverRaw     ${kb(hmRiverRaw)}    ${kb(HM_BUDGET.riverRaw)}   ${pct(hmRiverRaw, HM_BUDGET.riverRaw)}`);
 R.info(`hmCssGz        ${kb(hmCssGz)}    ${kb(HM_BUDGET.cssGz)}   ${pct(hmCssGz, HM_BUDGET.cssGz)}`);
 R.info(`  the map behind "All pages": ${mapFiles.join(', ') || 'none'}`);
 R.info(`mapGz          ${kb(mapGz)}    ${kb(MAP_GZ)}   ${pct(mapGz, MAP_GZ)}`);
@@ -2678,6 +2693,12 @@ R.ok(hmBootOk && hmBootRaw <= HM_BUDGET.bootRaw,
 R.ok(hmBootOk && hmBootGz <= HM_BUDGET.bootGz,
   `the boot ${hmBootGz} B gzip ≤ ${HM_BUDGET.bootGz}`,
   'the ceiling that handoff XMRIRISH-20261226-57 gives it');
+R.ok(hmRiverOk,
+  `what the river brings is loaded by Home's two scripts alone, and only later (${hmRiver.join(', ') || 'none'})`,
+  `loaded by: ${hmRiverUsers.join(' · ') || 'none'}`);
+R.ok(hmRiverOk && hmRiverRaw <= HM_BUDGET.riverRaw,
+  `the river ${hmRiverRaw} B raw ≤ ${HM_BUDGET.riverRaw}`,
+  'its own ceiling, the measured size + 2,000');
 R.ok(hmCssOk && hmCssGz <= HM_BUDGET.cssGz,
   `Home CSS ${hmCssGz} B gzip ≤ ${HM_BUDGET.cssGz}`,
   'its own ceiling, the measured size + 500');
