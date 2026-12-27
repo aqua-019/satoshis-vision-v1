@@ -5,8 +5,8 @@
  *   it opens at its address with the title, the chip and the picture that the mockup has;
  *   it has the mockup's parts and controls, and as many labels, drawings and sources;
  *   what is written over the picture can be read while it moves, in all three themes;
- *   each control works with the keyboard alone, with motion and without, and by touch alone, and what
- *   follows is read out;
+ *   each control works with the keyboard alone, with motion and without, and by touch alone: what follows
+ *   from one in the dock is read out, and one in the parts below changes something there or on the card;
  *   each fixed fact has a link and a day, and the link stands on the page;
  *   nothing of it goes on once it is left.
  * So a new simulator needs no line here. What only that one has to hold stands in a check.mjs in its
@@ -14,12 +14,14 @@
  * data exports `feeds` as well: (url) => the answer of that address of /api/. If its scene has live data,
  * a mockup.json beside it holds the mockup's, by the name of the stage, as verify-stage has it. One that
  * differs from the mockup on purpose exports `has` with what it has instead, and the reason beside it:
- * { parts: [titles], controls: [names], labels: n, drawings: n, sources: n }, or only some of them.
+ * { parts: [titles], controls: [names], labels: n, drawings: n, sources: n }, or only some of them. Its
+ * line then says what differs.
  *
  * WHAT IT DOES NOT SEE: a part of the picture that gives less than a tenth of its light may be missing, as
  * Time tide's boat may (the measure is verify-stage's); whether a text below the picture is faint
  * (verify-contrast looks at every ?p=, where nothing moves); whether a figure in a text is true; and a fact
- * that a sentence states without a link. The simulators that have no folder yet are held by verify-sims.
+ * that a sentence states without a link. The simulators that have no folder yet are held by verify-sims, and
+ * nobody looks whether their text gets faint while they move.
  *
  *   npm run build, serve dist, VERIFY_BASE=http://localhost:4173 node verify-p-sim.mjs [id … | frame]
  */
@@ -72,8 +74,17 @@ const FIELDS = () => {
     return { g: g.map((v, i) => v / n[i]), lit: (100 * lit) / (w * h) };
   };
 };
+/** What answers a hand: in the dock, and in the parts below it, where links and the list of the 21 are none of it. */
+const CONTROLS = '.dock :is(button, input, select, a[href], [tabindex="0"]), .wrap :is(button, input, select, [tabindex="0"]):not(.more21 *)';
+/** Each with its name: of a slider its label, of a row its first cell. */
+const NAMED = (sel) => {
+  window.__named = (root) => [...root.querySelectorAll(sel)].map((e) => [e, {
+    says: (e.closest('label')?.querySelector('span') ?? e.cells?.[0] ?? e).textContent.replace(/\s+/g, ' ').trim() || '(no name)', slider: e.matches('[type="range"]'), below: !e.closest('.dock'),
+  }]);
+};
 await mock.addInitScript(() => { window.__manual = true; window.__pr = 2; });
 await mock.addInitScript(FIELDS);
+await mock.addInitScript(NAMED, CONTROLS);
 await mock.goto(`${pathToFileURL(html)}#simulators`);
 await mock.waitForFunction(() => window.__ready, null, { timeout: 60_000 });
 // each group of its pages has its names to itself, so the frame of the simulators is read once more, for the names that are asked for here
@@ -89,7 +100,7 @@ const model = (name) => mock.evaluate((name) => {
   return {
     pic: __fields(App.cv), w: App.cv.clientWidth, h: App.cv.clientHeight, title: one('h1'), chips: one('.chips'),
     has: {
-      parts: all('.wrap h2').map(text), controls: all('.dock :is(button, input)').map((e) => text(e.closest('label')?.querySelector('span') ?? e)),
+      parts: all('.wrap h2').map(text), controls: __named(r).map(([, c]) => c.says),
       labels: all('.stage :is(.lab, .dmk)').filter((e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true })).length, drawings: all('.wrap canvas').length, sources: all('.src a').length,
     },
   };
@@ -140,11 +151,13 @@ const open = async (at, { width = 1440, height = 900, still = false, data, size,
     if (Own) window.Worker = class extends Own { constructor(...a) { super(...a); w.workers++; } terminate() { w.workers--; super.terminate(); } };
   }, [still, data, size, pace]);
   if (still) await page.addInitScript(FIELDS);
+  await page.addInitScript(NAMED, CONTROLS);
   await before?.(page);
   await page.goto(BASE + at, { waitUntil: 'load' });
   return page;
 };
-const inView = (page) => until(page.waitForSelector('.v7 h1#page-title', { timeout: 15_000 }));
+/** The page itself. The static one that stands before it has a headline as well, and between the two there is none: this one is React's. */
+const inView = (page) => until(page.waitForFunction(() => Object.keys(document.querySelector('.v7 h1#page-title') ?? {}).some((k) => k.startsWith('__react')), null, { timeout: 15_000 }));
 /** Its controls answer: the picture stands or moves, and what hangs on it has its place. */
 const ready = (page) => until(page.waitForFunction(() => document.querySelector('.play[data-still], .stage canvas.on') || window.__stills, null, { timeout: 60_000 }));
 /** To another address without loading the page anew, as a link does it. */
@@ -161,37 +174,50 @@ const badly = (page) => page.evaluate(() => {
   return out;
 });
 
+/** What the shared gates asked of the old page (verify-future 17 and 18), for as long as the old one stands: words, or where a link leads. */
+const TOLD = { ...Object.fromEntries(['fcmp', 'carrot', 'seraphis', 'jamtis'].map((id) => [id, ['no date set|BETA']])), stressnet: [null, '/operate/superstress'] };
+
 /** Does what is done now make the card say something else, and is that read out? A slider may say its new value itself. */
 const speaks = async (page, act, slider) => {
   const [n, says] = await page.evaluate((i) => [window.__heard.length, i === undefined ? null : window.__c[i].getAttribute('aria-valuetext')], slider);
   await act();
   return until(page.waitForFunction(([n, says, i]) => window.__heard.length > n || (says !== null && window.__c[i].getAttribute('aria-valuetext') !== says), [n, says, slider], { timeout: 5000 }));
 };
-/** The controls of the dock, in their order. */
-const controls = (page) => page.$$eval('.dock :is(button, input, select, a[href], [tabindex="0"])', (all) => (window.__c = all).map((e) => ({
-  says: (e.matches('input') ? e.closest('label')?.querySelector('span')?.textContent : e.textContent) || '(no name)', slider: e.matches('[type="range"]'),
-})));
+/** And one below the stage: does it change something there, a word, a drawing or which one is picked, or what the card says? */
+const changes = async (page, act, timeout) => {
+  await page.evaluate(async () => {
+    window.__look = () => [...document.querySelectorAll('.wrap')].map((w) => w.innerHTML + [...w.querySelectorAll('canvas')].map((c) => c.toDataURL())).join();
+    // a drawing comes when it is seen, and that is no answer to the hand
+    for (let i = 0, was; i < 40 && was !== (window.__was = __look()); i++) { was = window.__was; await new Promise((r) => { setTimeout(r, 150); }); }
+    window.__n = window.__heard.length;
+  });
+  await act();
+  return until(page.waitForFunction(() => window.__heard.length > window.__n || __look() !== window.__was, null, { timeout, polling: 100 }));
+};
+/** The controls, in their order. */
+const controls = (page) => page.evaluate(() => { const all = __named(document); window.__c = all.map(([e]) => e); return all.map(([, c]) => c); });
 const holds = (page, i) => page.evaluate((i) => window.__c[i].getAttribute('aria-pressed') === 'true' || window.__c[i].disabled, i);
 
 /** Works every control with the keys alone. What did not go well, and how many things of the picture can be picked. */
 async function byKeys(page) {
   const list = await controls(page), wrong = [], met = new Set(), later = [];
   let picks = 0, been = false;
-  const use = async (i) => {
-    const { slider, says } = list[i];
-    if (!await speaks(page, async () => {
+  const use = async (i, again) => {
+    const { slider, says, below } = list[i], act = async () => {
       if (!slider) return page.keyboard.press(i % 2 ? 'Space' : 'Enter');
       // one step may be too small for other words
       const end = await page.evaluate((i) => window.__c[i].value === window.__c[i].max, i);
       for (let j = 0; j < 5; j++) await page.keyboard.press(end ? 'ArrowLeft' : 'ArrowRight');
-    }, slider ? i : undefined)) wrong.push(`“${says}” says nothing`);
+    };
+    if (!below) { if (!await speaks(page, act, slider ? i : undefined)) wrong.push(`“${says}” says nothing`); }
+    else if (!await changes(page, act, again ? 5000 : 2000)) { if (again) wrong.push(`“${says}” changes nothing`); else later.push(i); } // the row that is picked already
     if (!await page.evaluate((i) => document.activeElement === window.__c[i], i)) wrong.push(`“${says}” loses the focus`);
   };
   await page.locator('#main').focus();
   for (let k = 0; k < 120; k++) {
     await page.keyboard.press('Tab');
     const at = await page.evaluate(() => { const e = document.activeElement; return { i: window.__c.indexOf(e), spot: !!e.closest('.spots'), stage: !!e.closest('.stage') }; });
-    if (been && !at.stage) break;
+    if (been && !at.stage && !list.some((c, i) => c.below && !met.has(i))) break;
     been ||= at.stage;
     if (at.spot && !picks) {
       const names = await page.$$eval('.spots button', (all) => all.map((e) => e.getAttribute('aria-label')));
@@ -207,27 +233,32 @@ async function byKeys(page) {
     met.add(at.i);
     if (await holds(page, at.i)) later.push(at.i); else await use(at.i);
   }
-  for (const i of later) if (!await holds(page, i)) { await page.evaluate((i) => window.__c[i].focus(), i); await use(i); }
+  for (const i of [...later]) if (!await holds(page, i)) { await page.evaluate((i) => window.__c[i].focus(), i); await use(i, true); }
   list.forEach((c, i) => { if (!met.has(i)) wrong.push(`“${c.says}” cannot be reached`); });
   return { n: list.length, picks, wrong };
 }
 
+/** Where a thing of the picture can be pointed at that is not picked already, and that no other part of the page lies over. */
+const inPicture = (page) => page.$$eval('.spots button', (all) => {
+  window.scrollTo(0, 0);
+  document.getElementById('main').scrollTo(0, 0);
+  const free = all.map((e) => { if (e.matches('[data-off], [data-on]')) return null; const b = e.getBoundingClientRect(), p = [b.x + b.width / 2, b.y + b.height / 2]; return document.elementFromPoint(...p)?.closest('.play') && !document.elementFromPoint(...p).closest('.dock, .dcard, .pin, a, button') ? p : null; });
+  return free.length ? free.findLast(Boolean) ?? 'none' : null;
+});
+
 /** Works every control with a finger. */
 async function byTouch(page) {
   const list = await controls(page), wrong = [], later = [];
-  const use = async (i) => {
-    const e = page.locator('.dock :is(button, input, select, a[href], [tabindex="0"])').nth(i), b = list[i].slider && await e.boundingBox();
-    if (!await speaks(page, () => e.tap({ timeout: 5000, ...(b ? { position: { x: b.width * 0.8, y: b.height / 2 } } : {}) }).catch((x) => wrong.push(`“${list[i].says}” cannot be tapped: ${x.message.split('\n')[0]}`)), b ? i : undefined)) wrong.push(`“${list[i].says}” says nothing`);
+  const use = async (i, again) => {
+    const { slider, says, below } = list[i], e = page.locator(CONTROLS).nth(i), b = slider && await e.boundingBox();
+    const act = () => e.tap({ timeout: 5000, ...(b ? { position: { x: b.width * 0.8, y: b.height / 2 } } : {}) }).catch((x) => wrong.push(`“${says}” cannot be tapped: ${x.message.split('\n')[0]}`));
+    if (!below) { if (!await speaks(page, act, b ? i : undefined)) wrong.push(`“${says}” says nothing`); return; }
+    await e.scrollIntoViewIfNeeded();
+    if (!await changes(page, act, again ? 5000 : 2000)) { if (again) wrong.push(`“${says}” changes nothing`); else later.push(i); }
   };
   for (let i = 0; i < list.length; i++) if (await holds(page, i)) later.push(i); else await use(i);
-  for (const i of later) if (!await holds(page, i)) await use(i);
-  // a thing in the picture that no other part of the page lies over
-  const at = await page.$$eval('.spots button', (all) => {
-    window.scrollTo(0, 0);
-    document.getElementById('main').scrollTo(0, 0);
-    const free = all.map((e) => { if (e.hasAttribute('data-off')) return null; const b = e.getBoundingClientRect(), p = [b.x + b.width / 2, b.y + b.height / 2]; return document.elementFromPoint(...p)?.closest('.play') && !document.elementFromPoint(...p).closest('.dock, .dcard, .pin, a, button') ? p : null; });
-    return free.length ? free.find(Boolean) ?? 'none' : null;
-  });
+  for (const i of [...later]) if (!await holds(page, i)) await use(i, true);
+  const at = await inPicture(page);
   if (at === 'none') wrong.push('nothing of the picture can be tapped');
   else if (at && !await speaks(page, () => page.touchscreen.tap(...at))) wrong.push('a tap on the picture says nothing');
   return wrong;
@@ -242,7 +273,7 @@ async function overPicture(at) {
     const jump = () => p.page.clock.fastForward(400); // one picture, and the scene is as much further as it can be in one
     await P.visit(p, BASE, at);
     await p.page.clock.runFor(1600); // the stage waits for the first text, or for 90 frames
-    for (let i = 0; i < 80 && !await p.page.$('.stage canvas.on'); i++) await jump();
+    for (const end = Date.now() + 60_000; Date.now() < end && !await p.page.$('.stage canvas.on');) await jump();
     const runs = await p.page.$('.stage canvas.on');
     let n = 0;
     if (!runs) bad.add(`${width} px: no picture has come`);
@@ -268,6 +299,8 @@ await calm.waitForSelector('h1');
 await calm.waitForTimeout(2500);
 const usual = await calm.evaluate(() => ({ names: Object.keys(window.__asked.last), workers: window.__asked.workers }));
 await calm.context().close();
+/** In the page: no timer stands but those that every page has. */
+const waits = (names) => ![...window.__asked.standing.values()].flat().some((n) => !names.includes(n));
 /** Nothing of the simulator asks for a frame or for time any more. The engine stays a second longer, in case that another stage comes. */
 const stops = async (page) => {
   await go(page, CALM);
@@ -301,16 +334,18 @@ const ask = async ({ p, at, dir }, ok) => {
       ok(is.chips === m.chips && is.chips.length > 0, `its chip says “${m.chips}”`, is.chips);
       const mockup = join(dir, 'mockup.json'), drawn = async (page) => (await until(page.waitForFunction((id) => window.__stills?.[id], stageOf(p), { timeout: 60_000 }))
         ? page.evaluate(() => { const c = document.querySelector('[data-stage] canvas'); return [__fields(c), __fields(document.querySelector('[data-stage] img'), c.width, c.height)]; }) : null);
-      const own = await drawn(page), two = existsSync(mockup) ? await open(at, { still: 2, data: JSON.parse(readFileSync(mockup, 'utf8')), size: [m.w, m.h], feeds }) : page, [pic] = (two === page ? own : await drawn(two)) ?? [];
+      // the still was taken while no feed answered, and a picture of live data is held against the mockup's with the mockup's
+      const mute = feeds ? await open(at, { still: 2, size: [m.w, m.h] }) : page, two = existsSync(mockup) ? await open(at, { still: 2, data: JSON.parse(readFileSync(mockup, 'utf8')), size: [m.w, m.h], feeds }) : mute;
+      const own = await drawn(mute), [pic] = (two === mute ? own : await drawn(two)) ?? [];
       ok(pic?.lit >= 2 && pic.lit <= 60 && alike(m.pic, pic) >= SAME, `its picture is the mockup's: ${pic ? alike(m.pic, pic).toFixed(1) : 0} of 100 of the light is at the same place, at least ${SAME}, and ${pic?.lit.toFixed(1)} of 100 points are lit`);
-      ok(own && alike(...own) >= SAME, `its still is this picture: ${own ? alike(...own).toFixed(1) : 0} of 100. If not, take the stills again`);
-      if (two !== page) await two.context().close();
+      ok(own && alike(...own) >= SAME, `its still is this picture${feeds ? ', as it is while no feed answers' : ''}: ${own ? alike(...own).toFixed(1) : 0} of 100. If not, take the stills again`);
+      for (const extra of new Set([mute, two])) if (extra !== page) await extra.context().close();
 
-      const due = { ...m.has, ...check.has }, here = { controls: (await controls(page)).map((c) => c.says), ...await page.evaluate(() => {
+      const other = Object.keys(check.has ?? {}), due = { ...m.has, ...check.has }, here = { controls: (await controls(page)).map((c) => c.says), ...await page.evaluate(() => {
         const all = (q) => [...document.querySelectorAll(q)];
         return { parts: all('.wrap h2').map((e) => e.textContent.replace(/\s+/g, ' ').trim()), labels: all('.stage :is(.lab, .dmk)').filter((e) => e.checkVisibility({ visibilityProperty: true })).length, drawings: all('.wrap .cv').length, sources: all('.src a').length };
-      }) }, less = Object.keys(due).filter((k) => (Array.isArray(due[k]) ? due[k].join('|') !== here[k].join('|') : here[k] < due[k]));
-      ok(!less.length, `it has the mockup's ${due.parts.length} parts and ${due.controls.length} controls, by name, and at least its ${due.labels} labels, ${due.drawings} drawings and ${due.sources} sources`, less.map((k) => `${k}: ${JSON.stringify(here[k])}, and there ${JSON.stringify(due[k])}`).join('\n     '));
+      }) }, less = Object.keys(due).filter((k) => (Array.isArray(here[k]) ? !Array.isArray(due[k]) || due[k].join('|') !== here[k].join('|') : !(here[k] >= due[k])));
+      ok(!less.length, `it has the mockup's ${m.has.parts.length} parts and ${m.has.controls.length} controls, by name, and at least its ${m.has.labels} labels, ${m.has.drawings} drawings and ${m.has.sources} sources${other.length ? `, but on purpose ${other.map((k) => `${k} ${JSON.stringify(due[k])} and not ${JSON.stringify(m.has[k])}`).join(', ')}` : ''}`, less.map((k) => `${k}: ${JSON.stringify(here[k])}, and there ${JSON.stringify(due[k])}`).join('\n     '));
 
       const sources = await page.$$eval('.src a', (all) => all.map((a) => a.href)), strange = sources.filter((s) => !facts.some(([, f]) => URL.canParse(f?.href) && new URL(f.href).href === s));
       const links = await page.$$eval('main a[href]', (all) => all.map((a) => a.href)), bare = facts.filter(([, f]) => !/^https:\/\//.test(f?.href) || !/^\d{4}(-\d\d){0,2}$/.test(f?.day) || !links.includes(new URL(f.href).href));
@@ -332,7 +367,7 @@ const ask = async ({ p, at, dir }, ok) => {
       const page = await open(at, { pace: 250, feeds });
       await page.waitForSelector(`[data-stage="${stageOf(p)}"] canvas.on`, { timeout: 60_000 }).catch(() => {});
       const { n, picks, wrong } = await byKeys(page), runs = await page.locator('.stage canvas.on').count();
-      ok(runs === 1 && n > 0 && !wrong.length, `with motion, its ${n} controls${picks ? ` and the ${picks} things in its picture` : ''} work with the keyboard alone, and what follows is read out`, wrong.join(' · ') || `${runs} pictures, ${n} controls`);
+      ok(runs === 1 && n > 0 && !wrong.length, `with motion, its ${n} controls${picks ? ` and the ${picks} things in its picture` : ''} work with the keyboard alone, and what follows is read out, or seen in the parts below`, wrong.join(' · ') || `${runs} pictures, ${n} controls`);
       const on = await stops(page);
       ok(!on, 'left for another page it stops: no frame, no timer and no worker of it is left', on);
       await page.context().close();
@@ -341,7 +376,11 @@ const ask = async ({ p, at, dir }, ok) => {
       const page = await open(at, { reducedMotion: 'reduce', feeds });
       await inView(page);
       await until(page.waitForSelector('.play[data-still]', { timeout: 15_000 }));
+      // nothing of it waits any more once it has found out that the picture stands, and the pointer has to find what is there now
+      await until(page.waitForFunction(waits, usual.names, { timeout: 5000 }));
+      const thing = await inPicture(page), hit = !thing || (thing !== 'none' && await speaks(page, () => page.mouse.click(...thing)));
       const { n, picks, wrong } = await byKeys(page), runs = await page.locator('.stage canvas').count() + await page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length);
+      if (!hit) wrong.push('a click on the picture says nothing');
       ok(runs === 0 && n > 0 && !wrong.length && /still picture/i.test(await page.locator('.chips').innerText()), `with reduced motion the picture stands and says so, and all ${n} controls${picks ? ` and the ${picks} things` : ''} work as well`, wrong.join(' · ') || `${runs} pictures or animations run`);
       await page.context().close();
     },
@@ -349,7 +388,7 @@ const ask = async ({ p, at, dir }, ok) => {
       const page = await open(at, { width: 390, height: 844, hasTouch: true, isMobile: true, pace: 250, feeds });
       await page.waitForSelector(`[data-stage="${stageOf(p)}"] canvas.on`, { timeout: 60_000 }).catch(() => {});
       const wrong = await byTouch(page), bad = await badly(page), runs = await page.locator('.stage canvas.on').count();
-      ok(runs === 1 && !wrong.length, '390 px, with motion: every control works by touch alone, and what follows is read out', wrong.join(' · ') || `${runs} pictures`);
+      ok(runs === 1 && !wrong.length, '390 px, with motion: every control works by touch alone, and what follows is read out, or seen in the parts below', wrong.join(' · ') || `${runs} pictures`);
       ok(!bad.length, '390 px: no text is under 12 px, and nothing stands out to the side', bad.slice(0, 5).join('\n     '));
       await page.context().close();
     },
@@ -419,17 +458,26 @@ const frame = async () => {
   await off.context().close();
   errors[SIM].length = before; // what React says of the script that did not come
 
-  const still = [];
-  await Promise.all([['1440 px, no scene', '**/assets/scene-*.js', {}], ['390 px, no engine', '**/assets/engine-*.js', { width: 390, height: 844, hasTouch: true, isMobile: true }]].map(async ([what, script, o]) => {
-    const at = `${SIM}?p=decoy`, page = await open(at, { ...o, before: (p) => p.route(script, (r) => r.abort()) });
+  const still = [], six = [];
+  const cut = (script) => (p) => p.route(script, (r) => r.abort());
+  const bare = (p) => p.addInitScript(() => { const { getContext } = HTMLCanvasElement.prototype; HTMLCanvasElement.prototype.getContext = function (kind, ...a) { return kind === 'webgl2' ? null : getContext.call(this, kind, ...a); }; });
+  await Promise.all([['1440 px, no scene', cut('**/assets/scene-*.js'), {}], ['390 px, no engine', cut('**/assets/engine-*.js'), { width: 390, height: 844, hasTouch: true, isMobile: true }], ['1440 px, no WebGL2', bare, {}]].map(async ([what, before, o]) => {
+    const at = `${SIM}?p=decoy`, page = await open(at, { ...o, before });
     const says = await until(page.waitForFunction(() => document.querySelector('.play[data-still]') && document.querySelector('.chip.stands').checkVisibility(), null, { timeout: 15_000 }));
     await page.getByRole('button', { name: 'Show me' }).click();
     const ring = await until(page.waitForFunction(() => { const e = document.querySelector('.spots [data-on]'); return e && getComputedStyle(e).boxShadow !== 'none'; }, null, { timeout: 5000 }));
     if (!says || !ring) still.push(`${what}: says so ${says}, ring ${ring}`);
+    // no simulator with that many places has a folder yet, so this one is given those of Assembly line
+    if (o.width) six.push(...await page.evaluate(() => {
+      const seg = document.querySelector('.dock .seg'), all = ['Whole line', '1 Amount', '2 Ring', '3 Two boxes', '4 Range', '5 Seal'].map((t) => Object.assign(seg.firstElementChild.cloneNode(), { textContent: t }));
+      seg.replaceChildren(...all);
+      return all.filter((b) => b.getBoundingClientRect().right > innerWidth - 16 || b.scrollHeight > b.clientHeight + 1).map((b) => b.textContent);
+    }), ...await badly(page));
     errors[at] = (errors[at] ?? []).filter((e) => !/^stage sim: /.test(e)); // what the ground says of it
     await page.context().close();
   }));
-  R.ok(!still.length, 'where the scene or the engine does not come, the picture stands and says so, and a ring shows what the light would have shown', still.join(' · '));
+  R.ok(!still.length, 'where the scene or the engine does not come, or there is no WebGL2, the picture stands and says so, and a ring shows what the light would have shown', still.join(' · '));
+  R.ok(!six.length, '390 px: six places to choose from, as Assembly line will have them, go on in a second line and not out to the side', six.join(' · '));
 
   const old = SIMS.filter((s) => !SIMULATORS.some((m) => m.p === s.id)), page = await open(SIM);
   await inView(page);
@@ -448,7 +496,7 @@ const frame = async () => {
   await page.context().close();
 
   await every(old.length ? [1440, 390] : [], 2, async (width) => {
-    const page = await open(old[0].href, { width, ...(width < 700 ? { height: 844, hasTouch: true, isMobile: true } : {}) }), wrong = [];
+    const page = await open(old[0].href, { width, ...(width < 700 ? { height: 844, hasTouch: true, isMobile: true } : {}) }), wrong = [], lost = [];
     for (const s of old) {
       if (s !== old[0]) await go(page, s.href);
       if (!await until(page.waitForFunction(({ name, what, href }) => {
@@ -457,12 +505,33 @@ const frame = async () => {
       }, s, { timeout: wrong.length ? 3000 : 15_000 }))) wrong.push(s.id);
       const bad = await badly(page);
       if (bad.length) wrong.push(`${s.id}: ${bad[0]}`);
+      if (TOLD[s.id] && !await page.evaluate(([words, link]) => { const e = document.querySelector('.sim-frame'); return link ? !!e.querySelector(`a[href="${link}"]`) : new RegExp(words, 'i').test(e.textContent); }, TOLD[s.id])) lost.push(s.id);
     }
     R.ok(!wrong.length, `${width} px: the ${old.length} that have no folder yet stand in the frame as they were, one after the other`, wrong.join('\n     '));
+    if (old.some((s) => TOLD[s.id])) R.ok(!lost.length, `${width} px: of these, what belongs to the upgrade says that it has no date yet, and the stress test leads to the Superstress hub`, lost.join(', '));
     const on = await stops(page);
     R.ok(!on, `${width} px: and none of them goes on when it is left`, on);
     await page.context().close();
   });
+
+  // of the old twenty this one has a live figure
+  if (old.some((s) => s.id === 'auction')) {
+    const at = `${SIM}?p=auction`, rows = [1, 2, 3].map((i) => ({ txid: `${i}`.repeat(64), blob_size: 1500, fee: 3e7, fee_rate: 20_000, receive_time: Math.floor(Date.now() / 1000) - 60, first_seen_here: null, ring_size: 16, input_count: 1, output_count: 2 }));
+    const of = (a) => ({ pool_list: 'ok', recent_txs: rows, bytes_total: null, fee_histogram: null, median_fee_rate: null, oldest_tx_age_seconds: null, projected_block: null, ...a });
+    const depth = async (page, want) => await until(page.waitForFunction((w) => [...document.querySelectorAll('.sim-frame .stat')].find((e) => /^mempool depth/i.test(e.textContent))?.querySelector('.val').textContent === w, want, { timeout: 15_000 })) || off.push(want);
+    const off = [];
+    let pool = of({ tx_count: 2500, pool_complete: false });
+    const [page, none] = await Promise.all([open(at, { feeds: (u) => (u.pathname === '/api/xmr/mempool' ? pool : undefined) }), open(at, { feeds: (u) => (u.pathname === '/api/xmr/mempool' ? of({ tx_count: null, pool_list: 'unavailable', recent_txs: null }) : undefined) })]);
+    await depth(page, '2500 tx');
+    pool = of({ tx_count: null, pool_complete: false });
+    await depth(page, '— tx');
+    pool = of({ tx_count: 3 });
+    await depth(page, '3 tx');
+    for (let i = 0; i < 2; i++) await until(none.waitForResponse('**/api/xmr/mempool')); // before the first of them it is a dash anyhow
+    await depth(none, '— tx');
+    R.ok(!off.length, 'the depth in the fee auction is what the route knows of the pool: a part, a number in doubt, all of it, or nothing', `not seen: ${off.join(', ')}`);
+    await Promise.all([page, none].map((p) => p.context().close()));
+  }
 
   const marks = (page) => page.$$eval('.stage :is(.lab, .dmk)', (all) => all.filter((e) => e.checkVisibility()).map((e) => { const b = e.getBoundingClientRect(), s = e.closest('.stage').getBoundingClientRect(); return [e.textContent, Math.round(b.x - s.x), Math.round(b.y - s.y)]; }));
   // the still is as high as the stage at 1440 px, and as wide at 1760
@@ -474,8 +543,8 @@ const frame = async () => {
     await calm.context().close();
     const is = await page.evaluate(() => ({ text: document.querySelector('.v7').innerText.replace(/\s+/g, ' '), chips: document.querySelector('.chips').innerText, drawings: [...document.querySelectorAll('.cv')].map((e) => getComputedStyle(e, '::before').content.length > 20 && getComputedStyle(e, '::before').content.includes(e.getAttribute('aria-label').slice(0, 20))), img: document.querySelector('.live img')?.naturalWidth, list: document.querySelectorAll('.more21 a').length, hidden: [...document.querySelectorAll('.v7 :is(h1, h2, p, b, span, a, button)')].filter((e) => e.textContent.trim() && !e.closest('.sr-only, .lab, .dmk, .spots') && !e.checkVisibility({ opacityProperty: true, visibilityProperty: true })).map((e) => e.outerHTML.slice(0, 80)) }));
     R.ok(is.img > 700 && is.list === 21 && !is.hidden.length && /still picture/i.test(is.chips) && is.drawings.join() === 'true,true,true' && ['One of these 16 is yours.', 'No guess yet', 'Cast again', 'Why the choice matters', 'The curve in the wallet'].every((t) => is.text.includes(t)), `${width} px, without a script: the still and its chip, the card, the parts below with a description for each drawing, and the 21 are there`, `${is.img} · ${is.chips} · ${is.drawings} · ${is.list} · ${is.hidden.slice(0, 3).join(' ')}`);
-    const added = await page.evaluate(() => ['.dock', '.chip.here'].map((q) => getComputedStyle(document.querySelector(q), '::after').content));
-    R.ok(/need JavaScript/.test(added[0]) && /when this page was built/.test(added[1]), `${width} px, without a script: it says that the controls need one, and where the figures come from`, added.join(' · '));
+    const added = await page.evaluate(() => ['.dock', '.d-say', '.chip.here'].map((q) => getComputedStyle(document.querySelector(q), '::after').content));
+    R.ok(/need JavaScript/.test(added[0]) && /nothing here answers/.test(added[1]) && /when this page was built/.test(added[2]), `${width} px, without a script: the dock and the card say that nothing answers, and the chip where the figures come from`, added.join(' · '));
     const bad = await badly(page);
     R.ok(!bad.length, `${width} px, without a script: no text is under 12 px, and nothing stands out to the side`, bad.slice(0, 5).join('\n     '));
     await page.context().close();
