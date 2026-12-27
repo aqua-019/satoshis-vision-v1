@@ -100,7 +100,7 @@ const Sixteen = React.memo(function Sixteen({ s, turn, going }: { s: number; tur
   return (
     <Part
       title={<>Sixteen coins, <em>one is real</em></>}
-      text="An observer sees sixteen ages and names the one that the coat covers worst. Blue is how old real coins are, gold how old the decoys are. Nobody can see the blue curve: it is an estimate, shaped so that both published results come out. An age counts from the moment when the coin can be spent."
+      text="An observer sees sixteen ages and names the one that the coat covers worst. Blue is how old real coins are, gold how old the decoys are. Nobody can see the real ages: blue is an estimate, shaped so that both published results come out. An age counts from the moment when the coin can be spent."
       side={<div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}><Btn onClick={() => draw({ seed: seed + 1, asked: turn })}>Another sixteen</Btn><WorkedOut /></div>}
     >
       <div className="two3">

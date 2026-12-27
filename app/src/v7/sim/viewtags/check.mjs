@@ -31,11 +31,11 @@ export default async function check({ R, open, load, mock, until, ready }) {
   }
   const wrong = says.findIndex((s, i) => s !== should[i]);
   R.ok(wrong < 0 && [0, 1, 5].every((n) => byChance.includes(n)), `the card is right on ${NIGHTS} nights, with none, one, five and up to ${Math.max(...byChance)} that fit by chance`, `night ${wrong + 1}: ${says[wrong]}\n     ${should[wrong]}`);
-  const big = await page.$$eval('.big3 b', (all) => all.map((e) => e.textContent).join(' and '));
-  R.ok(big === `${nf(2048)} and ${due.filter(Boolean).length}`, `below it says that ${big} of 2,048 have to be opened, without the byte and with it`);
+  const big = await page.$$eval('.big3', (all) => all.map((e) => [...e.children].map((x) => x.textContent).join(' ')).join(', and '));
+  R.ok(big === `${nf(2048)} of 2,048 without the byte, and ${due.filter(Boolean).length} of 2,048 with it. One in 256 has the right byte by chance`, `below it says how many have to be opened: “${big}”`);
   await page.context().close();
 
-  // the picture: another night lies elsewhere on the water, and without the byte nobody knows which boat is yours
+  // the picture: on another night your boat lies elsewhere, and without the byte nobody knows which one is yours
   const live = await open({ pace: 100 }), where = () => live.evaluate(() => { const e = document.querySelector('.stage .lab'); return e?.checkVisibility() ? e.getBoundingClientRect().x + 15 : null; });
   /** Nothing in this picture is green but the light over your boat: so many points of it are to be seen, and the middle one is there. */
   const green = () => live.evaluate(() => {
@@ -52,7 +52,7 @@ export default async function check({ R, open, load, mock, until, ready }) {
   await until(live.waitForFunction((x) => Math.abs(document.querySelector('.stage .lab').getBoundingClientRect().x + 15 - x) > 40, from, { timeout: 30_000 }));
   let to = await where(), now = await green();
   for (let i = 0; i < 60 && !(now.n > 100 && Math.abs(now.x - to) < 40); i++) { await live.waitForTimeout(150); to = await where(); now = await green(); }
-  R.ok(from !== null && to !== null && Math.abs(to - from) > 40 && Math.abs(now.x - to) < 40, `“Another night” lays out other boats: yours has its name elsewhere (at ${Math.round(from)} px, then at ${Math.round(to)}), and its green light is there, too (at ${Math.round(now.x)})`);
+  R.ok(from !== null && to !== null && Math.abs(to - from) > 40 && Math.abs(now.x - to) < 40, `“Another night”: your boat lies elsewhere, its name at ${Math.round(from)} px and then at ${Math.round(to)}, and its green light goes with it (at ${Math.round(now.x)})`);
   const lit = now.n;
   await live.getByRole('button', { name: 'Without it' }).click();
   let left = lit;

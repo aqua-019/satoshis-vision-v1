@@ -79,16 +79,22 @@ function useGuesses(): Guesses | null {
 }
 
 const NONE = new Array<boolean>(PAYMENTS).fill(false);
-/** Every fifth column has its number. The last one holds all that are longer still. */
-const NAMES = Array.from({ length: LONGEST }, (_, i) => (i === 0 ? "1 hop" : i === LONGEST - 1 ? `${LONGEST}+` : (i + 1) % 5 === 0 && i < LONGEST - 2 ? String(i + 1) : ""));
+/** Every fifth column has its number, and the last one holds all that are longer still. The one beside it has a number only where there is room for both. */
+const names = (wide: boolean) => Array.from({ length: LONGEST }, (_, i) => (i === 0 ? "1 hop" : i === LONGEST - 1 ? `${LONGEST}+` : (i + 1) % 5 === 0 && (wide || i < LONGEST - 2) ? String(i + 1) : ""));
+const WIDE = "(min-width: 1100px)";
+const onWide = (tell: () => void) => {
+  const m = matchMedia(WIDE);
+  m.addEventListener("change", tell);
+  return () => m.removeEventListener("change", tell);
+};
 
 function Below() {
-  const all = useGuesses(), mean = 100 / rule.tells;
+  const all = useGuesses(), mean = 100 / rule.tells, wide = React.useSyncExternalStore(onWide, () => matchMedia(WIDE).matches, () => true);
   return (
     <>
       <Part
         title={<>Does the listener <em>guess right?</em></>} side={<WorkedOut />}
-        text={`A made-up network of ${COMPUTERS} computers, and ${LISTEN} of them listen. A thousand payments each way. A grain lights up when their first guess is the sender. With a stem that is almost only when the sender hands it straight to one of them.`}
+        text={`A made-up network of ${COMPUTERS} computers, and ${LISTEN} of them listen. A thousand payments each way. A grain lights up when their first guess is the sender. With a stem, that happens almost only when the sender hands it straight to one of them.`}
       >
         <div className="two3">
           <Given on={all?.flood}>of {nf(PAYMENTS)} given away when the sender tells everybody at once</Given>
@@ -100,7 +106,7 @@ function Below() {
         text={<>{nf(STEMS)} stems, a grain each. The first hop is certain, because <a href={own.href}>a sender always passes it on</a>. One in five blooms right after it, and one in ten goes on past the tenth. Should one get stuck, an alarm goes off after {rule.alarm} seconds on average, and the payment is told to everybody.</>}
       >
         {all ? (
-          <Grains counts={all.long} names={NAMES} color="#A98CF5" top="#EDE4FF" mark={[mean - 1, `average ${mean}`]} label={`Histogram of ${nf(STEMS)} simulated stem lengths, from one hop to ${LONGEST} and more. One hop is the most common, ${mean} the average.`} />
+          <Grains counts={all.long} names={names(wide)} color="#A98CF5" top="#EDE4FF" mark={[mean - 1, `average ${mean}`]} label={`Histogram of ${nf(STEMS)} simulated stem lengths, from one hop to ${LONGEST} and more. One hop is the most common, ${mean} the average.`} />
         ) : <div className="cv" style={{ height: 300 }} role="img" aria-label={`A histogram of ${nf(STEMS)} stem lengths. It is being worked out.`} />}
       </Part>
     </>

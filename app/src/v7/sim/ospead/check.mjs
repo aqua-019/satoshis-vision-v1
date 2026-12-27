@@ -70,12 +70,14 @@ export default async function check({ R, open, load, until, ready }) {
   // asked for while the cut is still on its way: the answer waits until it has come to rest, and is read out once and as a whole
   await page.evaluate(async () => {
     const p = document.querySelector('.two3 p'), all = window.__said = [];
-    new MutationObserver(() => { if (p.getAttribute('aria-live') === 'polite' && p.textContent !== all.at(-1)) all.push(p.textContent); }).observe(p, { attributes: true, childList: true, characterData: true, subtree: true });
+    // a reader speaks what is new in the text, and not that it may speak now
+    new MutationObserver(() => { if (p.getAttribute('aria-live') === 'polite' && p.textContent !== all.at(-1)) all.push(p.textContent); }).observe(p, { childList: true, characterData: true, subtree: true });
     document.querySelector('.dock .btn.pri').click();
     await new Promise(requestAnimationFrame);
     [...document.querySelectorAll('button')].find((e) => e.textContent === 'Another sixteen').click();
   });
   await until(page.waitForFunction(() => document.querySelector('.dock input').value === '100' && window.__said.length, null, { timeout: 20_000 }));
+  await page.waitForTimeout(700);
   const once = await page.evaluate(() => [...window.__said, `atomic: ${document.querySelector('.two3 p').getAttribute('aria-atomic')}`]), last = answer(T.FIRST + seeds.length, T.cut(1), OS.NW);
   R.ok(once.join('|') === `${last}|atomic: true`, 'one that is asked for on the way is read out once, as a whole, when the cut has come to rest', `${once.join(' | ')}\n     ${last}`);
 
@@ -114,12 +116,14 @@ export default async function check({ R, open, load, until, ready }) {
   const hears = await calm.evaluate(() => window.__ear.slice(1));
   R.ok(hears.length === 1 && hears[0].endsWith(' Right in 7.6 of 100 rings, as if only 13.2 coins stood there. The picture stands still and shows today’s cut.'), 'with reduced motion, too, the ear hears the outcome once', hears.join(' | '));
   for (const x of [0, 1, 29, 30, 84, 85, 99, 100]) {
+    const ear = `${words(x / 100)}<p>Right in ${best[x].toFixed(1)} of 100 rings, as if only ${(100 / best[x]).toFixed(1)} coins stood there.</p>`;
     await calm.locator('.dock input').fill(String(x));
-    cards.push(await calm.evaluate(() => [document.querySelector('.d-say > [aria-hidden]').innerHTML, document.querySelector('.d-sc').textContent, document.querySelector('.dock input').getAttribute('aria-valuetext'), document.querySelector('.big3 b').textContent].join(' · ')));
-    theirs.push([words(x / 100), `Right in ${best[x].toFixed(1)} of 100 · as if only ${(100 / best[x]).toFixed(1)} stood there`, x === 0 ? 'as today' : x === 100 ? 'the new one' : `${x}%`, T.thousand(T.cut(x / 100)).filter(Boolean).length].join(' · '));
+    await until(calm.waitForFunction((ear) => document.querySelector('.d-say > .sr-only').innerHTML === ear, ear, { timeout: 3000 }));
+    cards.push(await calm.evaluate(() => [document.querySelector('.d-say > [aria-hidden]').innerHTML, document.querySelector('.d-sc').textContent, document.querySelector('.dock input').getAttribute('aria-valuetext'), document.querySelector('.big3 b').textContent, document.querySelector('.d-say > .sr-only').innerHTML].join(' · ')));
+    theirs.push([words(x / 100), `Right in ${best[x].toFixed(1)} of 100 · as if only ${(100 / best[x]).toFixed(1)} stood there`, x === 0 ? 'as today' : x === 100 ? 'the new one' : `${x}%`, T.thousand(T.cut(x / 100)).filter(Boolean).length, ear].join(' · '));
   }
   const odd = cards.findIndex((c, i) => c !== theirs[i]);
-  R.ok(odd < 0 && new Set(theirs.map((c) => c.slice(0, 20))).size === 3, `at ${cards.length} cuts the card has the mockup's words, all three of them, and with the slider and the thousand the figures of this very cut`, `${cards[odd]}\n     ${theirs[odd]}`);
+  R.ok(odd < 0 && new Set(theirs.map((c) => c.slice(0, 20))).size === 3, `at ${cards.length} cuts the card has the mockup's words, all three of them, to be seen and to be heard, and with the slider and the thousand the figures of this very cut`, `${cards[odd]}\n     ${theirs[odd]}`);
   await calm.context().close();
 
   // on a processor six times slower, there and back and there. What else runs on this computer only adds time, so the quickest way counts
