@@ -44,8 +44,6 @@
     { "source": "/api/xmr/:path*", "destination": "/api/xmr?_p=:path*" },
     { "source": "/live/mempool/tx/:txid", "destination": "/live/mempool/index.html" },
     { "source": "/learn/journey", "destination": "/learn/index.html" },
-    { "source": "/monero/overview", "destination": "/monero/index.html" },
-    { "source": "/try-it", "has": [{ "type": "query", "key": "p", "value": "one" }], "destination": "/try/one.html" },
-    { "source": "/try-it", "destination": "/try/all.html" }
+    { "source": "/monero/overview", "destination": "/monero/index.html" }
   ]
 }
