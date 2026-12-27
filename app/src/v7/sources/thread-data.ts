@@ -146,15 +146,16 @@ export function broke(t: Thread, now: number, under?: EndId): string {
 
 /* ── the trips of a day ─────────────────────────────────────────────────── */
 
-/** The jobs of vercel.json by their address. One that is not here has its address for a name. */
+/** The jobs of vercel.json by the last word of their address, which no page asks. One that is not here has its address for a name. */
 const JOBS: Record<string, [name: string, c: string]> = {
-  "/api/cron/record": ["Blocks of the chain", "#8CFFB8"],
-  "/api/cron/poolclaims": ["Claims of the pools", "#FF9A4A"],
-  "/api/cron/releases": ["Changes to this site", "#6FE8C4"],
-  "/api/cron/x": ["Posts of the developers", "#F5EFE6"],
-  "/api/cron/codebase": ["Monero’s own code", "#7FE8D0"],
-  "/api/cron/upgrade": ["Facts on the upgrade", "#B99BFF"],
+  record: ["Blocks of the chain", "#8CFFB8"],
+  poolclaims: ["Claims of the pools", "#FF9A4A"],
+  releases: ["Changes to this site", "#6FE8C4"],
+  x: ["Posts of the developers", "#F5EFE6"],
+  codebase: ["Monero’s own code", "#7FE8D0"],
+  upgrade: ["Facts on the upgrade", "#B99BFF"],
 };
+const word = (path: string) => path.slice(path.lastIndexOf("/") + 1);
 export interface Job { path: string; name: string; c: string; hours: number[]; minutes: number[]; trips: number; pace: string }
 
 /** Which of the n minutes or hours a field of a schedule names: all, a step, a range, or a list of these. */
@@ -165,11 +166,11 @@ const named = (field: string, n: number): number[] => Array.from({ length: n }, 
 
 /** The jobs that run every day, the busiest first. */
 export function jobsOf(crons: readonly { path: string; schedule: string }[]): Job[] {
-  const known = Object.keys(JOBS), place = (path: string) => (known.indexOf(path) + 1 || known.length + 1);
+  const known = Object.keys(JOBS), place = (path: string) => (known.indexOf(word(path)) + 1 || known.length + 1);
   return crons.flatMap(({ path, schedule }) => {
     const [m, h, ...day] = schedule.trim().split(/\s+/), minutes = named(m, 60), hours = named(h, 24), n = minutes.length, trips = n * hours.length;
     if (day.some((x) => x !== "*") || !trips) return [];
-    const [name, c] = JOBS[path] ?? [path, "#9FE8FF"], even = minutes.every((x, i) => !i || x - minutes[i - 1] === 60 / n);
+    const [name, c] = JOBS[word(path)] ?? [path, "#9FE8FF"], even = minutes.every((x, i) => !i || x - minutes[i - 1] === 60 / n);
     const pace = hours.length < 24 ? (trips === 1 ? "once a day" : `${trips} times a day`) : n === 60 ? "every minute" : n === 1 ? "every hour" : even ? `every ${60 / n} minutes` : `${n} times an hour`;
     return [{ path, name, c, hours, minutes, trips, pace }];
   }).sort((a, b) => b.trips - a.trips || place(a.path) - place(b.path));
