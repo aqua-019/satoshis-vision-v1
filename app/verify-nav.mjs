@@ -1085,18 +1085,21 @@ part('§18 · the bar of the phone', async ({ tab, same, ok }) => {
   same(edge, [[5, 0], [0, 5]], 'up to 900 px the words are in the bar, and from 901 in the header');
 
   // the row follows a reader who does not load an address, but goes on by the door, by a word of the bar and with Back
-  const goes = await tab('/monero', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }), lost = [];
+  const goes = await tab(Routes.FUTURE, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }), lost = [];
   const follows = async (how, { l, p }) => {
-    const there = await soft(goes.waitForFunction(([l, p]) => { const a = document.querySelector('.n-row [aria-current="page"]'), b = a?.getBoundingClientRect(); return location.pathname === p && a?.textContent === l && b.left >= 0 && b.right <= innerWidth; }, [l, p], { timeout: 4000 }));
+    const there = await soft(goes.waitForFunction(([l, p]) => { const a = document.querySelector('.n-row [aria-current="page"]'), b = a?.getBoundingClientRect(); return location.pathname + location.search === p && a?.textContent === l && b.left >= 0 && b.right <= innerWidth; }, [l, p], { timeout: 4000 }));
     if (!there) lost.push(`${how} ${l}: ${await goes.evaluate(() => { const a = document.querySelector('.n-row [aria-current="page"]'), b = a?.getBoundingClientRect(); return `${a?.textContent} at ${Math.round(b?.left)} to ${Math.round(b?.right)}`; })}`);
   };
-  const learn = pagesOf(word('learn')), take = pagesOf(NAV_IA.at(-1))[0];
+  const [updates, learn, [take]] = ['updates', 'learn', NAV_IA.at(-1).key].map((k) => pagesOf(word(k)));
+  for (const x of updates.slice(1)) { await goes.locator('.n-next').tap(); await follows('the door to', x); } // the protocols, one address but for what follows the "?"
+  await goes.locator(`.n-bar a[href="${learn[0].p}"]`).tap();
+  await follows('the bar to', learn[0]);
   for (const x of learn.slice(1)) { await goes.locator('.n-next').tap(); await follows('the door to', x); }
   await goes.locator('.n-bar a').last().tap();
   await follows('the bar to', take);
   await goes.goBack();
   await follows('Back to', learn.at(-1));
-  ok(learn.length > 7 && lost.length === 0, `by the door through the ${learn.length} pages of Learn, by the bar to ${take.l} and with Back: the open page is in view in the row each time`, lost.join('; '));
+  ok(learn.length > 7 && updates.length > 6 && lost.length === 0, `by the door through the ${updates.length} pages of Updates and the ${learn.length} of Learn, by the bar to ${learn[0].l} and ${take.l}, and with Back: the open page is in view in the row each time`, lost.join('; '));
 
   // the page is held by its place in the window, and what stays there must not push it on
   const page = await tab('/monero/attacks', { viewport: { width: 390, height: 844 } });

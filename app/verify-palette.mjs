@@ -214,21 +214,20 @@ const parts = [
     await page.evaluate((id) => { document.body.dataset.test = id; }, ID);
     got.push(await kept(ID));
     await page.evaluate(() => { delete document.body.dataset.test; });
-    /** The caches and databases there are. A new one could hold anything, so none may come. */
-    const stores = () => page.evaluate(async () => [await caches.keys(), (await indexedDB.databases()).map((d) => d.name)]);
+    /** The caches and databases there are. The site needs none, and one could hold anything. */
+    const stores = () => page.evaluate(async () => [...await caches.keys(), ...(await indexedDB.databases()).map((d) => d.name)]);
     for (const take of [() => page.keyboard.press('Enter'), () => map(page).getByRole('button', { name: /^Payment or block/ }).click()]) {
       await page.goto(BASE + '/learn?k=v', { waitUntil: 'domcontentloaded' });
       await alive(page);
       await opened(page);
-      const before = JSON.stringify(await stores());
       const { more } = await asked(page, ` ${ID} `), tag = await map(page).locator('[role="status"] > :first-child').evaluate((e) => e.localName), typed = await kept(ID);
       // until the lookup was answered: what is written down late counts as well
       await Promise.all([page.waitForResponse((r) => r.url().toLowerCase().endsWith(`/${ID.toLowerCase()}`), { timeout: 20000 }).then((r) => r.finished()), take()]);
       await page.waitForFunction(() => location.pathname === '/live/mempool' && document.querySelector('[data-mm-heading]'), null, { timeout: 15000 }).catch(() => {});
-      got.push([more, tag, typed, await at(page), await page.evaluate(() => navigation.entries().slice(-2).map((e) => new URL(e.url).pathname + new URL(e.url).search)), await kept(ID), JSON.stringify(await stores()) === before]);
+      got.push([more, tag, typed, await at(page), await page.evaluate(() => navigation.entries().slice(-2).map((e) => new URL(e.url).pathname + new URL(e.url).search)), await kept(ID), await stores()]);
     }
-    const TAKEN = [[[`Payment or block ${ID.slice(0, 8)}… opens in the Mempool, and stays out of the address`]], 'button', [], '/live/mempool', ['/learn?k=v', '/live/mempool'], [], true];
-    same(got, [['body[data-test]'], TAKEN, TAKEN], 'an id of 64 characters opens in the Mempool, with Enter and with a press. It is in no address, no history entry, no store and no attribute, neither while it stands in the field nor afterwards, and no cache or database has come');
+    const TAKEN = [[[`Payment or block ${ID.slice(0, 8)}… opens in the Mempool, and stays out of the address`]], 'button', [], '/live/mempool', ['/learn?k=v', '/live/mempool'], [], []];
+    same(got, [['body[data-test]'], TAKEN, TAKEN], 'an id of 64 characters opens in the Mempool, with Enter and with a press. It is in no address, no history entry, no store and no attribute, neither while it stands in the field nor afterwards, and there is no cache and no database');
   }),
   part('§5 · the colours', DESK, null, async (page, { ctx, same, ok }) => {
     const theme = (page) => page.evaluate(() => document.documentElement.dataset.theme), KEY = 'xmri.theme';
@@ -266,8 +265,9 @@ const parts = [
     await page.route('**/assets/*.js', (r) => r.abort());
     await page.reload({ waitUntil: 'domcontentloaded' });
     same(await theme(page), 'phosphor', 'what was chosen stands after a reload before the site\'s script has run');
-    // by the word and not by the call, because a file can give the setter another name or hand it on
-    const files = readdirSync('src', { recursive: true }).filter((f) => /\.tsx?$/.test(f)).map((f) => [f, readFileSync(`src/${f}`, 'utf8').replace(/\/\*[^]*?\*\/|(?<!:)\/\/.*/g, '')]), from = (rx) => files.filter(([, code]) => rx.test(code)).map(([f]) => f).sort(), HOME = 'design/VisualContext.tsx';
+    // by the word and not by the call, because a file can give the setter another name or hand it on. In comments too: a pattern
+    // that takes those out takes code with them, from the first "/*" in a text on
+    const files = readdirSync('src', { recursive: true }).filter((f) => /\.tsx?$/.test(f)).map((f) => [f, readFileSync(`src/${f}`, 'utf8')]), from = (rx) => files.filter(([, code]) => rx.test(code)).map(([f]) => f).sort(), HOME = 'design/VisualContext.tsx';
     same([from(/\bsetTheme\b/), from(/setAttribute\(\s*["'`]data-theme|dataset\.theme\s*=[^=]/), from(/["'`]xmri\.theme/)], [[HOME, 'nav/AllPages.tsx'], [HOME], [HOME]], 'and nothing else offers a colour: beside the file that sets and stores it only the map knows the setter');
   }),
   part('§6 · on a phone', HAND, '/monero/attacks', async (page, { same, ok }) => {
