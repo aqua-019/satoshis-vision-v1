@@ -50,9 +50,13 @@ function seat(all: readonly number[], most: readonly number[]): number[] {
 /** A rush lasts 30 blocks, one hour, and you come after ten of them. After it as many come as usual. After five days nobody counts any more. */
 export const RUSH = 30, COME = 10, END = 3600;
 
+/** What costs the miner nothing: 300 kB, or what the last blocks took. If that is more, the room has grown already, and as many as usual fit in. */
+export const free = ({ by, now, taken }: Blocks): number => Math.max(FREE, taken, now * by);
+
 /** The hall when `n` payments come for each block of a rush, and you are one of them and pay the fee `pay`, 0 to 3. */
-export function hall(n: number, pay: number, { by, mix, now }: Blocks, fee: readonly number[]) {
-  const most = fee.map((f) => Math.floor(room(f, FREE) / by + 1e-6)), rush = crowd(n, mix), calm = crowd(now, mix), all = [...rush];
+export function hall(n: number, pay: number, blocks: Blocks, fee: readonly number[]) {
+  const { by, mix, now } = blocks, M = free(blocks), fit = (size: number) => Math.floor(size / by + 1e-6);
+  const most = fee.map((f) => fit(room(f, M))), rush = crowd(n, mix), calm = crowd(now, mix), all = [...rush];
   // one of them is yours, also where nobody else pays like you
   if (!all[pay]) { all[all.indexOf(Math.max(...all))]--; all[pay] = 1; }
   const sit = seat(all, most), out = all.map((k, l) => k - sit[l]), queue = [0, 0, 0, 0];
@@ -66,14 +70,16 @@ export function hall(n: number, pay: number, { by, mix, now }: Blocks, fee: read
     if (before <= 0) wait = b - COME + 1;
   }
 
-  const seats = Math.floor(FREE / by), sum = (list: number[]) => list.reduce((a, b) => a + b, 0), above = (list: number[]) => sum(list.slice(pay + 1));
+  const seats = fit(M), sum = (list: number[]) => list.reduce((a, b) => a + b, 0), above = (list: number[]) => sum(list.slice(pay + 1));
   const sits = sum(sit);
   return {
     n, seats, sit, out, sits, waits: sum(out), wait, more: Math.max(0, sits - seats),
+    /** Would the lowest fee get in as well? */
+    easy: n <= most[0],
     /** Does anybody pay more than you? */
     dearer: above(all) > 0,
     /** The room, in kB. */
-    kb: Math.round(Math.max(FREE, sits * by) / 1000),
+    kb: Math.round(Math.max(M, sits * by) / 1000),
     /** Your seat, counted from the front, or your place outside, and -9 where you are not. */
     me: wait === 1 ? above(sit) + Math.floor(sit[pay] * 0.45) : -9, mq: wait === 1 ? -9 : above(out) + Math.floor(out[pay] / 2),
   };
@@ -81,9 +87,9 @@ export function hall(n: number, pay: number, { by, mix, now }: Blocks, fee: read
 export type Hall = ReturnType<typeof hall>;
 
 /** What the card says. `nf` writes a number. */
-export function card({ n, seats, waits, wait, more, dearer }: Hall, nf: (n: number) => string): readonly [says: string, why: string] {
+export function card({ n, seats, waits, wait, more, easy, dearer }: Hall, nf: (n: number) => string): readonly [says: string, why: string] {
   const paid = more ? ` The fees have even paid for ${more === 1 ? "one more seat" : `${nf(more)} more seats`}.` : "";
-  if (!waits) return ["There is room for all.", `${n === 1 ? "1 payment wants" : `${nf(n)} payments want`} in, and there are ${nf(seats)} seats.${paid} The lowest fee gets one as fast as the highest.`];
+  if (!waits) return ["There is room for all.", `${n === 1 ? "1 payment wants" : `${nf(n)} payments want`} in, and there are ${nf(seats)} seats.${paid}${easy ? " The lowest fee gets one as fast as the highest." : ""}`];
   if (wait === 1) return ["You are in.", `The seats go to those who pay most. ${waits === 1 ? "1 is" : `${nf(waits)} are`} left outside for now.${paid}`];
   return [
     "You wait outside.",

@@ -49,23 +49,25 @@ export const kB = (says = ""): number | null => +(/^(?:about )?(\d+(?:\.\d+)?) k
 
 /** What the three days come to, in figures and in the words of the card. `gone` is the block from which on nobody waits. `often` is how many payments come in a minute, in words. */
 export function sum(blocks: readonly Block[], often: string) {
-  let largest = 0, longest = 0, lost = 0, gone = 0;
+  let largest = 0, longest = 0, lost = 0, gone = 0, peak = 0, full = 0;
   blocks.forEach((b, i) => {
-    largest = Math.max(largest, b.size); longest = Math.max(longest, b.wait); lost = Math.max(lost, b.lost);
+    largest = Math.max(largest, b.size); lost = Math.max(lost, b.lost);
+    if (b.wait > longest) { longest = b.wait; peak = i + 1; }
     if (b.wait >= WAITS) gone = i + 1;
+    if (!full && b.size >= penalty.most * CEILING) full = i + 1;
   });
-  const [before, end] = blocks.slice(-2), hours = Math.round(gone / HOUR);
+  const hours = (n: number) => (n < 1.5 * HOUR ? "an hour" : `${Math.round(n / HOUR)} hours`);
   const [says, why] = !gone
     ? largest > 1.1 * FREE
       ? ["The blocks grow with it.", `${often} payments a minute are more than ${bytes(FREE)} a block, and the fees pay for the room. Nobody has to wait.`]
       : ["It fits.", `${often} payments a minute go into blocks of the usual size. Nobody has to wait${largest > FREE ? "" : ", or to pay more"}.`]
     : gone < BLOCKS
-      ? ["The queue goes away.", `At first it is too much. The fees make it worth while to build larger blocks, and after ${hours < 2 ? "an hour" : `${hours} hours`} everybody gets in at once.`]
-      : end.wait < before.wait - 1e-6
-        ? ["The queue gets shorter.", "By now more payments go into a block than come. But after three days it is still there."]
-        : ["The queue gets longer.", end.size < penalty.most * CEILING
-          ? "At this fee it doesn’t pay to build a block that is much larger. The payments wait, or they pay more."
-          : `The blocks have grown to ${bytes(largest)}, and the rules allow no more so soon. The payments wait, whatever they pay.`];
+      ? ["The queue goes away.", `At first it is too much. The fees make it worth while to build larger blocks, and after ${hours(gone)} everybody gets in at once.`]
+      : peak < BLOCKS
+        ? ["The queue stays.", `It gets longer for ${hours(peak)}. Then more payments go into a block than come, but after three days it is still there.`]
+        : ["The queue gets longer.", full
+          ? `After ${hours(full)} the blocks have grown to ${bytes(largest)}, and the rules allow no more so soon. The payments wait, whatever they pay.`
+          : `At this fee it doesn’t pay to grow beyond ${bytes(largest)} in three days. The payments wait, or they pay more.`];
   return { largest, longest, lost, gone, says, why };
 }
 /** The blocks, and what they come to. */

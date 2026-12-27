@@ -11,7 +11,7 @@ import { simAddress } from "../list";
 import { Choice, Part, Slider, Source, WorkedOut, nf } from "../parts";
 import { FREE, room } from "../stressnet/rules";
 import { order, payment, rule } from "./facts";
-import { THEN, card, come, hall, part, read, time, usd, xmr, type Blocks } from "./hall";
+import { THEN, card, come, free, hall, part, read, time, usd, xmr, type Blocks } from "./hall";
 
 import.meta.glob("./stills/index.ts", { eager: true });
 
@@ -41,13 +41,15 @@ function useReadings() {
 export default function Auction() {
   const { blocks, fee, price, days } = useReadings(), { now, day, of, taken, mix } = blocks;
   const [{ at, pay }, put] = React.useState({ at: 0, pay: 0 }), set = useStage(), still = useStill();
-  const n = come(at, now), halls = React.useMemo(() => PAY.map((_, l) => hall(n, l, blocks, fee)), [n, blocks, fee]), is = halls[pay], past = at > 0 || pay > 0 || is.waits > 0;
+  const n = come(at, now), halls = React.useMemo(() => PAY.map((_, l) => hall(n, l, blocks, fee)), [n, blocks, fee]), is = halls[pay];
+  // the still picture shows the hall of that day. As many as today may be a few more or fewer, but not half as many more
+  const past = at > 0 || pay > 0 || Math.abs(n / THEN.now - 1) > 0.5;
   const cost = (l: number) => { const x = payment.bytes * fee[l]; return [xmr(x), usd(x * price)]; }, [says, why] = card(is, nf);
   React.useEffect(() => {
     const [s0, s1, s2, s3] = heap(is.sit), [w0, w1, w2, w3] = heap(is.out);
     set({ s0, s1, s2, s3, w0, w1, w2, w3, room: Math.max(is.seats, is.sits), me: is.me, mq: is.mq, pay });
   });
-  const kb = taken / 1000, free = nf(FREE / 1000), top = room(fee[3], FREE) / FREE - 1;
+  const kb = taken / 1000, always = nf(FREE / 1000), M = free(blocks), grown = taken > FREE, top = room(fee[3], M) / M - 1;
 
   return (
     <Frame
@@ -76,15 +78,15 @@ export default function Auction() {
       <Part
         title={<>How long <em>you wait</em></>}
         text={`${
-          halls.every((x) => x.wait === 1 && !x.waits) ? "It is as quiet as this, and everybody gets into the next block. Let more payments come and see who waits."
-            : `${at ? "A rush of one hour, and you come after 20 minutes of it." : "As many come for every block, and you are one of them."} A square is a block, and the full one is yours.`
-        } The highest fee is seated first, and of two equal ones the older.`}
+          halls.every((x) => x.wait === 1 && !x.waits) ? `${grown ? "The room has grown with the crowd" : "It is as quiet as this"}, and everybody gets into the next block. Let more payments come and see who waits.`
+            : "A rush of one hour, and you come after 20 minutes of it. A square is a block, and the full one is yours. The table does not count that the room grows when the crowd stays."
+        } The highest fee per byte is seated first, and of two equal ones the older.`}
         side={<WorkedOut />}
       >
         {halls.map(({ wait }, l) => <Row key={PAY[l]} l={l} on={l === pay} wait={wait} cost={cost(l)} />)}
         <p style={{ maxWidth: "80ch", marginTop: 10, fontSize: 14, color: "var(--mut)" }}>
           {[...new Set(days.map(([d]) => d))].map((d) => `${d ? `From ${date(d)}` : "Read today"}: ${and(days.filter((x) => x[0] === d).map((x) => x[1]))}. `)}
-          An ordinary payment has {nf(blocks.by)} bytes, so {nf(is.seats)} fit into {free} kB. Yours has one input and two outputs, and that makes {nf(payment.bytes)}.
+          An ordinary payment has {nf(blocks.by)} bytes, so {nf(is.seats)} fit into {nf(M / 1000)} kB. Yours has one input and two outputs, and that makes {nf(payment.bytes)}.
         </p>
       </Part>
       <Part
@@ -99,8 +101,8 @@ export default function Auction() {
           <div>
             <b className="fig">{kb < 0.5 ? "under 1" : nf(kb)} kB</b>
             <p>
-              {kb < FREE / 1000 ? `So much of the ${free} kB was taken` : `${free} kB cost the miner nothing, and so much was taken`} on average in {of === 1 ? "the last block" : day ? `the ${of} blocks up to ${date(day)}` : `the last ${of} blocks`}.{" "}
-              {kb < FREE / 2000 ? "Most of the time nobody has to bid" : kb < FREE / 1000 ? "On average there was room for more" : "Who wants a seat soon has to bid"}, and {part(mix[0])} chose the lowest fee.
+              So much {grown ? "" : `of the ${always} kB `}was taken on average in {of === 1 ? "the last block" : day ? `the ${of} blocks up to ${date(day)}` : `the last ${of} blocks`}.{" "}
+              {grown ? `Only ${always} kB are always free, so the room has grown with the crowd` : kb < FREE / 2000 ? "Most of the time nobody has to bid" : "On average there was room for all"}, and {part(mix[0])} chose the lowest fee.
             </p>
           </div>
           <div>

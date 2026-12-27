@@ -19,7 +19,7 @@ export default function Stressnet() {
   const [{ at, fee, next, turn }, put] = React.useState({ at: 46, fee: 1, next: false, turn: 0 });
   const size = useStanding("protocols")?.find((p) => p.id === "fcmp")?.figures.find((f) => f.id === "size"), larger = kB(size?.value);
   const big = next && larger !== null, kb = big ? larger : payment.kb, set = useStage(), still = useStill(), past = at !== 46 || fee !== 1 || big;
-  const often = nf(about(rate(at))), tick = React.useRef<(block: number) => void>(() => {});
+  const kinds = [`${payment.kb} kB`, size?.value], often = nf(about(rate(at))), tick = React.useRef<(block: number) => void>(() => {});
   const run = React.useMemo((): Run => { const blocks = storm(rate(at), kb, fee); return { blocks, all: sum(blocks, often) }; }, [at, kb, fee]), { all } = run, drawn = React.useDeferredValue(run);
   React.useEffect(() => set({ at, fee, kb, turn }));
   // whatever is changed, the three days begin again
@@ -31,7 +31,7 @@ export default function Stressnet() {
       onFrame={(v, place) => tick.current(v.moving ? Math.floor(place("hour")![0] * HOUR) : FIRST)}
       say={
         <>
-          <span className="sr-only">{often} payments a minute of {big ? size!.value : `${payment.kb} kB`}, at the fee {PAY[fee]}. </span>
+          <span className="sr-only">{often} payments a minute of {kinds[+big]}, at the fee {PAY[fee]}. </span>
           <b>{all.says}</b>
           <p>{all.why}</p>
           {still && past ? <p>The picture stands still and shows the first wind.</p> : null}
@@ -42,7 +42,7 @@ export default function Stressnet() {
         <>
           <Slider label="Payments a minute" min={0} max={100} at={at} says={often} move={(to) => blow({ at: to })} />
           <Choice label="What they pay" list={PAY} at={fee} pick={(i) => blow({ fee: i })} />
-          {larger === null ? null : <Choice label="What kind" list={[`Today, ${payment.kb} kB`, `FCMP++, ${size!.value}`]} at={+big} pick={(i) => blow({ next: i === 1 })} />}
+          {larger === null ? null : <Choice label="What kind" list={[`Today, ${kinds[0]}`, `FCMP++, ${kinds[1]}`]} at={+big} pick={(i) => blow({ next: i === 1 })} />}
         </>
       }
     >
@@ -53,7 +53,7 @@ export default function Stressnet() {
       >
         <Drawing
           height={320} data={drawn.all} by={(d) => d.days(drawn)}
-          says={`The blocks of three days, the largest with ${bytes(drawn.all.largest)}, and the queue: the longest wait is ${drawn.all.gone ? waits(drawn.all.longest) : "for the next block"}.`}
+          says={`Three days of blocks and of the queue. The largest block: ${bytes(drawn.all.largest)}. The longest wait: ${waits(drawn.all.longest)}.`}
         />
         <div className="three" style={{ marginTop: 28 }}>
           {[
@@ -68,7 +68,7 @@ export default function Stressnet() {
         text={`Up to the median of the last ${rules.blocks} blocks it costs nothing, and ${bytes(FREE)} are always free. Above that he loses a part of his ${REWARD} XMR, and at twice the median all of it. So a block only grows when the fees in it make up for the loss.`}
         side={
           <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 22px" }}>
-            <Source of={rules}>The rules</Source><Source of={penalty}>The loss</Source><Source of={payment}>{payment.kb} kB a payment</Source>
+            <Source of={rules}>The rules</Source><Source of={penalty}>The loss</Source><Source of={payment}>{kinds[0]} a payment</Source>
           </div>
         }
       >
