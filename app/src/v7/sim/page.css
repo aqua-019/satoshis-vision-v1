@@ -34,6 +34,9 @@
 /* the empty part of the dock lies over the picture, on a phone over all of it */
 .p-sim .stage .dock { pointer-events: none; }
 .p-sim .stage .dock > * { pointer-events: auto; }
+/* three places to choose from, or up to six as in Assembly line, go on in a second line where a phone has no room for them */
+.p-sim .dock .seg:has(> :nth-child(3)) { flex-wrap: wrap; }
+.p-sim .dock .seg > button { flex-grow: 1; }
 .p-sim .btn[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--hue); color: var(--hue2); }
 
 /* words that hang on the picture. The dark behind them is for the moments when it is bright there */
@@ -53,9 +56,10 @@
 .p-sim .spots button[data-on][data-off="left"]::after { transform: scaleX(-1); }
 .p-sim .play[data-past] .live { opacity: .3; }
 
-/* without a script nothing in the dock answers, and the figures come from the day on which the page was built */
+/* without a script nothing answers, neither in the picture nor in the dock, and the figures come from the day on which the page was built */
 @media (scripting: none) {
   .p-sim .stage .dock::after { content: "The controls need JavaScript"; padding: 6px 10px; border-radius: 7px; background: rgba(8, 8, 10, .78); font: 500 13px/1.4 var(--mono); color: var(--tx); }
+  .p-sim .d-say::after { content: "Without JavaScript nothing here answers."; display: block; }
   .p-sim .chip.here { display: inline-block; height: auto; padding-block: 6px; white-space: normal; line-height: 1.4; }
   .p-sim .chip.here::after { content: " or when this page was built"; }
 }
@@ -63,7 +67,7 @@
 /* the card that says what just happened */
 .p-sim .dcard { position: absolute; left: 28px; bottom: 98px; width: 330px; padding: 18px 20px; border-radius: 15px; background: rgba(8, 8, 10, .74); backdrop-filter: blur(10px); box-shadow: inset 0 0 0 1px var(--line2); }
 .p-sim .dcard b { font: italic 500 25px/1.12 var(--voice); }
-.p-sim .dcard p { margin-top: 7px; font-size: 15.5px; line-height: 1.45; color: var(--mut); }
+.p-sim .dcard p, .p-sim .d-say::after { margin-top: 7px; font-size: 15.5px; line-height: 1.45; color: var(--mut); }
 .p-sim .dcard .num { margin-top: 12px; padding-top: 11px; border-top: 1px solid var(--line); font-size: 13.5px; color: var(--mut); }
 .p-sim .dcard .num b { font: 500 15px/1 var(--mono); color: var(--tx); }
 

@@ -4,7 +4,7 @@ project: XMR.IRISH
 task_id: XMRIRISH-20261226-68
 branch: claude/nifty-lovelace-nf76y2
 base: v7
-status: in_progress
+status: blocked
 archived: false
 mode: normal
 outcome: "The wall of 21 simulators stands as approved, a simulator is a folder in one frame, and the first one in it is new: a night sea on which one light of sixteen is real."
@@ -139,21 +139,21 @@ Time tide:
 
 ## 5 · DONE-CRITERIA
 
-- [ ] `verify-stage` is green for `simulators`, `sim`, and with scripts blocked every word and every table of the pages is there, at 390 and 1,440 px.
-- [ ] A test answer with other values changes every live figure, and a silent feed leaves an em-dash and no wrong sentence. Fails when: one figure keeps the mockup's value.
-- [ ] Every fixed fact has a link, and a day or at least a year, and the gate counts them. Fails when: one has none.
-- [ ] The 34 files stand in `docs/v7-mockups/pages/`, `node docs/v7-mockups/pages/build.mjs` builds a page from them that opens at `#thermostat`, and `verify-future` finds nothing in them.
-- [ ] **A folder is enough.** A throwaway folder for `metronome` with a form, a scene, its sums and its limits shows up in the page, in `verify-p-sim`, in `verify-bundle` and in the script of the stills, and `git status` names nothing outside it. Without it the old one stands there again.
-- [ ] Each of the 21 opens from the wall and by its address, in the new frame, at 390 and 1,440 px, and the old twenty draw what they drew before.
-- [ ] A thousand casts of Time tide give ages whose median and quarters agree with the wallet's curve, within a twentieth. Guessing the newest one is right about as often as the page says.
-- [ ] With a fixed seed the cast is the mockup's: the real one is the ninth of sixteen.
-- [ ] Leaving a simulator stops it: no frame, no timer, no worker.
-- [ ] Every control works with the keyboard alone and by touch alone, and what it changes is read out. With reduced motion every state can still be reached.
-- [ ] The list of D stands in section 7, and L2 can tick it off without opening the old pages.
+- [x] `verify-stage` is green for `simulators`, `sim`, and with scripts blocked every word and every table of the pages is there, at 390 and 1,440 px.
+- [x] A test answer with other values changes every live figure, and a silent feed leaves an em-dash and no wrong sentence. Fails when: one figure keeps the mockup's value.
+- [x] Every fixed fact has a link, and a day or at least a year, and the gate counts them. Fails when: one has none.
+- [x] The 34 files stand in `docs/v7-mockups/pages/`, `node docs/v7-mockups/pages/build.mjs` builds a page from them that opens at `#thermostat`, and `verify-future` finds nothing in them.
+- [x] **A folder is enough.** A throwaway folder for `metronome` with a form, a scene, its sums and its limits shows up in the page, in `verify-p-sim`, in `verify-bundle` and in the script of the stills, and `git status` names nothing outside it. Without it the old one stands there again.
+- [x] Each of the 21 opens from the wall and by its address, in the new frame, at 390 and 1,440 px, and the old twenty draw what they drew before.
+- [x] A thousand casts of Time tide give ages whose median and quarters agree with the wallet's curve, within a twentieth. Guessing the newest one is right about as often as the page says.
+- [x] With a fixed seed the cast is the mockup's: the real one is the ninth of sixteen.
+- [x] Leaving a simulator stops it: no frame, no timer, no worker.
+- [x] Every control works with the keyboard alone and by touch alone, and what it changes is read out. With reduced motion every state can still be reached.
+- [x] The list of D stands in section 7, and L2 can tick it off without opening the old pages.
 - [ ] `git diff --name-only origin/v7...HEAD`, after the last merge, names nothing outside YOURS.
 - [ ] Each new or changed assertion was seen to fail once on a broken copy, listed in section 7, and each that went is named with its subject. The section 6 commands exit 0.
-- [ ] The `verify` skill was run on `/learn/simulators`, `/learn/sim?p=decoy`, `?p=fcmp`, `?p=skyline`, `?p=stressnet` and `?p=nonsense`, at 1,760, 1,440 and 390 px, with the steps in section 7.
-- [ ] `design-reviewer` compared every section and state with the mockup, still and moving, in Classic, with one look each at Indigo and Phosphor. `director-quality` re-judged the figures, the facts against their sources, and the list of D. Both in a fresh context. No finding of Medium or higher is left.
+- [x] The `verify` skill was run on `/learn/simulators`, `/learn/sim?p=decoy`, `?p=fcmp`, `?p=skyline`, `?p=stressnet` and `?p=nonsense`, at 1,760, 1,440 and 390 px, with the steps in section 7.
+- [x] `design-reviewer` compared every section and state with the mockup, still and moving, in Classic, with one look each at Indigo and Phosphor. `director-quality` re-judged the figures, the facts against their sources, and the list of D. Both in a fresh context. No finding of Medium or higher is left.
 - [ ] Section 7 is filled, with a `LOG-LINE:` and `NOTES:`, and `status:` is `done`.
 - [ ] The draft pull request into `v7` is open with Known limits in its text, the last commit is pushed, and CI is green on it.
 
@@ -173,29 +173,47 @@ Then, with the built site served as `verify-site.mjs` says, these one after the 
 
 ## 7 · REPORT
 
-STATUS: in progress
+STATUS: blocked, by one thing outside this branch: -54 is not in `v7`. Everything in section 3 is built, tested and reviewed.
+- What was seen on 27 Dec 2026 at 03:18 UTC, after three hours of looking every ten minutes: `origin/v7` stands at `559c6a8`, the last commit of -54 is `e80761f`, and `git merge-base --is-ancestor` of the two exits 1. Its pull request #288 is finished and green in CI, open, and a draft.
+- Why four boxes of section 5 cannot close before that: one compares this branch with `origin/v7` after the last merge, one needs section 6 after it, one needs this section as `done`, and the last one the draft, which section 4 allows only then.
+- What lifts it: Aqua merges #288. Then the status goes back to `in_progress`, `origin/v7` comes into this branch, section 6 runs, and the draft goes up.
 MODEL: the lead for the code, the gates and the pictures; `design-reviewer` and `director-quality` as judges, each on the model pinned for its seat in CLAUDE.md's lineup.
 EFFORT: the two seats as pinned. For the lead `printenv CLAUDE_EFFORT` prints `max`.
-GATE-TALLY: to follow
-REVIEW: to follow
+GATE-TALLY: evaluated 17 boxes, 4 open. All four wait for -54 in `v7`: what the branch changes after the last merge, section 6 after it, this section as `done`, and the draft. Section 6 is rehearsed in CI's browser on the tree with the whole of -54 in it, from its first line to its last, all exit 0 in one run of 18 minutes. The 39 browser gates that it leaves to CI exit 0 as well, `verify-mm-cells`, `verify-mm-insp` and `verify-mm-list` only when nothing else runs beside them. What was red on the way stands under REVIEW, and one step of `verify-contrast` that is not of these pages under NOTES. The run that counts comes after the last merge.
+REVIEW: two rounds, both in fresh contexts that did not build it. One re-judgment home for gates, code and figures: `director-quality`. For the look and the use: `design-reviewer`.
+- Round 1, five passes: 23 findings, 1 High, 13 Medium, 9 Low. The High and Medium ones are 11 different faults, all reproduced and repaired.
+- Round 2, two passes, only on the repairs: 6 findings, 5 Medium, 1 Low. The five are reproduced and repaired. The repairs of round 1 held.
+- None was dismissed, and none came back. What is Low stands under NOTES. **What was repaired after round 2 has been seen by its gates and by me, and by no second pair of eyes.**
+- The rehearsal of section 6 found two more after that. On a phone "Point at a screen" stands on the bright line round the one who looks at the wall, and had 3.35 to 1 in a quarter of the moments. `verify-stage` looks at one, and had met better ones. The words have a ground now, 8.84 at the lowest by the stricter measure that -54 brought in since, and the wall's gate has a line for it.
+- The other: the frame looked every 400 ms whether its picture had come, also in a tab that nobody sees, and `verify-perf` was red. It stops there now. The same look put back what had stood at the first render, so a simulator whose data come later could not be picked with the pointer where the picture stands still. The trial with `skyline` showed that, and `verify-p-sim` asks it now.
+- While waiting for -54 a fourth trial showed one more, in the dock on a phone. It is told below.
 SCENARIO-STATUS: none, normal mode
-LOOP LOG: to follow
+LOOP LOG: round 1: 23 (1 High, 13 Medium, 9 Low) · round 2: 6 (0, 5, 1) · no fingerprint twice
 
-*Base: `2903663fb3df9b7767c784abdd871e84dd9dc36f`, the branch of -54, with its later commits up to `39a44c4` merged in. to follow*
+*Base: `2903663fb3df9b7767c784abdd871e84dd9dc36f`, the branch of -54, with its later commits up to its last, `e80761f`, merged in. to follow*
 
 **How a simulator is added, for -71 to -77**
 
-1. Make `app/src/v7/sim/<p>/`, with the name that `?p=` has today. No other file changes. `decoy/` is the example, and the head of `sim/page.tsx` lists the files.
-2. `form.tsx` returns a `<Frame>`. `title` with its `<em>`, `wide` is the number that the mockup has before `ch`, `say` is the card, `score` the line below it, `dock` the controls, `over` the `<Label>`s, `spots` what can be picked in the picture, each with a name for the ear that says what it is, and the parts below are its children. It takes in `import.meta.glob("./stills/index.ts", { eager: true })`.
+1. Make `app/src/v7/sim/<p>/`, with the name that `?p=` has today. No other file changes. `decoy/` is the example, and the head of `sim/page.tsx` lists the files. Two more, for the gate alone, stand in step 9.
+2. `form.tsx` returns a `<Frame>`. `title` with its `<em>`, `wide` is the number that the mockup has before `ch`, `say` is the card, `score` the line below it, `dock` the controls, `over` the `<Label>`s (`style` takes the colour, the alignment and the size that the mockup writes into one, and a `span` in it is its small second line), `spots` what can be picked in the picture, each with a name for the ear that says what it is, and the parts below are its children. It takes in `import.meta.glob("./stills/index.ts", { eager: true })`.
 3. `scene.ts` is the mockup's, one to one, with `GX`, `stars`, `seg` and the others from `../gx`. `glide()` replaces what the mockup eases by a constant for each picture. `pow()` of what may be below zero becomes a product. More than 100,000 points go into a `*build` with a `yield` every 5,000: a `yield` draws no random number, so it changes nothing in the picture.
 4. The sums stand in a file without React, with `lcg` and `rng` from `../random`. Drawn in the same order, the random numbers are the mockup's, and so are its figures.
 5. In `facts.ts` every export has `href` and `day`, and a `<Source of={…}>` shows it. The gate counts them, and a source that is none of them is red.
-6. **After every button the card has other words, in every state of it,** if only for the ear (`sr-only`). A card that changes by itself gets `aloud={false}`, a figure that runs by itself goes into `running`. What the scene finds out by its own clock reaches the page as a place, read in `onFrame`. With a slider the words change within five steps of an arrow key.
+6. **After every button the card has other words, in every state of it,** if only for the ear (`sr-only`). A card that changes by itself gets `aloud={false}`, a figure that runs by itself goes into `running`. What the scene finds out or moves by its own clock reaches the page as a place, read in `onFrame`. Where the picture stands still there is no scene, so the page takes the last value at once. With a slider the words change within five steps of an arrow key.
 7. `Thousand` and `Grains` are there. The canvas of a drawing of your own lies `position: absolute` in a box of fixed height, or it grows with every frame. Its `aria-label` is what stands there without a script.
-8. `npm run build`, `node scripts/take-stills.mjs sim/<p>`, `npm run build`. Then `limits.json`, from what `npm run verify:bundle` prints.
-9. `node verify-p-sim.mjs <p>` asks the rest. **It compares yours with the mockup's:** the parts and the controls by name, and at least as many labels, drawings and sources. What only yours has to hold goes into a `check.mjs` in the folder, as `decoy/` has one. Where yours differs from the mockup on purpose, that file exports `has`, with the reason beside it. With live data it exports `feeds` as well, and a `mockup.json` holds the mockup's.
-10. **Where the picture stands still,** `useStill()` is true: with reduced motion, saved data or no WebGL2, and when the scene or the engine does not come. The frame has the chip and the rings. What else your picture would have shown, the card says.
-11. `verify-sims`, `verify-reduce` and `verify-chart-legibility` leave the old one out by themselves. What they held and yours loses, name it.
+8. `npm run build`, `node scripts/take-stills.mjs sim/<p>`, `npm run build`. Then `limits.json`, from what `npm run verify:bundle` prints. The stills are taken while no feed answers, so a picture of live data has to look right when it is empty. Those data go into `data` of the `<Frame>`, held by a `useMemo`, because a new object builds the scene again. What the reader changes in the shape itself goes the same way, as the mockup does with `App.S.upload` in View tags, Assembly line, Bloodhound and Balance: the old picture goes on until the new one is there, so a slider needs no wait of its own.
+9. `node verify-p-sim.mjs <p>` asks the rest. **It compares yours with the mockup's:** the parts and the controls by name, and at least as many labels, drawings and sources. Controls below the stage count too, a row of a table that can be picked among them: Jamtis, Carrot, the two-key chamber and the tailor have some. It works each one, and something there or on the card has to change. What only yours has to hold goes into a `check.mjs` in the folder, as `decoy/` has one. Where yours differs from the mockup on purpose, that file exports `has`, with the reason beside it, and the line of the gate prints what differs. With live data it exports `feeds` as well, which answers with the mockup's own values, and a `mockup.json` holds those of the scene.
+10. **Where the picture stands still,** `useStill()` is true: with reduced motion, saved data or no WebGL2, and when the scene or the engine does not come. The last two show a moment after the page is there. The frame has the chip and the rings. What else your picture would have shown, the card says.
+11. `verify-sims`, `verify-reduce` and `verify-chart-legibility` leave the old one out by themselves, and so does `verify-p-sim` with what it asks only of an old one: that FCMP++, Carrot, Seraphis and Jamtis say that there is no date yet, that the stress test leads to the Superstress hub, and that the depth in the fee auction is what the route knows of the pool. What of it still holds for yours goes into its `check.mjs`. What they held and yours loses, name it.
+
+**Tried with four folders, in throwaway copies.** `metronome`, as the handoff asks. `ospead`, the hardest of the twenty: a slider, a scene that moves its own value, a button below the stage and drawings of its own. `skyline`: live figures, here from a made-up feed, a chip of its own, and houses that are picked by their area. And `ringct`: a slider that builds the scene again, letters made of grains, six places to choose from, and labels that come and go with them.
+- The page, the gate, the limits and the script of the stills found each by themselves. Nothing outside its folder had changed, and without it the old one stands there again.
+- `ospead` passed all 16 lines of `verify-p-sim` at its first run, with 100.0 of 100 of the light in the same place. It showed one gap, that a `Label` took no `style`, and that is closed. Its first load is 107,553 bytes with its form, its scene 2,983.
+- `skyline` has 100.0 of 100, too, and with a silent feed an empty town and an em-dash. It showed a fault of the gate: that held the still, which is taken while no feed answers, against the picture of a feed that does. It is repaired, as is what the frame did with data that come later, and `skyline` passes all 16 lines.
+- `ringct` has 100.0 of 100 as well. It showed that six places to choose from stand out to the side of a phone, as in the mockup. Such a choice goes on in a second line now, and `ringct` passes all 16 lines.
+- I then went through the mockups of all twenty for what they take from its frame, its kit and its stylesheet for simulators. The frame, the parts, `src/stage` and `sim/page.css` have all of it, so no folder needs a stylesheet of its own. Only `.vh` is called `sr-only` here.
+- What the gate holds a picture against is steady for all 21: drawn three times, in two orders and alone, each mockup gives the same picture to 100.0 of 100, and 2.7 to 25.5 of 100 points are lit, where the gate allows 2 to 60.
+- With all 21 in folders, 18 of them copies of `metronome` and `ospead`, every limit holds. The second folder moves Time tide's first load by 900 bytes, because the shared parts get a file of their own, and each one after it by 40. The gate takes four minutes then.
 
 **Live figures:** none. Time tide is a model, and so is the wall.
 
@@ -203,11 +221,11 @@ LOOP LOG: to follow
 
 | | Before | Now | Scene, gzip | Stills |
 |---|---|---|---|---|
-| `/learn/simulators` | 108,954, a tab of `/learn` | 97,618 | 3,183 | 81,526 and 43,758 |
-| `/learn/sim` | 93,979 | 92,656 | | |
-| Time tide in it | | 105,540 with its form | 2,951 | 87,630 and 42,560 |
+| `/learn/simulators` | 108,954, a tab of `/learn` | 97,618 | 3,180 | 81,526 and 43,758 |
+| `/learn/sim` | 93,979 | 92,658 | | |
+| Time tide in it | | 105,643 with its form | 2,952 | 87,630 and 42,560 |
 
-**The page is counted as before,** without the script of the single simulator, because that is a second request, as it was on the old page. Whoever counts it in has 105,540 for Time tide: 90,911 are the site's own script, 1,745 the page, 4,107 the stage, 8,777 the frame, the parts and Time tide itself. That is 5,340 over the 100,200.
+**The page is counted as before,** without the script of the single simulator, because that is a second request, as it was on the old page. Whoever counts it in has 105,643 for Time tide: 90,911 are the site's own script, 1,747 the page, 4,106 the stage, 8,879 the frame, the parts and Time tide itself. That is 5,443 over the 100,200.
 
 **The list of D: what the old pages say and the new ones do not.** `M` = left out by the mockup.
 
@@ -261,14 +279,14 @@ LOOP LOG: to follow
 *The wall*
 - The shader of the mockup takes `pow()` of numbers below zero. Here they are squared by hand.
 - The zoom before a screen opens was for the film. A click opens the screen that is lit. A finger lights one up first and opens it with the second tap.
-- The dock lets a finger through to the screens behind it. "Point at a screen" has a stronger ink, for 4.5 to 1. Without a script it goes on: "or take one from the list below".
+- The dock lets a finger through to the screens behind it. "Point at a screen" has a stronger ink and a thin dark ground, for 4.5 to 1. Without a script it goes on: "or take one from the list below".
 - Where the picture stands still, no other screen can light up. A line goes round the one that the card names.
 
 *The frame*
 - The card is read out when it changes. The line of crumbs is there and hidden: the row of -55 says it.
 - The labels on the picture stand in full ink on a thin dark ground, because the sea behind them moves and has every brightness.
-- **Where the picture stands still** there is a chip "Still picture", the buoys have rings, and the card says that the picture shows the first cast. Every state can be reached, in words and rings. It is so, too, when the scene or the engine does not come.
-- A page for a simulator whose script did not come. Without a script a drawing is described in words, the dock says that the controls need JavaScript, and "Worked out in your browser" goes on with "or when this page was built".
+- **Where the picture stands still** there is a chip "Still picture", the buoys have rings, and the card says that the picture shows the first cast. Every state can be reached, in words and rings. It is so, too, without WebGL2, and when the scene or the engine does not come.
+- A page for a simulator whose script did not come. Without a script a drawing is described in words, the dock says that the controls need JavaScript, the card that nothing answers, and "Worked out in your browser" goes on with "or when this page was built".
 
 *Time tide*
 - `Cast again` does not show the next real one for a second, as the mockup does. The lines from the boat stand in the first picture already.
@@ -284,10 +302,10 @@ LOOP LOG: to follow
 
 | Gate | Fault → what turned red |
 |---|---|
-| `verify-p-simulators`, 28 lines | *what it says:* a word in a line of `protocol-meta.ts` · an address with another name · two simulators with each other's address · one digit of a colour · another title · the chip without "not live data" · a `console.error`. *Seen without a script:* the list shown by a script only · another screen lit on the still · a list 1,500 px wide · the dock with nothing but "Point at a screen". *In use:* the line always round Murmuration · a line in every picture that stands · no line where the scene does not come · a second canvas · the card always live · no click on the picture · the pointer takes the next screen · the focus picks nothing · Enter does nothing · nothing lights up under the pointer |
-| `verify-p-sim`, for each folder | the day of the fact gone · a drawing without a height · "Show me" off while the picture stands · the dock swallows keys · an interval that never ends · labels at 30% ink · a text of 11 px · the dock covered at 390 px · a `console.error` · the camera turned by .04 (picture 86.0, still 85.4 of 100) · another title of a part, two labels and a drawing less · a source that is no fact · no picture at 390 px, twice red · a slider that says nothing, while one whose words change with every third step passes · all 21 as copies of `decoy`: 20 wrong titles, 20 wrong pictures, 2 wrong chips · no folder at all: "0 in folders" |
+| `verify-p-simulators`, 29 lines | *what it says:* a word in a line of `protocol-meta.ts` · an address with another name · two simulators with each other's address · one digit of a colour · another title · the chip without "not live data" · a `console.error`. *Seen without a script:* the list shown by a script only · another screen lit on the still · a list 1,500 px wide · the dock with nothing but "Point at a screen". *In use:* the line always round Murmuration · a line in every picture that stands · no line where the scene does not come · a second canvas · the card always live · no click on the picture · the pointer takes the next screen · the focus picks nothing · Enter does nothing · nothing lights up under the pointer · the words in the dock without their ground (3.28 to 1) |
+| `verify-p-sim`, for each folder | the day of the fact gone · a drawing without a height · "Show me" off while the picture stands · the dock swallows keys · an interval that never ends · labels at 30% ink · a text of 11 px · the dock covered at 390 px · a `console.error` · the camera turned by .04 (picture 86.0, still 85.4 of 100), and once by .2 under live data (81.7 and 81.7) · another title of a part, two labels and a drawing less · a source that is no fact · no picture at 390 px, twice red · a slider that says nothing, while one whose words change with every third step passes · below the stage a dead button and a dead row, while working ones pass, the row that is picked already among them · a `has` with a number for a list · no scene at all: 7 lines red · all 21 as copies of `decoy`: 20 wrong titles, 20 wrong pictures, 2 wrong chips · no folder at all: "0 in folders" · on the picture that stands, the places of the first render, before the data were there |
 | `verify-p-sim`, Time tide's own | another cast · another seed · other words on the card · a wrong age · a count that is not set back · a link that leads elsewhere · no light for "Show me" · ages times 1.01 · the buoys called "from the left" · a wrong number for the real one · no ring at the edge |
-| `verify-p-sim`, the frame | `aria-live` off · a seed that is .001 off · easing by picture instead of time · a name that is not encoded · a name that every object has, `constructor` and two others · the page not at its top after a link · the chip gone · an interval that never ends · labels in the wrong unit · the chip not without a script · the words about controls and figures not without a script · a scene or an engine that does not come and nobody notices · no boundary round a simulator · another one as the first · the static page gone too early · a drawing without its words |
+| `verify-p-sim`, the frame | `aria-live` off · a seed that is .001 off · easing by picture instead of time · a name that is not encoded · a name that every object has, `constructor` and two others · the page not at its top after a link · the chip gone · an interval that never ends · labels in the wrong unit · the chip not without a script · the words about controls and figures not without a script · a scene or an engine that does not come and nobody notices · the same without WebGL2 · the card without its line where there is no script · no boundary round a simulator · another one as the first · the static page gone too early · a drawing without its words · six places to choose from without the second line · in the old ones: FCMP++ with a year instead of “no date set”, the stress test's link to another page, and a depth that counts the list and not the pool |
 | `verify-bundle` | the scene in the script of the form · a folder that the build does not know · no `limits.json` |
 | `verify-stage` | the scene fetched with reduced motion · a still 9,000 bytes heavier, in the folder of a simulator |
 | `verify-sims` | two names open the same one · the chip gone · a link that leads elsewhere · an old one that works 25 ms for each picture |
@@ -300,7 +318,7 @@ LOOP LOG: to follow
 - `verify-ground`, that the aurora does not shine through the stage and the panel of a simulator: a page in a folder has no aurora, so the row could not fail. It steps aside by name.
 - `verify-protocol` §9, the unknown `?p=`, steps aside. `verify-p-sim` asks it. `verify-explorer` only names the page in a comment.
 - `verify-vitals`, `/learn/sim`: **the time in which a machine without a graphics card draws the picture.** This browser draws it with the processor, and the main thread waits 60 to 130 ms for each one, on every page with a stage. With the drawing the row says 1,093 of 500 ms, without it 184. The limits are as they were, and what the page itself does is measured as before.
-- Not in the handoff, and quieter now without a red line: `verify-contrast` sees the old twenty only standing still in the new frame. `verify-degraded` and `verify-hydrate` asked `/learn/sim` when its script does not come: `verify-p-sim` asks it for the script of the simulator, and the script of the page itself is a matter of the ground, as for every page in a folder. `verify-future` §17 and §18 and the depth of the fee auction in `verify-allreal-dom` read the old files as before.
+- Not in the handoff, but -54's section 7 lists them for this session, and they step aside by name: `verify-contrast` §5 no longer sees the simulators in motion. For one with a folder `verify-p-sim` does it. For the old twenty I ran that very question once in a copy of the gate: each at four moments, at both widths and in three themes, 12,387 texts, none under 12 px and none too faint. `verify-degraded` and `verify-hydrate` asked `/learn/sim` when its script does not come: `verify-p-sim` asks it for the script of the simulator, and the script of the page itself is a matter of the ground, as for every page in a folder. Three questions still apply as long as an old one stands in the frame, so `verify-p-sim` asks them now: that the four of the upgrade say that there is no date yet, and that the stress test leads to the Superstress hub (`verify-future` §17 and §18), and that the depth in the fee auction is what the route knows of the pool (`verify-allreal-dom` E). That no page names a month for the upgrade `verify-future` asks of every address as before.
 
 **The `verify` skill,** on the built site, at 1,760, 1,440 and 390 px (there by touch), local `/api` at 501
 
@@ -308,13 +326,15 @@ LOOP LOG: to follow
 - `?p=decoy`: from the wall, at its top. "Show me", "Cast again", a buoy picked in the picture, the other way to pick: the card says each time what happened. Nothing stands out to the side. From the list on to Murmuration, whose own controls work, and back.
 - `?p=fcmp`, `?p=skyline`, `?p=stressnet`: the old ones in the new frame, whole. `?p=nonsense`: "There is no machine by that name. You asked for “nonsense”." and the wall with its 21 links.
 - After the first review, and again on the ground's next commit: the still wall by mouse and by touch, from 900 to 1,760 px, with motion switched on and off while it is open, in three themes. `?p=constructor`. "Show me" six times on a phone, with motion and without. Scene and engine blocked, each once. Scripts held back for a second: the static page stands until then. Both pages without a script.
+- After the second: Time tide without a script at the three widths, and without WebGL2 by its address, from the wall and by touch: the chip and the rings are there 0.9 seconds after loading, before anything is pressed.
+- After the rehearsal: the words in the dock of the wall at 390 px in the three themes, moving, still and without a script, at 1,440 px from the palette, and at 1,760 px. Time tide in a tab behind another: nothing of it runs there, and once it is in front its picture comes, or stands with the chip and the rings. A buoy picked, cast again: with motion, with reduced motion, and without WebGL2 at 1,440 and 390 px. The dock on a phone with six places, in the trial folder: each tapped in all three themes, the card follows, the page does not move to the side. Time tide's dock and card stand where they stood, at 390, 1,440 and 1,760 px.
 - The console had the 501 of the local server and a hint about the missing graphics card, and nothing else.
 
 DECISIONS:
-- **26 Dec 2026, for -63 and -68: the first load of a page with a moving picture may be up to 100,200 bytes gzip,** also where section 4 names less. Nothing had to stop for it. `/learn/simulators` has 97,618 and `/learn/sim` 92,656, so both keep the smaller number too.
+- **26 Dec 2026, for -63 and -68: the first load of a page with a moving picture may be up to 100,200 bytes gzip,** also where section 4 names less. Nothing had to stop for it. `/learn/simulators` has 97,618 and `/learn/sim` 92,658, so both keep the smaller number too.
 LEDGER-LINE: none.
 INFERRED:
-- **A folder may also have a `check.mjs`** for what only that simulator has to hold, and a `mockup.json`. Section 3 does not name them. Without them it is judged as well.
+- **A folder may also have a `check.mjs`** for what only that simulator has to hold, and a `mockup.json`. It may export `has`, for what differs from the mockup on purpose. Section 3 does not name them. Without them it is judged as well.
 - **Without a script every `?p=` shows Time tide,** because a static host has one file for each path. It was so before.
 - **The stage of a simulator is called `sim-<p>`,** and that of Time tide `sim`, because `verify-stage` looks for one with the name of the folder.
 - **"About as often as the page says":** the page says 67 and 929 of 1,000, with the seeds of the mockup. Thirty thousand other payments each way give 61.9 and 926.5. The gate allows three standard deviations.
@@ -323,7 +343,8 @@ DISCLOSED:
 - **`verify-stage.mjs` was changed.** YOURS does not name it, but its lines for `sim` were red. Two expressions: stills are looked for in the folders of the simulators, too.
 - **`verify-ground.mjs` was changed and put back.** The rows that I had written could not fail.
 - **`verify-sims` measures a simulator that is too slow a second time.** It was red once in some sixty measurements, at 42 pictures a second where 54 to 60 are usual.
-- **Seven files of the mockup were overwritten** by those of the archive, as ordered. The trial with the metronome ran in a second working tree, which is gone.
+- **Seven files of the mockup were overwritten** by those of the archive, as ordered. The three trials ran in copies outside the repo.
+- **The message of commit `98977e7` counts wrong.** Ten of the twenty mockups colour a label and two make one larger, not eleven and three. What the commit does is right.
 PR: to follow
 LOG-LINE: to follow
 NOTES, for L2:
@@ -331,15 +352,22 @@ NOTES, for L2:
 - **21 simulators as big as Time tide, with the wall and the frame, take 339 of the 600 kB** that all folders have together.
 - **On a phone the line "DEGRADED" lies over the first line of the headline** of every page with a stage, -54's page for a wrong address too. On the old pages it lies over the line above the headline.
 - When the script of a page in a folder does not come, the site's own error page stands there, with none of the words of the static page.
+- **`verify-contrast` can be red now and then, and the pages are not the reason.** Its step "panels that fail" makes the panels of `/live/network` throw while React still takes the static page over. With eight pages at once 22 of 660 then stayed static, and the step waits in vain. Without the throw 400 of 400 came alive, so no reader meets it. It would be gone if the panels threw only once the page is alive.
+- `verify-sims` hangs on neither npm nor CI, as before. That each of the old twenty opens and stops is held in CI by `verify-p-sim`. What Jamtis, Cuprate and Carrot do in particular is held by `verify-sims` alone, so whoever brings them has to run it, or to put it into the `check.mjs` of the folder.
 - `verify-contrast` §1 wants to know every dialog. No simulator of the mockup has one. If one ever does, it belongs into a file `opens.mjs`.
 - `src/nav/registries.d.mts` still names the old four groups. -55 takes the file away.
 - The tab says the name of the site for every `?p=`. -78 brings the titles.
-- **The ground cannot tell a page that its scene did not come.** So the frame and the wall ask for the engine as well, and see it fail. A scene that a graphics card refuses leaves the still without the chip. If `src/stage` gets a word for it, a few lines in both go.
+- **The ground does not tell a page that its scene did not come, or that there is no WebGL2.** So the frame and the wall ask for the engine as well, and see it fail, and the frame looks every 400 ms for `quiet()` until the picture moves. One `pose()` after `canvas()` has failed would do. A scene that a graphics card refuses leaves the still without the chip. If `src/stage` gets a word for it, a few lines in both go.
+- With a slow connection `?p=<id>` shows the static page of Time tide, then "loading simulator…" without a headline, then the simulator. The ground waits for the script of the page and not for that of the simulator in it.
+- The source of the tailor's fact, `rucknium.github.io`, is not among the hosts that this environment allows. Whoever brings `ospead` in cannot read it from here.
+- On the wall, without WebGL2, the line round the screen that the card names comes with the first pick and not before. The arrow keys go through the things in a picture by their number, so where two lie close one may step back a little.
 - Low findings of the reviews, not repaired:
   - The description of the histogram says that its top is near one day and that it ends at 12 years. It is a broad hill from 7 to 29 hours, and the oldest pick is 12.7 years old.
   - An unknown name is shown as it stands in the address, `two%20words`, and a long one can end within a sign. The old page showed `two words`.
   - The line "the still, and the card of the screen that is lit on it" does not look which screen is lit on the still. The comparison of `verify-stage` does.
   - A second "Show me" says nothing new.
+  - The ages go up to 12.69 years, as in the mockup. The wallet picks among RingCT outputs only, and those are younger. For an age under 20 minutes it takes one from the 30 minutes after that, where the page draws again.
+  - The head of `sim/page.tsx` does not name `check.mjs` and `mockup.json`.
   - On a phone the answer on the card lies below the bar with the tabs, and two to five of the sixteen buoys lie outside the picture. Both belong to 7.1.
   - The chip "Model, not live data" stands over Lighthouse, Thermostat and Auction, too, which read the live feed and show 0 when it is silent. It was so before. It is for the sessions that bring them.
 
