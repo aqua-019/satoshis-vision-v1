@@ -8,9 +8,8 @@
 .p-attacks .lede { margin-top: 18px; max-width: 25ch; }
 .p-attacks .note { font: 500 12px/1.35 var(--mono); letter-spacing: .02em; }
 
-/* the card of the crack that is in front. It is what the reader asked for, so it stays bright where no line can lead to its crack */
+/* the card of the crack that is in front */
 .p-attacks .pin { left: 28px; bottom: clamp(62px, 30vh - 166px, 104px); width: 282px; }
-.p-attacks .pin[data-off] { opacity: 1; }
 .p-attacks .pin.op { --pin: var(--open); }
 .p-attacks .pin .src { margin-top: 8px; font: 500 12px/1.4 var(--mono); color: var(--low); }
 .p-attacks .pin [data-on] { display: block; }
