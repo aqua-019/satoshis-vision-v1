@@ -48,8 +48,8 @@ const AT_REST = new Map<Row, React.CSSProperties>();
   for (const { p, front, top } of names) if (free.has(p)) AT_REST.set(p, { "--x": top[0].toFixed(4), "--y": top[1].toFixed(4), "--c": STATUS[answer(p, AT_FIRST.act)].color, opacity: front * (p.id === AT_FIRST.sel ? 1 : 0.82) } as React.CSSProperties);
 }
 
-/** How near to a mast a pointer has to be, in px: on land, and at sea or beside the globe. */
-const CLOSE = 7, SEA = 20;
+/** How near to the light of a mast a pointer has to be, in px: over land, and at sea or beside the globe. */
+const CLOSE = 4, SEA = 20;
 
 /** The point of the globe under a pointer, on a globe of size 1 and by its own ways; null beside it. The camera looks
     straight along Z, so at one depth the picture is flat, and two depths give the line on which the pointer is. */
@@ -126,28 +126,34 @@ export default function Legality() {
     hang();
   };
 
-  /** Which place somebody points at: the name under the pointer, or else whose land it is. Land without a row is nobody's,
-      and never its neighbour's. At sea it is the nearest mast. On land a mast counts only where it stands on land that is not
-      its own, as that of New York State does, because there is no other way to it. */
-  const near = (e: React.MouseEvent): number | null => {
-    const at = e.target as Element, name = at.closest<HTMLElement>(".gtag"), now = shown.current, whose = owner.current;
+  /** Whose land is whose, the scene knows. */
+  const scene = () => import("./scene").then((m) => { owner.current = m.whose; return m; });
+  const globe = () => top.current!.querySelector(".live")!.getBoundingClientRect();
+  /** Which place somebody points at. What is drawn over the globe comes first: the name under the pointer, or the light of a mast.
+      Then it is whose land lies there. Land without a row is nobody's, and never its neighbour's. At sea it is the nearest mast. */
+  const near = (e: React.MouseEvent, o = globe()): number | null => {
+    const at = e.target as Element, name = at.closest<HTMLElement>(".gtag"), now = shown.current;
     if (name && Number(name.style.opacity) > 0.25) return Number(name.dataset.place);
-    if (!now || !whose || !(name || at.closest(".live"))) return null;
-    const o = top.current!.querySelector(".live")!.getBoundingClientRect(), x = e.clientX - o.left, y = e.clientY - o.top;
-    const spot = under(x, y, ...now), land = spot && whose(spot);
-    let id = land || null, best = land === null ? SEA : CLOSE;
-    spots.current.forEach((s, i) => {
-      const dx = s.top[0] - s.foot[0], dy = s.top[1] - s.foot[1];
-      const f = Math.min(1, Math.max(0, ((x - s.foot[0]) * dx + (y - s.foot[1]) * dy) / (dx * dx + dy * dy || 1)));
+    if (!now || !(name || at.closest(".live"))) return null;
+    const x = e.clientX - o.left, y = e.clientY - o.top;
+    let id: number | null = null, best = SEA;
+    for (const s of spots.current) {
+      // the light of the one that is picked is longer
+      const dx = s.top[0] - s.foot[0], dy = s.top[1] - s.foot[1], end = s.id === sel ? 1.6 : 1;
+      const f = Math.min(end, Math.max(0, ((x - s.foot[0]) * dx + (y - s.foot[1]) * dy) / (dx * dx + dy * dy || 1)));
       const far = Math.hypot(x - s.foot[0] - f * dx, y - s.foot[1] - f * dy);
-      if (!s.front || far >= best) return;
-      const ground = land === null ? null : whose(sphere(PLACES[i].lon, PLACES[i].lat));
-      if (land === null || (ground !== null && ground !== s.id)) { best = far; id = s.id; }
-    });
-    return id;
+      if (s.front && far < best) { best = far; id = s.id; }
+    }
+    if (best < CLOSE) return id;
+    const spot = under(x, y, ...now), land = spot && owner.current?.(spot);
+    return land === null ? id : land || null;
   };
   const point = (e: React.PointerEvent) => { if (e.pointerType === "mouse") setHot(near(e)); };
-  const press = (e: React.MouseEvent) => { const id = near(e); if (id) pick(id); };
+  const press = (e: React.MouseEvent) => {
+    const o = globe(), go = () => { const id = near(e, o); if (id) pick(id); return id; };
+    // where only the still stands, nobody has fetched the scene, and the first press on the globe does
+    if (!go() && !owner.current && (e.target as Element).closest(".live")) scene().then(go, () => null);
+  };
   const fromList = (e: React.MouseEvent, id: number) => {
     if ((e.target as Element).closest("a")) return;
     pick(id);
@@ -157,7 +163,7 @@ export default function Legality() {
   return (
     <>
       <div ref={top} onPointerMove={point} onPointerLeave={() => setHot(null)} onClick={press} data-hot={hot ?? undefined}>
-        <Stage id="legality" scene={() => import("./scene").then((m) => { owner.current = m.whose; return m; })} onFrame={onFrame}>
+        <Stage id="legality" scene={scene} onFrame={onFrame}>
           <div className="crumb" />
           <h1 id="page-title" className="t">Where the light <em>is on.</em></h1>
           <p className="lede">Hardly anyone forbids you to own it. What they close is the shop.</p>

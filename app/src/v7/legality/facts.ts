@@ -101,7 +101,7 @@ export const PLACES: readonly Row[] = [
       { what: "CoinCodex on CoinSpot dropping it", day: "2020-08-31", url: "https://coincodex.com/article/9325/australian-exchanges-are-delisting-privacy-coins-as-they-succumb-to-regulatory-pressure/" },
     ] },
   { id: 10, name: "Russia", lon: 95, lat: 61, answers: "LRLRX", checked: "2026-12-26",
-    words: "Paying with crypto inside the country is forbidden since 2021, and companies that mine have to register. Since 17 November 2026 licensed dealers may sell ordinary buyers only Bitcoin, Ether and USDT. From 1 July 2027 every trade has to go through such a dealer.",
+    words: "Paying with crypto inside the country is forbidden since 2021, and companies that mine have to register. Since 17 November 2026 licensed dealers may sell ordinary buyers only Bitcoin, Ether and USDT. From 1 July 2027 two people may trade only through such a dealer.",
     rules: [
       { what: "Bank of Russia, what may be sold", day: "2026-11-17", url: "https://www.cbr.ru/eng/press/event/?id=32966" },
       { what: "Bank of Russia, trades between two people", day: "2027-07-01", url: "https://www.cbr.ru/Reception/TopicalMessage/Page/11929" },
