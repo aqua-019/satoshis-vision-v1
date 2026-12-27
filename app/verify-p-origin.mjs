@@ -6,13 +6,13 @@
    §3 the grains of the ice, counted in the scene that ships: 18 above the water to 82 below
    §4 the fixed facts, counted: each with its day, also in words, and its link; the upgrades against Monero's own table
    §5 the seven who took over, and nobody else
-   §6 the layout at 390, 1,440 and 1,760 px, on a sharp screen
+   §6 the layout at 390, 1,440 and 1,760 px, on a sharp screen, and the headline while its fonts are on the way
 
    Blind to: whether a source says what the page says of it, and whether the picture is beautiful. Origin
    has no live figure, so no answer of a feed is tried here.
 
    Run against the built site: npm run build, node scripts/serve-dist.mjs, node verify-p-origin.mjs */
-// ci-seconds: 24
+// ci-seconds: 27
 import { readdirSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { BASE, launchChromium } from './verify-lib.mjs';
@@ -87,6 +87,30 @@ async function walk(page) {
     if (how) lost.push(how);
   }
   return { all, lost };
+}
+
+/** Where the headline breaks at the three widths with both of its font files, with one of them, and with none: for a moment a reader has only one. */
+async function breaks(path) {
+  const seen = [];
+  for (const gone of ['none', '500', '600', '[56]00']) {
+    const ctx = await browser.newContext({ reducedMotion: 'reduce' }), page = await ctx.newPage();
+    await page.route('**/api/**', (r) => r.abort());
+    await page.route(new RegExp(`newsreader-italic-${gone}\\.`), (r) => r.abort());
+    await page.goto(BASE + path);
+    for (const width of [390, 1440, 1760]) {
+      await page.setViewportSize({ width, height: 900 });
+      seen.push(await page.evaluate(async () => {
+        const faces = [...document.fonts].filter((f) => f.family.replace(/\W/g, '') === 'Newsreader' && f.style === 'italic' && /^[56]00$/.test(f.weight)), words = [];
+        await Promise.allSettled(faces.map((f) => f.load()));
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        const walk = document.createTreeWalker(document.querySelector('h1#page-title'), NodeFilter.SHOW_TEXT);
+        for (let n; (n = walk.nextNode());) for (const m of n.nodeValue.matchAll(/\S+/g)) { const r = document.createRange(); r.setStart(n, m.index); r.setEnd(n, m.index + m[0].length); words.push([m[0], r.getBoundingClientRect().left]); }
+        return [faces.map((f) => f.status).join(), words.map(([t, x], i) => (!i ? t : x > words[i - 1][1] ? ` ${t}` : ` / ${t}`)).join('')];
+      }));
+    }
+    await ctx.close();
+  }
+  return { seen, had: seen.filter((_, i) => i % 3 === 0).map(([f]) => f).join(' · ') };
 }
 
 /** The reader goes on to another page, by a link as any page may have one. What was thrown until then stands in page.errors. */
@@ -233,6 +257,10 @@ try {
 
   /* ── §6 ── */
   R.group('§6 · the layout');
+  {
+    const { seen, had } = await breaks(PATH), want = 'The / unlikely / fork.', other = seen.map(([f, l], i) => [[390, 1440, 1760][i % 3], f, l]).filter(([, , l]) => l !== want);
+    R.ok(had === 'loaded,loaded · error,loaded · loaded,error · error,error' && !other.length, `at the three widths the headline breaks in the same places with both of its fonts, with either one and with none (${want})`, `${had} · ${JSON.stringify(other.slice(0, 3))}`);
+  }
   for (const width of [390, 1440, 1760]) {
     const { ctx, page } = await open({ width, height: width === 1760 ? 990 : undefined, sharp: 2 });
     if (width === 390) {

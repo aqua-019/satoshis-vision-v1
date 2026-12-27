@@ -2,7 +2,8 @@
 
 @layer page {
 .p-overview { --hue: #B99BFF; --hue2: #E6DBFF; }
-.p-overview h1.t { margin-top: 24px; max-width: 5.7em; }
+/* half way between its widest line, 4.1em, and the first that must not be, 5.6em. For a moment only one of its two fonts is there, and it must not break anew then */
+.p-overview h1.t { margin-top: 24px; max-width: 4.8em; }
 .p-overview .lede { margin-top: 18px; max-width: 19.2em; }
 .p-overview .who { left: 28px; top: 468px; width: 236px; }
 .p-overview .much { left: 45%; top: 26px; width: 236px; --pin: #FFC46B; }

@@ -2,7 +2,8 @@
 
 @layer page {
 .p-origin { --hue: #7FE3D0; --hue2: #D3FFF4; }
-.p-origin h1.t { margin-top: 24px; max-width: 4.56em; }
+/* half way between its widest line, 3em, and the first that must not be, 4.6em: so it breaks in the same places whichever font is showing */
+.p-origin h1.t { margin-top: 24px; max-width: 3.8em; }
 .p-origin .lede { margin-top: 18px; max-width: 18.55em; }
 .p-origin .told { margin: 4px 0 6px; font-size: 14px; line-height: 1.5; color: var(--mut); }
 .p-origin .above { left: 39%; top: 60px; width: 230px; --pin: #D9F1FF; }
