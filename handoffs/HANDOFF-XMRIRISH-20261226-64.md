@@ -228,8 +228,10 @@ DISCLOSED:
 - **Every gate and the whole first review had measured at one device pixel for each pixel of the page.** On a sharp screen the map of the bytes on Tech was twice as large as its box and ran out of the page. I found it afterwards, by hand. It is repaired, and all three gates measure their drawings at two device pixels now, as the second review did.
 - **Three sources could not be reached from here,** see part C below.
 - **Shared lines touched beyond the two gates that F names:** four lines of `verify-contrast-page.mjs`, see SCOPE SWEEP.
-- **A wrong number in a commit message:** `2be68ff` says 27 more assertions. In the code they are 29, and 37 more ran than before it, 169 in place of 132. Now it is 172.
-- **Changed after the second review, and seen by no reviewer:** the repairs of that round, one line of `verify-contrast-page.mjs` that moved up, the import of NOTES 10, and the line of the chapters, NOTES 12. The generator gives the same numbers as the stage's, compared over 340,000 of them, and the stills came out byte for byte the same. All gates of the three pages ran again after each.
+- **A wrong number in a commit message:** `2be68ff` says 27 more assertions. In the code they are 29, and 37 more ran than before it, 169 in place of 132. Now it is 175.
+- **A jump on Overview that both reviews and all my runs until then had missed.** A headline uses two font files. When the second came a moment after the first, Overview's went from four lines to three and back, and the page under it jumped by 43 px on a phone. `verify-stage` was red for it once, after many green runs. In 24 slow visits it came 4 times, after the repair in none of 48. Origin's headline stood less than 0.04 em away from the same, and has its room now, too. All three gates try the headline with both fonts, with either one and with none.
+- **The repairs of the second review began while two of its four reviewers still read.** They judged the last commit and the site as it was served, and saw none of it. In one of those repairs the first distance to the bar at the foot, 76 px, moved the page by 3 px at the first tap. I found that by tapping, before the commit. It is 68 px.
+- **Changed after the second review, and seen by no reviewer:** the repairs of that round, one line of `verify-contrast-page.mjs` that moved up, the import of NOTES 10, the line of the chapters, NOTES 12, and the width of two headlines. The generator gives the same numbers as the stage's, compared over 340,000 of them, and the stills came out byte for byte the same. All gates of the three pages ran again after each.
 PR: none yet
 LOG-LINE:
 - XMRIRISH-20261226-64 · done · v7 — Overview, Origin and Tech stand on the new ground: one payment and what the world sees of it, an iceberg with seven lanterns, and 1,533 bytes one by one; every live figure comes from its feed, every fact has its link, and 172 assertions hold them
@@ -459,9 +461,9 @@ First load is gzip, as `verify-bundle` adds it up: what every page takes in, and
 
 ### The new and changed assertions, and the fault that turned each red
 
-One fault each, planted in a copy, built and run in one browser. An assertion that is asked at two or three widths stands here once. In brackets: how many run, and how many different ones they are. Those marked ⁺ came after the first review, those marked ⁺⁺ came or were made stricter after the second.
+One fault each, planted in a copy, built and run in one browser. An assertion that is asked at two or three widths stands here once. In brackets: how many run, and how many different ones they are. Those marked ⁺ came after the first review, those marked ⁺⁺ came or were made stricter after the second, those marked ⁺⁺⁺ while I waited for -54.
 
-**`verify-p-overview`** (57 run, 44 different)
+**`verify-p-overview`** (58 run, 45 different)
 
 | It holds | The fault |
 |---|---|
@@ -489,7 +491,7 @@ One fault each, planted in a copy, built and run in one browser. An assertion th
 | ⁺ What a day says in words is what stands in its attribute | "9 May 2022" |
 | The payment has its day, and opens in the mempool | a day earlier |
 | ⁺ Its block is the one on the chain, its fee and its ring are those of its own bytes | a fee of 0.00049; another block |
-| The chapters are those of `nav/ia.ts` | in the other order |
+| The chapters are those of `nav/ia.ts`, ⁺⁺⁺ also where the navigation of -55 brings them | in the other order; without their lines |
 | The title counts them | "Seven" is typed |
 | Each has its picture | one file is gone |
 | 0.6 a block begins at the formula's block | the old page's block |
@@ -504,10 +506,11 @@ One fault each, planted in a copy, built and run in one browser. An assertion th
 | No pin on another, the title or the buttons | one pin laid on another |
 | Nothing goes past the edge, ⁺⁺ and every drawing lies on its box, on all four sides and on a sharp screen | a paragraph 2,200 px wide; a canvas of 104 %; the grains of the years twice as large and cut off |
 | ⁺⁺ On all 18 drawings something is painted, and the page keeps its height | the covered lines have none; the two hundreds are blank; a canvas that stands in the flow |
+| ⁺⁺⁺ At the three widths the headline breaks in the same places with both of its fonts, with either one and with none | the width that it had before, so that "to know" goes up a line when one font is missing |
 | ⁺⁺ On a phone the Tab key reaches every control, and none hides behind the bar at the foot | the page without the rule for it |
 | ⁺ Nothing was thrown, also not when the reader went on | something that still reads the page when it is gone |
 
-**`verify-p-origin`** (44 run, 32 different)
+**`verify-p-origin`** (45 run, 33 different)
 
 | It holds | The fault |
 |---|---|
@@ -539,10 +542,11 @@ One fault each, planted in a copy, built and run in one browser. An assertion th
 | Two used their own name | "the name on their passport" |
 | ⁺ On a phone both buttons stand on the first screen, above the bar | the rule for it is gone |
 | Layout: no pin on another · nothing past the edge, ⁺⁺ every drawing on its box · ⁺⁺ something is painted on all 6, same height · ⁺ nothing thrown (4) | as on Overview; the days 12 px too low; the days blank |
+| ⁺⁺⁺ At the three widths the headline breaks in the same places with both of its fonts, with either one and with none | a width of 4.6em, so that "The unlikely" stands on one line |
 | ⁺⁺ On a phone the Tab key reaches every control, and none hides behind the bar at the foot | the page without the rule for it |
 | The gate ran to its end | printed only when it broke off, as it did under two of these faults |
 
-**`verify-p-tech`** (71 run, 57 different)
+**`verify-p-tech`** (72 run, 58 different)
 
 | It holds | The fault |
 |---|---|
@@ -595,6 +599,7 @@ One fault each, planted in a copy, built and run in one browser. An assertion th
 | By click and by keyboard the payment opens, no address holds its id (2) | `?tx=` with the id |
 | ⁺ On a phone both buttons stand on the first screen, above the bar | the rule for it is gone |
 | Layout: nothing on anything else · nothing past the edge, ⁺⁺ every drawing on its box · ⁺⁺ something is painted on all 8, the map stays, same height · ⁺ nothing thrown (4) | as on Overview; the map without a size of its own, twice as large on a sharp screen; the map 12 px to the right; the six tools blank; the page before the repair, which threw when it was left |
+| ⁺⁺⁺ At the three widths the headline breaks in the same places with both of its fonts, with either one and with none | the rule that keeps "is made of." together is gone |
 | ⁺⁺ On a phone the Tab key reaches every control, and none hides behind the bar at the foot | the page without the rule for it |
 
 **`verify-ia` §8** (3 changed): the page reads the fragment · it takes the pairs from `HASH_REDIRECTS` · it has no copy of their names. The fault for each: the fragment read in another way than the three that the gate knows · a list of its own · one name in it.
