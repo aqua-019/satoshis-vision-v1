@@ -4,7 +4,7 @@
  *
  *   §1  every line, its day and its link, against the tables below, and that the page says nothing else
  *   §2  the static page with scripts blocked, at 390 and 1440 px: every word can be seen
- *   §3  the years without a public word, and the drawing of the months, grain by grain
+ *   §3  the years without a public word, and the drawing of the months: grain by grain, and each word in it at its place
  *   §4  the two buttons and the drawers: by keys, by touch, and in a still
  *   §5  the letter that is lit is the one that was chosen
  *
@@ -124,11 +124,12 @@ const hiddenWords = (sel) => {
         if (s.overflowX !== 'visible') [from, to] = [Math.max(from, b.left - 1), Math.min(to, b.right + 1)];
       }
       const range = document.createRange(); range.selectNodeContents(n);
+      const free = (x, y) => { const hit = document.elementFromPoint(x, y); return hit && (el === hit || el.contains(hit) || (hit.contains(el) && getComputedStyle(el).pointerEvents === 'none')); };
       const rects = [...range.getClientRects()], bad = seen < 0.99 || !rects.length || rects.some((r) => {
-        const x = r.x + r.width / 2, y = r.y + r.height / 2;
         if (r.left < from || r.right > to || r.top < 0 || r.bottom > innerHeight) return true;
-        const hit = document.elementsFromPoint(x, y)[0];
-        return !hit || !(el === hit || el.contains(hit) || (hit.contains(el) && getComputedStyle(el).pointerEvents === 'none'));
+        // from end to end, no two points more than 16 px apart, high and low in the line
+        const long = Math.max(0, r.width - 4), n = Math.ceil(long / 16) || 1;
+        return Array.from({ length: n + 1 }, (_, k) => r.left + 2 + (k * long) / n).some((x) => [0.25, 0.75].some((at) => !free(x, r.top + at * r.height)));
       });
       if (bad) out.push(n.data.trim());
     }
@@ -216,13 +217,24 @@ await atOnce([
   // one grain more of each colour says what it is
   const grains = ['#ffc98a', '#9fd0ff', '#f5efe6', '#8a8378'].map((c) => dots.filter((d) => d[0] === c).length).join();
   ok(grains === [543, 40, 1, months - 27].join(), `542 posts, 39 emails, the one line of 2014, and ${months - 27} months of silence`, grains);
-  // July and August have their number beside them, and that tells where each month stands. The two grains at the top say what the colours are
+  // July and August have their number beside them, and that tells where each month stands
   const beside = (s) => words.find((w) => w[0] === s) ?? [], big = (beside('129 in August')[1] - beside('146 in July')[3] - 12) / 2, first = beside('146 in July')[3] + 8 - 21 * big;
   const stand = Array.from({ length: 27 }, (_, i) => ['#ffc98a', '#9fd0ff'].map((c) => dots.filter((d) => d[0] === c && d[2] > 20 && Math.floor((d[1] - first) / big) === i).length).join(' '));
   const month = Array.from({ length: 27 }, (_, i) => MONTH.find((m) => m.startsWith(new Date(Date.UTC(2008, 9 + i)).toISOString().slice(0, 7)))?.slice(8) ?? '0 0');
   ok(Math.abs(first) < 1 && stand.join() === month.join(), 'each message at its month', `the first at ${first} · ${differ(stand, month)}`);
   // the sentence stands over the drawing, so it takes room there, too
   const { box, lines } = await page.$eval('.months', (e) => { const b = e.getBoundingClientRect(), r = document.createRange(); r.selectNodeContents(e.querySelector('p')); return { box: b.width, lines: [...r.getClientRects()].map((l) => ['the sentence', l.left - b.left, l.top - b.top, l.right - b.left, l.bottom - b.top]) }; });
+  // after December 2010 the months share the room that is left, and each has a grain of its own. The names under the line stand where their months begin
+  const gap = (box - first - 27 * big) / (months - 27), at = (i) => first + (i < 27 ? i * big : 27 * big + (i - 27) * gap), place = (c) => dots.filter((d) => d[0] === c).map((d) => d[1]);
+  const sign = (s) => dots.filter((d) => d[1] < beside(s)[1] && beside(s)[1] - d[1] < 14 && d[2] > beside(s)[2] && d[2] < beside(s)[4]).map((d) => d[0]).join();
+  const lost = [
+    ...(sign('post on a forum') === '#ffc98a' && sign('email') === '#9fd0ff' ? [] : [`a post is ${sign('post on a forum')}, an email ${sign('email')}`]),
+    ...(Math.abs(place('#f5efe6')[0] - at(65)) < 0.3 ? [] : [`the line of 2014 at ${place('#f5efe6')}, for ${at(65)}`]),
+    ...place('#8a8378').flatMap((x, i) => (Math.abs(x - at(27.5 + i)) < 0.3 ? [] : [`silence ${i + 1} at ${x}`])),
+    ...[['Oct 2008', 0], ['2010', 15], ['Mar 2014', 65], ['2020', 135]].flatMap(([s, i]) => (!beside(s).length || Math.abs(beside(s)[1] - at(i)) < 0.3 ? [] : [`${s} at ${beside(s)[1]}, for ${at(i)}`])),
+    ...(Math.abs(beside('today')[3] - box) < 0.3 ? [] : [`today at ${beside('today')[3]}`]),
+  ];
+  ok(!lost.length, 'the grains at the top say which colour is which, and the line of 2014, the months of silence and the names stand at their months', lost.slice(0, 3).join(' · '));
   const all = [...words, ...lines], bad = all.flatMap((a, i) => [...(a[1] < -0.5 || a[3] > box + 0.5 ? [`${a[0]} sticks out`] : []), ...all.slice(i + 1).filter((b) => a[1] < b[3] && b[1] < a[3] && a[2] < b[4] && b[2] < a[4] && a[0] !== b[0]).map((b) => `${a[0]} over ${b[0]}`)]);
   const names = ['post on a forum', 'email', '146 in July', '129 in August', 'Oct 2008', '2010', 'Mar 2014', ...(width > 700 ? ['2020'] : []), 'today'].filter((w) => !words.some((x) => x[0] === w));
   ok(!bad.length && !names.length, 'and the words in it are whole, none over another', [...bad, ...names].join(' · '));

@@ -5,7 +5,7 @@
  *   §1  what the page says and where it leads, against the table below, and that it says nothing else
  *   §2  the static page with scripts blocked, at 390 and 1440 px: every word can be seen
  *   §3  each lantern hangs at its day, or as close behind the one before as lanterns may hang, and is in the picture there
- *   §4  the days since the paper and since Monero's first block, the years in the title, and the grains
+ *   §4  the days since the paper and since Monero's first block, the years in the title, and the grains under their years
  *   §5  slider, arrows, names, list and kinds: by keys, by touch, and in a still. The picture goes along
  *   §6  the links of the old page
  *   §7  the start of FCMP++ is what the daily check says, whatever that is
@@ -58,7 +58,7 @@ const EVENT = [
   ['2016-03-22', 'Monero', 'No payment without cover', 'Every payment has to carry decoys, and a block comes every two minutes.', 'getmonero.org https://www.getmonero.org/2016/03/22/monero-0.9.3-released.html', 'Monero’s upgrades https://github.com/monero-project/monero#scheduled-softwarenetwork-upgrades'],
   ['2017-01-05', 'Monero', 'RingCT', 'Amounts can be hidden. In September it becomes the rule.', 'getmonero.org https://www.getmonero.org/2016/12/14/monero-0.10.1-released.html', 'Monero’s upgrades https://github.com/monero-project/monero#scheduled-softwarenetwork-upgrades'],
   ['2017-05-12', 'Both', 'WannaCry', 'The blackmailers later change their bitcoins into Monero.', 'CyberScoop https://cyberscoop.com/wannacry-monero-bitcoin/'],
-  ['2018-06-18', 'Rules', 'Japan', 'The exchange Coincheck drops four coins that hide their users, Monero among them.', 'Business Insider Japan https://www.businessinsider.jp/article/167666/'],
+  ['2018-06-18', 'Rules', 'Japan', 'The exchange Coincheck drops Monero and three other coins.', 'Business Insider Japan https://www.businessinsider.jp/article/167666/'],
   ['2018-10-18', 'Monero', 'Bulletproofs', 'A payment shrinks by about 80%, and so does its fee.', 'getmonero.org https://www.getmonero.org/2018/10/11/monero-0.13.0-released.html', 'The 80% https://www.getmonero.org/2017/12/07/Monero-Compatible-Bulletproofs.html'],
   ['2019-11-30', 'Monero', 'RandomX', 'Mining comes back to ordinary processors.', 'getmonero.org https://www.getmonero.org/2019/11/12/monero-0.15-released.html'],
   ['2020-08-31', 'Both', '“We can trace it”', 'CipherTrace says so. No proof is shown in public.', 'BankInfoSecurity https://www.bankinfosecurity.com/irs-seeks-fresh-ways-to-trace-cryptocurrency-transactions-a-14992'],
@@ -159,11 +159,12 @@ const hiddenWords = (sel) => {
         if (s.overflowX !== 'visible') [from, to] = [Math.max(from, b.left - 1), Math.min(to, b.right + 1)];
       }
       const range = document.createRange(); range.selectNodeContents(n);
+      const free = (x, y) => { const hit = document.elementFromPoint(x, y); return hit && (el === hit || el.contains(hit) || (hit.contains(el) && getComputedStyle(el).pointerEvents === 'none')); };
       const rects = [...range.getClientRects()], bad = seen < 0.99 || !rects.length || rects.some((r) => {
-        const x = r.x + r.width / 2, y = r.y + r.height / 2;
         if (r.left < from || r.right > to || r.top < 0 || r.bottom > innerHeight) return true;
-        const hit = document.elementsFromPoint(x, y)[0];
-        return !hit || !(el === hit || el.contains(hit) || (hit.contains(el) && getComputedStyle(el).pointerEvents === 'none'));
+        // from end to end, no two points more than 16 px apart, high and low in the line
+        const long = Math.max(0, r.width - 4), n = Math.ceil(long / 16) || 1;
+        return Array.from({ length: n + 1 }, (_, k) => r.left + 2 + (k * long) / n).some((x) => [0.25, 0.75].some((at) => !free(x, r.top + at * r.height)));
       });
       if (bad) out.push(n.data.trim());
     }
@@ -263,7 +264,7 @@ R.group('§4 · the days that are counted');
 const record = () => {
   const P = CanvasRenderingContext2D.prototype, { arc, fillText, clearRect } = P, mine = (c) => c.canvas.closest?.('.grains');
   P.clearRect = function (...a) { if (mine(this)) window.__grains = { years: [], all: [] }; return clearRect.apply(this, a); };
-  P.fillText = function (s, ...a) { if (mine(this)) window.__grains.years.push(s); return fillText.call(this, s, ...a); };
+  P.fillText = function (s, x, y, ...a) { if (mine(this)) window.__grains.years.push([s, x, y]); return fillText.call(this, s, x, y, ...a); };
   P.arc = function (x, y, ...a) { if (mine(this)) window.__grains.all.push([this.fillStyle, `${x.toFixed(1)} ${y.toFixed(1)}`]); return arc.call(this, x, y, ...a); };
 };
 await atOnce([
@@ -286,7 +287,15 @@ await atOnce([
   // the first grain is the day of the paper, and so each bright one tells its own day
   const lit = drawn.all.filter(([c]) => c === '#ffffff').map((g) => all.indexOf(g[1])), over = COPY.fork.set && COPY.fork.date <= day ? [COPY.fork.date] : [];
   const want = [...EVENT.map((e) => e[0]).filter((d) => d.length > 4), ...over, day].map((d) => (Date.parse(d) - Date.parse(EVENT[0][0])) / 864e5);
-  ok(days === n(paper) && violet === n(monero) && places.size === days && lit.join() === want.join() && drawn.years.join() === Array.from({ length: year - 2007 }, (_, i) => 2008 + i).join(), `and one grain for each day from the first to today, both of them too, with ${want.length} bright ones on the days of the events, under the names of all the years`, `${days} grains at ${places.size} places, ${violet} violet, ${drawn.years.length} years, ${lit.length} bright: ${differ(lit, want)}`);
+  ok(days === n(paper) && violet === n(monero) && places.size === days && lit.join() === want.join(), `and one grain for each day from the first to today, both of them too, with ${want.length} bright ones on the days of the events`, `${days} grains at ${places.size} places, ${violet} violet, ${lit.length} bright: ${differ(lit, want)}`);
+  // each name stands over the grain of its first of January. The first year has none: its name stands as far from the second as that one from the third
+  const [a, b, c] = drawn.years, off = drawn.years.filter(([y, x, top], i) => {
+    if (+y !== 2008 + i) return true;
+    if (!i) return !(Math.abs(b?.[1] - x - (c?.[1] - b?.[1])) < 0.5 && b?.[2] === top);
+    const [gx, gy] = (all[(Date.UTC(+y, 0, 1) - Date.parse(EVENT[0][0])) / 864e5] ?? '').split(' ').map(Number);
+    return !(gx > x && gx - x < 12 && Math.abs(gy - top - 14) < 0.5);
+  });
+  ok(a && drawn.years.length === year - 2007 && !off.length, `with the names of all ${year - 2007} years, each over its own first day`, `${drawn.years.length} names, ${off.length} not at their place: ${off.slice(0, 3).map(([y, x, top]) => `${y} at ${x.toFixed()}, ${top.toFixed()}`).join(' · ')}`);
   await page.context().close();
 });
 {

@@ -4,8 +4,8 @@
  *
  *   §1  what the page says and where it leads, against the tables below, and that it says nothing else
  *   §2  the static page with scripts blocked, at 390 and 1440 px: every word can be seen
- *   §3  the walk by arrow keys at both widths, there and back: each stone in its turn, at its own place
- *       in the picture with its number, its words whole while you stand there, and read out
+ *   §3  what stands in the picture: ten stones with their numbers, the gate, the sun. Then the walk by arrow keys at
+ *       both widths, there and back: each stone in its turn, its words whole while you stand there, and read out
  *   §4  the path can be left at any stone, by keys and by a finger, and walked with reduced motion
  *   §5  the start of FCMP++ is what the daily check says, whatever that is
  *
@@ -120,11 +120,12 @@ const hiddenWords = (sel) => {
         if (s.overflowX !== 'visible') [from, to] = [Math.max(from, b.left - 1), Math.min(to, b.right + 1)];
       }
       const range = document.createRange(); range.selectNodeContents(n);
+      const free = (x, y) => { const hit = document.elementFromPoint(x, y); return hit && (el === hit || el.contains(hit) || (hit.contains(el) && getComputedStyle(el).pointerEvents === 'none')); };
       const rects = [...range.getClientRects()], bad = seen < 0.99 || !rects.length || rects.some((r) => {
-        const x = r.x + r.width / 2, y = r.y + r.height / 2;
         if (r.left < from || r.right > to || r.top < 0 || r.bottom > innerHeight) return true;
-        const hit = document.elementsFromPoint(x, y)[0];
-        return !hit || !(el === hit || el.contains(hit) || (hit.contains(el) && getComputedStyle(el).pointerEvents === 'none'));
+        // from end to end, no two points more than 16 px apart, high and low in the line
+        const long = Math.max(0, r.width - 4), n = Math.ceil(long / 16) || 1;
+        return Array.from({ length: n + 1 }, (_, k) => r.left + 2 + (k * long) / n).some((x) => [0.25, 0.75].some((at) => !free(x, r.top + at * r.height)));
       });
       if (bad) out.push(n.data.trim());
     }
@@ -183,20 +184,44 @@ async function press(page, key, at, P) {
 }
 /** The middle of the time that the mockup stands still at a stone. */
 const STOP = (k) => 0.055 + (0.91 / 10.4) * (k + 0.81);
-/** What the scene makes of a part of the way: where the lantern is, and how brightly each stone is lit. */
-const drawn = (P) => { const a = new Float32Array(64); scene().state({ t: 7, w: 1440, h: 811, scroll: P, moving: false, project: () => null }, a, {}, undefined); return { z: a[2], lit: [...a.slice(4, 14)] }; };
+/** What the scene makes of a part of the way: where the lantern is, how brightly each stone is lit, and how far the morning has come. */
+const drawn = (P) => { const a = new Float32Array(64); scene().state({ t: 7, w: 1440, h: 811, scroll: P, moving: false, project: () => null }, a, {}, undefined); return { z: a[2], lit: [...a.slice(4, 14)], dawn: a[3] }; };
 
 R.group('§3 · the walk by arrow keys, there and back');
 {
-  // the points of the picture as they are built, and each letter that is cut into the stone built last
-  const cut = [], stones = Array.from({ length: 10 }, () => []);
-  let on, dawn = 0;
-  globalThis.document = { createElement: () => ({ getContext: () => ({ fillRect() {}, fillText: (n) => cut.push(`${n} in ${on + 1}`), getImageData: () => ({ data: [] }) }) }) };
-  const work = scene().build({ pt(x, y, z, c, size, kind, seed, k) { if (kind === 2 && z > JZ(9) - 100) stones[on = k].push(z); if (kind === 7 && z < JZ(9)) dawn++; } });
+  // the points of the picture as they are built: what stands at each stone and at the gate. On the sheet that the numbers are read from
+  // there is a white block here, as large as a digit, and which digit it was to be is what the scene has asked for
+  const GATE = JZ(10) - 120, cut = [], built = {}, of = (what) => built[what] ?? [];
+  const keep = (what, ...p) => (built[what] ??= []).push(p), at = (z) => [...Array.from({ length: 10 }, (_, k) => JZ(k)), GATE].findIndex((s) => Math.abs(z - s) < 20);
+  let last;
+  globalThis.document = { createElement: () => ({ getContext: () => ({ fillRect() {}, fillText: (n) => cut.push(`${n} in ${last + 1}`), getImageData: () => ({ data: Uint8Array.from({ length: 64 * 80 * 4 }, (_, i) => { const x = (i >> 2) % 64, y = i >> 8; return x > 17 && x < 47 && y > 19 && y < 65 ? 255 : 0; }) }) }) }) };
+  const work = scene().build({ pt(x, y, z, c, size, kind, seed, k) {
+    const s = at(z);
+    if (kind < 2 && s >= 0) keep(`${kind ? 'path' : 'hill'} ${s}`, x, y);
+    if (kind === 2) keep(z > GATE + 100 ? `stone ${last = k}` : 'gate', x, y, z);
+    if (kind === 3 && size < 3 && c[0] > 1) keep(`number ${k}`, x, y, z);
+    if (kind === 7 && z < GATE - 400 && size < 3 && c[0] > 0.7) keep('sun', x, y, z);
+  } });
   while (!work.next().done);
   delete globalThis.document;
-  const off = stones.flatMap((z, k) => (z.length > 1000 && z.every((at) => Math.abs(at - JZ(k)) < 20) ? [] : [`stone ${k + 1}: ${z.length} points`]));
-  R.ok(!off.length && cut.join() === '1 in 1,2 in 2,3 in 3,4 in 4,5 in 5,6 in 6,7 in 7,8 in 8,9 in 9,0 in 10' && dawn > 10000, 'in the picture each of the ten stands at its place with its number cut into it, and behind the last the gate and the morning', [...off, cut.join(), `${dawn} points of light behind the gate`].join(' · '));
+  const from = (list, i) => list.reduce((a, p) => Math.min(a, p[i]), Infinity), to = (list, i) => list.reduce((a, p) => Math.max(a, p[i]), -Infinity), mean = (list, i) => list.reduce((a, p) => a + p[i], 0) / list.length;
+  const off = Array.from({ length: 10 }, (_, k) => {
+    const s = of(`stone ${k}`), n = of(`number ${k}`), [left, right, foot, top] = [from(s, 0), to(s, 0), from(s, 1), to(s, 1)];
+    const ground = mean(of(`hill ${k}`).filter(([x]) => x > left && x < right), 1), side = (left + right) / 2 - mean(of(`path ${k}`), 0);
+    const bad = [
+      !(s.length > 1000 && s.every((p) => at(p[2]) === k)) && `${s.length} points`,
+      !(side * (k % 2 ? 1 : -1) > 50 && Math.abs(side) < 100) && `${side.toFixed()} from the path`,
+      !(Math.abs(foot - ground) < 25 && top - foot > 100) && `from ${foot.toFixed()} to ${top.toFixed()} on ground at ${ground.toFixed()}`,
+      !(n.length > 500 && from(n, 0) > left && to(n, 0) < right && from(n, 1) > foot && to(n, 1) < top && from(n, 2) > to(s, 2)) && `${n.length} lit points of its number on its front`,
+    ].filter(Boolean);
+    return bad.length ? `stone ${k + 1}: ${bad.join(', ')}` : '';
+  }).filter(Boolean);
+  R.ok(!off.length && cut.join() === '1 in 1,2 in 2,3 in 3,4 in 4,5 in 5,6 in 6,7 in 7,8 in 8,9 in 9,0 in 10', 'in the picture each of the ten stands on the ground beside the path, left and right by turns, with its number alight on it', [...off, cut.join()].join(' · '));
+  // two stones with a lintel over them, the path between them, and the sun in the opening
+  const gate = of('gate'), sun = of('sun'), [foot, top, mid] = [from(gate, 1), to(gate, 1), (from(gate, 0) + to(gate, 0)) / 2], part = (test) => gate.filter(([x, y]) => test(x - mid, y - foot)).length;
+  const arch = [part((x, y) => x < -55 && y < 185), part((x, y) => x > 55 && y < 185), part((x, y) => y > 205), part((x, y) => Math.abs(x) < 55 && y < 185)], way = mean(of('path 10'), 0) - mid;
+  R.ok(arch.slice(0, 3).every((n) => n > 3000) && !arch[3] && Math.abs(way) < 20 && Math.abs(foot - mean(of('path 10'), 1)) < 25, 'behind the last the gate: two stones and a lintel, and the path leads through', `${arch.join()} points left, right, above and in the opening, the path ${way.toFixed()} from its middle, its foot at ${foot.toFixed()}`);
+  R.ok(sun.length > 3000 && sun.every(([x, y]) => Math.abs(x - mid) < 65 && y > foot && y < top), 'and in it the sun', `${sun.length} points, x ${(from(sun, 0) - mid).toFixed()} to ${(to(sun, 0) - mid).toFixed()}, y ${(from(sun, 1) - foot).toFixed()} to ${(to(sun, 1) - foot).toFixed()}`);
 }
 await atOnce([1440, 390], async (width, ok) => {
   const page = await open({ width }), there = [], back = [], cut = [], off = [], mute = [];
@@ -218,7 +243,8 @@ await atOnce([1440, 390], async (width, ok) => {
   ok(!off.length, `${width} px: at each one the lantern stands beside it, and it is the last that is lit`, off.slice(0, 3).join(' · '));
   ok(!cut.length, `${width} px: and its words are whole`, cut.slice(0, 3).join(' · '));
   ok(!mute.length, `${width} px: and its day, its title and its words are read out`, mute.slice(0, 2).join(' · '));
-  ok(morning.at === 't outro' && morning.P > 0.998 && !word.length && start.at === 'page-title' && start.P < 0.002 && !title.length, `${width} px: after the tenth comes the morning, and before the first the title`, JSON.stringify({ morning, word, start, title }));
+  const light = [drawn(STOP(9)).dawn, drawn(morning.P).dawn];
+  ok(morning.at === 't outro' && morning.P > 0.998 && !word.length && start.at === 'page-title' && start.P < 0.002 && !title.length && light[0] === 0 && light[1] > 0.7, `${width} px: after the tenth comes the morning, which is dark until then, and before the first the title`, JSON.stringify({ morning, word, light, start, title }));
   await page.context().close();
 });
 
