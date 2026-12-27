@@ -40,6 +40,7 @@ const ROUTES = [
   '/live/markets',
   '/live/markets/thesis',
   '/live/network',
+  '/monero/tech',
   '/learn/sim?p=decoy',
   '/learn/sim?p=dandelion',
   '/learn/sim?p=ringct',
