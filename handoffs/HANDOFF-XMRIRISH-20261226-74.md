@@ -159,23 +159,160 @@ Then, with the built site served as `verify-site.mjs` says, these one after the 
 
 ## 7 · REPORT
 
-STATUS:
-MODEL:
-EFFORT: <per seat, as dispatched, plus the output of `printenv CLAUDE_EFFORT`>
-GATE-TALLY:
-REVIEW:
+STATUS: in progress
+MODEL: the lead for the code, the checks and the pictures; `design-reviewer` and `director-quality` as judges, each on the model pinned for its seat in CLAUDE.md's lineup.
+EFFORT: the two seats as pinned. For the lead `printenv CLAUDE_EFFORT` prints `max`.
+GATE-TALLY: to follow
+REVIEW: to follow
 SCENARIO-STATUS: none, normal mode
-LOOP LOG:
-DECISIONS:
-LEDGER-LINE:
-INFERRED:
-SCOPE SWEEP:
-DISCLOSED:
-PR:
-LOG-LINE:
-NOTES:
+LOOP LOG: to follow
 
-Also give: the base commit · the list of D · every number that the gate compares with the mockup · the size of each script, scene and still · where it differs from the mockup, and why.
+*Base: `c5afca09b7c0`, on the branch of -68. to follow*
+
+**The list of D: what the old three say or let the reader do, and where it is now.** `M` = left out by the mockup.
+
+| Old sentence, or control | Now |
+|---|---|
+| **The old Seraphis** (`?p=seraphis`) | |
+| "One blob becomes three separable proofs." "Today a single ring signature proves output membership, key ownership, and amount validity all at once. Seraphis pulls those into independent, swappable pieces." | "One engine, three parts", with "One piece" and "Three parts on one shaft" on the card. |
+| Two buttons for the proof behind the first question: "Grootle · Seraphis default" and "FCMP++ slot · projected" | `Change the first part`. The ring of 16 goes, a proof about the whole chain comes, and with a second press the ring is back. That Seraphis's own proof was to be Grootle: M, and it stands nowhere else. |
+| "Ownership + amount: untouched. The swap stops at membership." "The membership slot can take a different proof system later without re-deriving ownership or amount." | "One part changed, two still run. The other two never noticed." and "A better one can take the place of the old one." |
+| "A modular engine, not a single cast part. Pull on any thread and the whole proof unravels." "Touch one property and you re-derive the whole thing." | `Today: one piece`, then `Change the first part`: "It stands still. All three jobs hang on one signature. Whoever wants to change one of them has to build a new engine." |
+| "Signature size −30%", "Verify time +40%", and "≈−48%*", "≈+70%*" for the other proof | No source, so they do not ship. The old page itself calls the second pair "illustrative only". The first pair stands on today's `/future/protocol?p=seraphis`, until its page in V7 comes. |
+| The names "composition proof" for the ownership and "Bulletproof+ range proof" for the amount | M. Bulletproofs+ stand in `?p=ringct`, `?p=fcmp` and in the tab Origin of `/monero`. The composition proof stands nowhere else. |
+| "BETA, audit in progress", "Ships after FCMP++", "complementary upgrades, not competing ones", "pre-audit" | Wrong now. Its state, its sentence and three figures of the daily facts are the first thing below the stage: off the path to the fork, FCMP++ split from it in 2024. |
+| "Pairs with Jamtis" | "What goes on from it: Jamtis, as a cut-down draft for the new curves." |
+| Six buttons for a ladder of six keys: "Generate-address", "Find-received", "Unlock-amounts", "View-balance", "Prove-spend", "Master", each with what it can and cannot | Those were the levels of Seraphis's own wallet, which went with the plan. The levels of today are in Address loom (five) and The keyhole (four), and each can be picked there. A level that makes a part of the proof and cannot spend alone, "Prove-spend", is in neither of them. |
+| Who holds which: "Exchange address server", "Payment processor", "Hardware wallet" | M. Address loom says: "Whoever looks after a shop, a tax return or a wallet on a phone needs to see something, and not everything." The three holders stand on today's `/future/protocol?p=seraphis`. |
+| "A clean-room redesign of Monero's transaction structure by UkoeHB" | M. It stands on today's `/future/protocol?p=seraphis`, and the approved page for it in V7 names who proposed it and when. |
+| "The largest consensus change in Monero's history" | No source, and no longer planned. |
+| **The old Jamtis** (`?p=jamtis`) | |
+| "The address that defends itself." "Six named spans and a checksum over all of them." "75 characters, −21%." | Wrong now: three parts, with the lengths and the words of the daily facts. "Checksum: a 128-bit hash of everything else in the address" is one of them. |
+| **"Mutate a character", and the checksum fails: "CHECKSUM MISMATCH — REJECTED"** | On `/future/protocol?p=jamtis`, as section 3 says. "Change one character and see what happens →" leads there. |
+| "New address" | `Weave another`: the next address of the same wallet is woven into the cloth. |
+| Six spans to pick, each with its sentence | The parts stand below the drawing, each in its colour and with the facts' sentence. Nothing has to be picked for that. |
+| "Network prefix: mainnet, stagenet, testnet" | "Header: xmr, a version, and the network: m for mainnet." |
+| "View-balance key", "View-received key" and "Spend key" as spans of the address, "The only span that authorizes moving funds. Never leaves cold storage." | Wrong: an address holds public keys only, and nothing in it can spend. "Payload: three public keys and the address tag, 160 bytes." |
+| "Address tag: native sub-address identifier baked into the address, no lookup table to scan." "Wallets scan less to find the same outputs." | The tag is named in the payload. What it is for is the figure `tag` of the facts, on the approved page for Jamtis in V7. That no table has to be looked up: M, and it stands nowhere else. |
+| "Light wallet / POS terminal: holds the view-received key only, sees incoming payments, cannot see outgoing spends, full balance." "Auditor / accountant: holds the view-balance key, sees the full balance, cannot spend." | The keys "View received" and "View all", on the card, in the picture and in the table. |
+| "Legacy address: no structure, no checksum signal. One character differs at position 52 of 95. Nothing in the string tells you that. The funds are gone." | **Wrong:** an address of today ends with a checksum of four bytes, and a wallet refuses one with a wrong character. |
+| "A look-alike address that fools the eye still fails the checksum. A wallet UI can point at the exact span that's wrong." | Wrong: a look-alike is an address of its own and has a checksum that fits, and a checksum does not say where the mistake is. What helps against it in the draft is that its first 30 characters come out differently. That is the figure `prefix` of the facts, on the approved page for Jamtis in V7. |
+| "Designed by tevador (author of RandomX) alongside Seraphis", "Paired protocol", "For the next fork the developers lean to a cut-down form of it" | The facts' sentence names tevador and what the developers lean to. That it began with Seraphis stands in The new engine. "Author of RandomX": M, and it stands on today's `/future/protocol?p=jamtis`. |
+| "Model, not spec: this checksum is a deterministic hash, tevador's is a different algorithm. Real spec: gist.github.com/tevador" | There is no checksum here any more. The chip says "Model, not live data". The link to the draft stands on today's `/future/protocol?p=jamtis` and on the approved one. |
+| "BETA", "View keys 2", "Status BETA, no date set" | The facts' own state, and as many keys as they have. |
+| **The old Carrot** (`?p=carrot`) | |
+| "A keyhole, not the front door." "An accountant standing outside can watch money arrive, never what sits in the vault." | The picture, with "The keyhole" as its name. |
+| Two panes: "Sealed forever" with spends, change and balance, and "Auditor view" | One wallet behind one wall. Three heaps of coins, "came in", "your change" and "spent", are dark until a key shows them. |
+| "Hand over bounded view key", "Revoke bounded view key" | A key is picked, one of the facts' four. With "Generate address" nobody sees anything. |
+| Five incoming payments with amounts, and "visible total" | M. The amounts were made up. |
+| "Handed to auditor: cVK_in_…" | M. A made-up string. |
+| "Compare: today's full view key", "exposes 4 of 4: incoming + spends + change + balance", "which also hands over every outgoing payment, every change output, and the running balance" | **Wrong:** today's view key shows what comes in and cannot see what is spent. Section 2.2.4 of `carrot.md` says so of today's view-only wallets. Now: "Today's view key shows what came in and nothing that went out, so nobody can prove a balance with it." |
+| "Outgoing transfers need the spend key or the full view key." "Balance is a spend-side computation." | The columns "See what went out" and "See the balance" of the table: "View all" and "Master". |
+| "The auditor's wallet can decrypt amounts and timestamps of payments received. Nothing else crosses the boundary." | "Whoever has this key can see incoming payments. He can't see its own change or what is spent." |
+| "The exact key-splitting mechanism is still spec-draft", "Carrot is not finalized or deployed" | The first half is wrong now: the design is written down and was reviewed. The figures say "Reviewed from outside: the design and the core code" and "Its core code: #9559, not merged". |
+| "Cryptonote Address on Rerandomizable-RingCT Output Transactions", "jeffro256's answer to the institutional question: how does a business prove revenue to an accountant?" | M. Both stand on today's `/future/protocol?p=carrot`. |
+| "No fork, wallet-by-wallet": "An addressing protocol, not a consensus change", "to stay compatible with today's addresses" | "Addresses of today: would have stayed valid, on today's curves only." That it needs no fork of its own: M, and it stands on today's `/future/protocol?p=carrot`. |
+| "On the new curves its subaddresses don't work, and the developers lean to Jamtis in its place." "BETA · unlikely on the new curves" | The facts' sentence and state. |
+| "See github.com/jeffro256/carrot for the current draft" | M. It stands on today's `/future/protocol?p=carrot` and on the approved one. |
+
+**When the old `/future/protocol` goes,** these go with it, because the approved pages of V7 do not say them: the three holders of Seraphis's keys, that tevador wrote RandomX, Carrot's full name, and that Carrot needed no fork of its own.
+
+**Where they differ from the mockup, and why**
+
+*Address loom*
+- **One cell of the table is another one: "Find received" cannot make addresses.** The mockup says yes. Section 5.6 of tevador's draft, as of 26 Dec 2026, 21:55, gives that level the secret to "recognize all public wallet addresses", and the public keys that make one to the others. The other 24 cells agree with it.
+- The title counts the keys, as section 3 says of the table's.
+- The names of the parts are there only while the cloth is this address. While another one is being built, or on the still of another one, they are not.
+- For more than three parts there are eight colours and heights. An address of more than 1,000 characters is drawn with 1,000 threads.
+- The drawing is described with the number of its colours. The title above it is the sum of the parts, not the figure `length`; today both are the same.
+- The link to `/future/protocol?p=jamtis`, which section 3 asks for, stands above the drawing.
+- Which dots are brighter comes from another generator of random numbers. It cannot be seen.
+
+*The keyhole*
+- With another number of levels each key opens the wall a little further than the one before it, and a heap is lit and named, or neither. With four it is the mockup's.
+- The names of the heaps are there or not. In the mockup they fade, and half of a colour cannot be read.
+- A variable of the shader that nothing uses is gone.
+
+*The new engine*
+- The words over the wheels are there or not, for the same reason.
+- The wheels and the card start again together, four seconds after the last press, as section 3 says of everything. In the mockup the wheels take 2.4 seconds, and the card 4.2 from the first press.
+- That it runs again is not read out, because nobody pressed anything. From the second try on the ear hears "That was try number 2."
+- The link to the source of CLSAG stands beside "Three questions". The mockup has the date without a link.
+
+*Two of them, or all*
+- The key that is picked is marked in the table, and the names there are buttons. In the mockup the rows are none, for a keyboard.
+- On a phone the whole table is on the screen, with its headings upright. In the mockup it is 640 px wide and has to be pushed.
+- When the facts have other keys, `can` and `cannot` of each stand in place of the table, as section 3 says. Each can be picked there, too.
+- Where the picture stands still, the card says what it shows.
+- Where the facts are silent there is a dash and "The daily facts say nothing about it right now."
+
+**Every number that the gate compares with the mockup**
+
+| | The new engine | Address loom | The keyhole |
+|---|---|---|---|
+| Points of the scene, kind by kind, each with the sums and the squares of its twelve numbers | 233,510 | 187,365 | 264,789 |
+| Camera, light, fog, glow and ground, and the numbers for the shader | 8 numbers, in 4 states | 8 numbers, for 5 keys | 2 numbers, for 4 keys |
+| Cards, word by word | 4 | 5 | 4 |
+| Cells of the table | | 25, of which one is not the mockup's | 20 |
+| Constants of the rule | 3 questions, a ring of 16, 4 seconds | 5, 22 and 220 characters, five keys | four keys, the places of the three heaps |
+
+What the page tells the shader beyond that in The keyhole is the number of the key's teeth. The mockup has it in the points.
+
+**First load, gzip, and what comes after it, in bytes:** to follow
+
+**The faults that were planted.** Each line of the three `check.mjs` was red once, on a throwaway copy with the fault, under the newest `verify-p-sim`:
+
+| Line | Fault → red |
+|---|---|
+| *The new engine:* the three questions and their proofs | a part that was changed does not change back · one proof answers two questions |
+| the points, the camera, the light, the numbers | the second wheel 1 wider |
+| the four cards | another word on a card |
+| its wheels stand while it does | the wheels do not hear of it |
+| four seconds after the last press, read out once | the four seconds do not begin again with a second press · that it runs again is read out |
+| the questions over the wheels | they stay over the one piece |
+| other facts | one of the three figures left out · its state typed |
+| no facts | nothing said about it · figures that are `null` break the page |
+| *Address loom:* the cells of the table | one cell · the mockup's own yes for "Find received" · a table that holds for any five keys |
+| the points and the numbers | the row on the loom at 40.6 instead of 40.62 · a part three threads too wide |
+| the five cards | the state with a capital within the line |
+| the widths of the parts, their names, their dots, twice | the first name hangs 16 too far out · a part three threads too wide |
+| a key picked in the table | a row that is dead |
+| the names over the cloth, the key, the rows | the picture does not hear of a new row · not of the key |
+| other facts | the number of colours typed · "Five keys" typed |
+| no facts | the link without `?p=jamtis` · "Five keys" typed |
+| *The keyhole:* the cells of the table | one cell · a table that holds for any four keys |
+| the points and the numbers | the bow of the key 1 wider |
+| the four cards | the state with a capital within the line |
+| one key, or eight | a heap that is half lit · eight teeth that overlap |
+| a key picked in the table | a row that is dead |
+| what is lit and named, and the teeth | the teeth do not hear of the key · the names never go |
+| other facts | the number of levels typed |
+| no facts | "these levels" where there are none · figures that are `null` break the page |
+
+**What went, with its subject**
+
+- `verify-sims` §4, **the checksum of a Jamtis address:** it fits at first, one changed character breaks it, and then nothing says any more that it fits. It went to `/future/protocol?p=jamtis` with the control. Held here: the link, with its `?p=jamtis`, in every state of the facts.
+- `verify-sims` §6, **the sealed pane of Carrot:** it has no field for an amount, it always says that it is sealed, and the other pane never names a spend or a balance. There are no amounts any more. Held here: which heaps each key lights and names, for one to eight keys, and that none is half lit.
+- `verify-sims` §1, §3 and §8, a name of its own, the chip and no sideways scrolling at 390 px: `verify-p-sim` asks them.
+- `verify-sims` §9, **the picture survives a change of the window with reduced motion:** that was about a canvas that is wiped. There is none now, only an image.
+- `verify-sims` §10, **the pictures a second on a processor six times slower:** nobody asks it of these three any more. `verify-stage` holds that the engine draws fewer pixels when its pictures come late.
+- `verify-reduce`: that no animation runs with reduced motion is asked by `verify-p-sim`. **That there is no `<animate>` in the page is not asked any more.** The three folders have none.
+- `verify-chart-legibility` never had one of the three.
+
+**The `verify` skill:** to follow
+
+DECISIONS: none by Aqua in this session.
+LEDGER-LINE: none.
+INFERRED:
+- **"Its state comes first"** in The new engine: the first part below the stage is the one with its state, and the card has it in its last line from the start.
+- **The four seconds count from the last press.** Whoever presses again within them waits four seconds from then on.
+- **What a key sees with another number of levels** lies evenly between nothing and all, in the facts' order. The facts do not say how far each one goes.
+- **The part of section 3 on what a control changes:** it is read out by the card, once. The names of the keys in the table are buttons as well, and the card is what answers them.
+SCOPE SWEEP: the three folders and this file, nothing else. No line of a shared gate had to change.
+DISCLOSED: to follow
+PR: to follow
+LOG-LINE: to follow
+NOTES, for L2: to follow
 
 ## 8 · FEEDBACK (L2 to L3, read first)
 
