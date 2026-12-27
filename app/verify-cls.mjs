@@ -87,6 +87,7 @@ import {
 // silently went stale in the nav restructure and the gate could not notice —
 // ROUTES is Object.keys(MEASURED), so a key can never miss its own lookup.
 import { R as RT } from './scripts/routes.mjs';
+import { oldPage } from './scripts/folders.mjs';
 // The mempool page's own world of answers, and what of it this file sets.
 import { QROWS, T0, firstOf, handler, id, world } from './verify-mm-page.mjs';
 import { writeFileSync, mkdirSync } from 'node:fs';
@@ -521,7 +522,7 @@ for (const pass of PASSES) {
        because the panel's EMPTY state has a fixed reserve and therefore cannot
        shift. Both states score 0.0000, so without this the precondition to a
        real assertion is itself unguarded and its failure is invisible. */
-    if (pass.mocked && route === RT.LIVE_NETWORK) {
+    if (pass.mocked && route === RT.LIVE_NETWORK && oldPage(route, 'healthy · its panel of the nodes is there and has the answer of /api/nodes in it, while the shift is measured', R)) {
       const np = worstRun.nodePanel;
       R.ok(np !== null, 'healthy · /live/network · the node-population panel is present');
       R.ok(!!np && np.hasDigit && !np.saysDidNotAnswer,

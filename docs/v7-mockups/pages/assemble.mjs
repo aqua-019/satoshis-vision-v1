@@ -1,6 +1,6 @@
-/* assemble(tree) puts all 30 pages into one html file. tree: path → text; pictures and fonts as base64 */
+/* assemble(tree) puts all 30 pages and the 20 simulators into one html file. tree: path → text; pictures and fonts as base64 */
 export function assemble(T){
-  const G=['live','monero','learn','protocols','operate','about'];
+  const G=['live','monero','learn','protocols','operate','about','sims'].filter(g=>T['src/'+g+'/meta.json']);
   const pic=f=>T['img/'+f]?'data:image/webp;base64,'+T['img/'+f]:'data:image/gif;base64,R0lGODlhAQABAAAAACw=';
   const inl=t=>t.replace(/\{\{img:([^}]+)\}\}/g,(m,f)=>pic(f));
   const FN=[['Newsreader','italic',400,'newsreader-italic-400'],['Newsreader','italic',500,'newsreader-italic-500'],['Newsreader','italic',600,'newsreader-italic-600'],['Geist','normal',400,'geist-400'],['Geist','normal',500,'geist-500'],['Geist','normal',600,'geist-600'],['JetBrains Mono','normal',400,'jetbrains-mono-400'],['JetBrains Mono','normal',500,'jetbrains-mono-500']];
