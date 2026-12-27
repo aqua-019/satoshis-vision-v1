@@ -273,7 +273,7 @@ await atOnce([[1440, 'by keys'], [390, 'by touch']], async ([width, how], ok) =>
   for (const i of [17, 0, 27]) {
     await press(drawer(i), i);
     if (!keys) await page.evaluate(still);
-    const now = await page.evaluate(() => { const at = (sel) => Math.round(document.querySelector(sel).getBoundingClientRect().top); return { focus: document.activeElement.textContent, stage: at('.stage') - at('main'), header: at('.topbar') }; });
+    const now = await page.evaluate(() => { const at = (sel) => Math.round(document.querySelector(sel).getBoundingClientRect().top); return { focus: document.activeElement.textContent, stage: at('.stage') - at('main'), header: at('.n-head') }; });
     if (now.focus !== 'Later →' || (keys && (now.stage || now.header))) bad.push(JSON.stringify(now));
     const cut = await page.evaluate(hiddenWords, '.qcard');
     if (cut.length) bad.push(`${i + 1}: ${cut.join(' · ')}`);

@@ -130,7 +130,7 @@ await sect(async () => {
   // Nothing knows the key: the source, and every built document. A field of the pools' record has the name too (`who.ts`).
   const SRC = new URL('./src/', import.meta.url).pathname;
   const walk = (d) => readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? walk(p) : [p]; });
-  const KEY_RX = /[?&]mm=|get\(\s*["']mm["']\s*\)/, files = walk(SRC).filter((p) => /\.(ts|tsx|mjs|js|json|html|css)$/.test(p));
+  const KEY_RX = /[?&]mm=|get\(\s*["']mm["']\s*\)/, files = walk(SRC).filter((p) => /\.(ts|tsx|mjs|js|json|html|css)$/.test(p) && !p.endsWith('/check.mjs')); // a check is a part of a gate, and never goes to a reader
   const hits = files.filter((p) => KEY_RX.test(readFileSync(p, 'utf8')) || (!p.includes('/moneromempool/') && /["']mm["']\s*[,:]/.test(readFileSync(p, 'utf8'))));
   R.ok(files.length > 100 && hits.length === 0, `no file in src/ names the key, to read it or to link to it (no nav, no ⌘K entry, no route; ${files.length} read)`, hits.map((p) => p.slice(SRC.length)).join(' '));
   const DIST = new URL('./dist/', import.meta.url).pathname;

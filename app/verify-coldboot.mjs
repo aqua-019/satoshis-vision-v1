@@ -127,7 +127,7 @@ const session = part('session', '1 · once in a session, and only on Home', asyn
   for (const path of ['/#learn', '/?from=elsewhere#learn']) {
     const place = await visit({ path });
     ok((await decided(place)) === 'rest' && !(await seen(place)).dimmed, `${path} names a place on Home, so there is no boot`);
-    const at = () => document.querySelector('main').scrollTop > 0 && Math.abs(document.querySelector('#learn').getBoundingClientRect().top - document.querySelector('.topbar').getBoundingClientRect().bottom) < 80;
+    const at = () => document.querySelector('main').scrollTop > 0 && Math.abs(document.querySelector('#learn').getBoundingClientRect().top - document.querySelector('.n-head').getBoundingClientRect().bottom) < 80;
     ok(await place.waitForFunction(at, null, { timeout: 5000 }).then(() => true, () => false), `${path}: and it opens at that place`);
     await place.close();
   }

@@ -86,7 +86,7 @@ await inParts(R, [
       }
       if (width > 760) {
         const box = await page.evaluate(() => {
-          const c = document.querySelector('.h-console').getBoundingClientRect(), main = document.querySelector('main'), bar = document.querySelector('.topbar').getBoundingClientRect();
+          const c = document.querySelector('.h-console').getBoundingClientRect(), main = document.querySelector('main'), bar = document.querySelector('.n-head').getBoundingClientRect();
           return { top: c.top, bottom: c.bottom, bar: bar.bottom, high: innerHeight, down: main.scrollTop, panes: [...document.querySelectorAll('.h-pane')].filter((p) => p.scrollHeight > p.clientHeight + 1 || p.getBoundingClientRect().bottom > c.bottom + 1).map((p) => p.className) };
         });
         ok(box.top >= box.bar && box.bottom <= box.high && box.bottom > box.high * 0.8 && box.down === 0 && box.panes.length === 0, `${at}: the console stands whole under the bar and above the lower edge`, JSON.stringify(box));
@@ -391,7 +391,7 @@ await inParts(R, [
         return x.getImageData(0, 0, picture.width, picture.height).data.reduce((most, v, i) => (i % 4 < 3 && v > most ? v : most), 0);
       }, [png, part]);
     };
-    for (const [part, name, high, down] of [['.topbar', 'bar', 900, 320], ['.footer-tele', 'foot', 640, 0]]) {
+    for (const [part, name, high, down] of [['.n-head', 'bar', 900, 320], ['.n-foot', 'foot', 640, 0]]) {
       await page.setViewportSize({ width: 1440, height: high });
       const from = await page.evaluate((down) => { document.querySelector('main').scrollTop = down; return window.__XMR_STAGE__.frames; }, down);
       await page.waitForFunction((n) => window.__XMR_STAGE__.frames > n + 4, from, { timeout: 15_000 });

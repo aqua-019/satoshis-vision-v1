@@ -5,8 +5,6 @@
 .p-thesis7 h1.t { margin-top: 24px; max-width: 6.27em; font-size: clamp(40px, 4.4vw, 64px); }
 .p-thesis7 .lede { margin-top: 18px; width: fit-content; }
 .p-thesis7 .stage .pin { right: 28px; top: 40px; width: 290px; }
-/* when the feeds are silent a line says so over the top of the page, and the card gives way to it */
-@media (min-width: 901px) { .p-thesis7:is(.degraded-banner ~ * *) .pin { translate: 0 calc(var(--degraded-h, 44px) - 10px); } }
 
 /* the names beside their streams: where the still has them, and once the picture moves the page carries them along */
 .p-thesis7 .over > .names { position: absolute; inset: 0; container-type: size; pointer-events: none; }

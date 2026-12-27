@@ -51,9 +51,10 @@ function RouteChrome(): null {
   // This runs in the step in which a page stands, and its end in the one in which the reader leaves.
   React.useLayoutEffect(() => {
     const say = () => {
-      const heading = document.getElementById("page-title")?.textContent;
-      // A page that loads a part of itself has its heading later, and the tab waits for that.
-      if (!heading) return;
+      const title = document.getElementById("page-title"), heading = title?.textContent;
+      // A page that loads a part of itself has its heading later, and the tab waits for that. Until then a simulator keeps
+      // the one before, and says that it is busy.
+      if (!heading || title!.closest("[aria-busy=true]")) return;
       watch.disconnect();
       stood = at;
       if (!follow?.(at)) {

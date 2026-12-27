@@ -315,7 +315,7 @@ await coldBootOffBrowser(b);
 {
   /** How much can be seen of what a boot dims: the least of the page's own parts and its chrome. */
   const shows = () => {
-    const parts = [...document.querySelectorAll('.topbar, .main > :not(.hm), .hm > :not(.h-boot)')];
+    const parts = [...document.querySelectorAll('.n-head, .main > :not(.hm), .hm > :not(.h-boot)')];
     const of = (el) => { let o = 1; for (let e = el; e; e = e.parentElement) o *= Number(getComputedStyle(e).opacity); return o; };
     return parts.length > 1 ? Math.min(...parts.map(of)) : NaN;
   };

@@ -616,7 +616,7 @@ if (!MEASURE_ONLY) {
     await ctx.addInitScript(watchShifts);
     if (width > PHONE.width) await ctx.addInitScript(() => {
       const away = new CSSStyleSheet();
-      away.replaceSync('.ticker-strip, .footer-tele { visibility: hidden !important }');
+      away.replaceSync('.n-foot { visibility: hidden !important }');
       document.adoptedStyleSheets = [away];
     });
     await serve(ctx, homeWorld(), MOCK_LATENCY_MS);

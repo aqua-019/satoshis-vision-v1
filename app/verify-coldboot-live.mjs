@@ -512,7 +512,7 @@ R.group('── 1c · the page is dimmed for a boot on /, and NOWHERE else ─�
 {
   /** The parts of the page that a boot dims, and one that it must not touch. */
   const seen = () => {
-    const parts = [...document.querySelectorAll('.topbar, .main > *, .hm > :not(.h-boot)')];
+    const parts = [...document.querySelectorAll('.n-head, .main > *, .hm > :not(.h-boot)')];
     const dim = (el) => { let o = 1; for (let e = el; e; e = e.parentElement) o *= Number(getComputedStyle(e).opacity); return o; };
     return { parts: parts.length, most: Math.max(...parts.filter((el) => !el.matches('.hm')).map(dim)), least: Math.min(...parts.map(dim)) };
   };

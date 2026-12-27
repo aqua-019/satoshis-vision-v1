@@ -464,7 +464,7 @@ R.group('§5 · by keyboard, with a picture that rests');
   R.ok(states.slice(1).every(([, s]) => s.endsWith('The picture stands still.')), 'and a picture that rests says so');
   await key('Tab'); await key('Enter');
   const down = await page.waitForFunction(() => document.querySelector('#ways').getBoundingClientRect().top < innerHeight / 2, null, { timeout: 5000 }).then(() => true, () => false);
-  R.ok(down && await page.$eval('.topbar', (e) => e.getBoundingClientRect().top === 0), 'the button leads down to the ways, and the site’s header stays where it is');
+  R.ok(down && await page.$eval('.n-head', (e) => e.getBoundingClientRect().top === 0), 'the button leads down to the ways, and the site’s header stays where it is');
 
   // every way by its arrow, every command by its button, and what the clipboard holds
   const copied = {}, order = [];

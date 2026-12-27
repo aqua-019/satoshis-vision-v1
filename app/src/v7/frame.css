@@ -112,6 +112,16 @@ body:has(.main--page)::before { animation: none; }
 .v7 .src a:hover { color: var(--tx); }
 .v7 .photo { display: block; width: 100%; height: auto; }
 
+/* The site's notice that its feeds are silent hangs under the row, over the top of the picture. So the stage goes down by as much,
+   moved and not laid out anew, its buttons stay above the foot of the window, and the row is not seen through until it is gone. */
+@media (min-width: 901px) {
+  .shell:has(> .main--page) { --degraded-h: 30px; }
+  .degraded-banner:has(~ .main--page) { padding-block: 6px; }
+  .v7:is(.degraded-banner ~ * *) .stage { translate: 0 var(--degraded-h); }
+  .v7:is(.degraded-banner ~ * *) .stage .dock { translate: 0 calc(-1 * var(--degraded-h)); }
+  :root:has(.degraded-banner ~ .main--page) .n-row { background-color: #050506; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .v7 *, .v7 *::before, .v7 *::after { animation: none !important; transition: none !important; }
 }

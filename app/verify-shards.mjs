@@ -7,7 +7,8 @@
  * to a missing script, separate `verify-vitals` from `verify-perf`, or drift
  * from `.github/workflows/ci.yml`. And that `scripts/verify-all.mjs` names every
  * gate in `api/_tests/` (XMRIRISH-20261224-41). And that the gates of the pages in
- * folders run by their names alone (XMRIRISH-20261226-54).
+ * folders run by their names alone (XMRIRISH-20261226-54), and that of the simulators once
+ * for each of them, never for two (XMRIRISH-20261227-83).
  *
  * Wired into `npm run verify:static`. Offline, no browser.
  * Run: node verify-shards.mjs
@@ -18,8 +19,8 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeReporter } from './verify-reporter.mjs';
-import { CI_SHARDS, PAGE_SHARDS, SHARD_LIMIT_S, SHARDS, STATIC_SHARD, VITALS_SHARD, pack, pageGates } from './scripts/ci-shards.mjs';
-import { FOLDERS } from './scripts/folders.mjs';
+import { CI_SHARDS, PAGE_SHARDS, SHARD_LIMIT_S, SHARDS, STATIC_SHARD, VITALS_SHARD, pack, pageGates, simGates } from './scripts/ci-shards.mjs';
+import { FOLDERS, SIMULATORS } from './scripts/folders.mjs';
 
 const APP_DIR = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(APP_DIR, '..');
@@ -251,12 +252,18 @@ R.group('§4 · scripts/verify-all.mjs names every gate in api/_tests/');
 // ── §5 · the gates of the pages in folders, found by name ────────────────
 R.group('§5 · app/verify-p-<name>.mjs runs in CI by its name alone');
 {
-  const files = readdirSync(APP_DIR).filter((f) => /^verify-p-.+\.mjs$/.test(f));
+  const files = readdirSync(APP_DIR).filter((f) => /^verify-p-.+\.mjs$/.test(f) && f !== 'verify-p-sim.mjs');
   const runs = (shards, f) => shards.flatMap((b) => b.cmds).filter((c) => c.split(' ')[1] === f).length;
   const notOnce = (shards) => files.filter((f) => runs(shards, f) !== 1);
   R.ok(notOnce(PAGE_SHARDS).length === 0, `each of the ${files.length} gates of that name runs in one shard, once`, notOnce(PAGE_SHARDS).join(', '));
   const looks = PAGE_SHARDS.flatMap((b) => b.cmds).filter((c) => c.startsWith('node verify-stage.mjs')).map((c) => c.split(' ')[2]).sort().join(), due = ['engine', ...FOLDERS.map((f) => f.id)].sort().join();
   R.ok(looks === due, `verify-stage runs once for the engine and once for each folder (${FOLDERS.map((f) => f.id).join(', ')})`, `${looks} | ${due}`);
+  /** What is wrong with the calls of verify-p-sim: nothing, if each simulator and the frame has one to itself, and no call has two or none. */
+  const sims = ['frame', ...SIMULATORS.map((s) => s.p)], wrongSims = (cmds) => {
+    const calls = cmds.map((c) => c.split(' ')).filter((c) => c[1] === 'verify-p-sim.mjs').map((c) => c.slice(2));
+    return [...calls.filter((c) => c.length !== 1).map((c) => `a call for ${c.length}: ${c.join(' ')}`), ...sims.filter((p) => calls.filter((c) => c.includes(p)).length !== 1).map((p) => `${p}: ${calls.filter((c) => c.includes(p)).length} calls`), ...calls.flat().filter((p) => !sims.includes(p)).map((p) => `${p} is no simulator`)];
+  }, all = PAGE_SHARDS.flatMap((b) => b.cmds);
+  R.ok(SIMULATORS.length === 21 && !wrongSims(all).length, `verify-p-sim runs once for each of the ${SIMULATORS.length} simulators and once for their frame, and no call has two of them`, wrongSims(all).join(', '));
   R.ok(PAGE_SHARDS.every((b) => b.cmds.length > 0 && (b.s <= SHARD_LIMIT_S || b.cmds.length === 1)),
     `none of the ${PAGE_SHARDS.length} shards after the five takes more than ${SHARD_LIMIT_S} s, by what its gates say`, PAGE_SHARDS.map((b) => `${b.s} s`).join(', '));
 
@@ -264,9 +271,14 @@ R.group('§5 · app/verify-p-<name>.mjs runs in CI by its name alone');
   const found = pageGates(Object.keys(made), (f) => made[f]);
   R.ok(JSON.stringify(found) === JSON.stringify([{ cmd: 'node verify-p-a.mjs', s: 90 }, { cmd: 'node verify-p-b.mjs', s: 40 }]),
     'CONTROL 7: of five made-up files the two of that name are found, one with the seconds that its own line says', JSON.stringify(found));
+  const one = 'node verify-p-sim.mjs decoy', bad = [all.filter((c) => c !== one), [...all, one], all.filter((c) => c !== one).map((c) => (c.endsWith('verify-p-sim.mjs carrot') ? `${c} decoy` : c)), [...all, 'node verify-p-sim.mjs']].map((cmds) => wrongSims(cmds).join());
+  R.ok(bad.join(' | ') === 'decoy: 0 calls | decoy: 2 calls | a call for 2: carrot decoy | a call for 0: ',
+    'CONTROL 8: a simulator without a call, one with two, two in one call, and a call for all of them go RED', bad.join(' | '));
+  const said = simGates(['a', 'b'], (p) => ({ a: '// ci-seconds: 70\n', b: '' })[p] ?? '// ci-seconds: 45\n').map((g) => `${g.cmd} ${g.s}`).join();
+  R.ok(said === 'node verify-p-sim.mjs frame 45,node verify-p-sim.mjs a 70,node verify-p-sim.mjs b 45', 'CONTROL 9: a simulator whose check.mjs says how long it takes is counted with that, any other with what the gate says', said);
   const split = (...s) => pack(s.map((n, i) => ({ cmd: `node verify-p-${i}.mjs`, s: n }))).map((b) => b.s).join(' + ');
   R.ok(SHARD_LIMIT_S === 460 && split(230, 230) === '460' && split(230, 231) === '231 + 230' && split() === '' && split(500, 30, 40) === '500 + 70' && split(200, 200, 200, 200, 200) === '400 + 400 + 200',
-    'CONTROL 8: 460 s are one shard and 461 are two; one gate that is too long by itself keeps the others whole',
+    'CONTROL 10: 460 s are one shard and 461 are two; one gate that is too long by itself keeps the others whole',
     [split(230, 230), split(230, 231), split(), split(500, 30, 40), split(200, 200, 200, 200, 200)].join(' | '));
 }
 

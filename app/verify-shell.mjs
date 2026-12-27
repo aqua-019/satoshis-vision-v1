@@ -571,7 +571,7 @@ for (const vp of VIEWPORTS) {
     await page.goto(BASE + Routes.ABOUT_TERMS, { waitUntil: 'load' });
     await page.waitForSelector('main h1');
     const before = await shellNow(page);
-    await page.locator(`.topbar a[href="${Routes.HOME}"]:visible`).first().click();
+    await page.locator(`.n-head a[href="${Routes.HOME}"]:visible`).first().click();
     const ran = await boots(page), during = await shellNow(page);
     R.ok(ran && before.dim === 0 && during.of > 2 && during.dim === during.of,
       `6a [${vp.tag}] · precondition: the boot runs, and dims each of the ${during.of} parts of the shell (${during.dim})`, during.parts.join(' · '));

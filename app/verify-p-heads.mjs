@@ -317,7 +317,8 @@ R.group('§9 · late');
     await ctx.close();
   }
   // A first page that is left while its own scripts are on their way: one that is on the screen, from its file, and one that
-  // is still loading.
+  // is still loading, because the simulator has not come. Where the page's own script is not there either, the site is not
+  // alive, and the browser follows the link.
   const scriptsOf = async (at) => {
     const { ctx, page } = await empty(), asked = [];
     page.on('request', (r) => { if (/\/assets\/(?!heads-)[^/]*\.js$/.test(r.url())) asked.push(new URL(r.url()).pathname); });
@@ -326,14 +327,15 @@ R.group('§9 · late');
     return asked;
   };
   const next = await scriptsOf(AT.OPERATE_MINE);
-  for (const first of [AT.ABOUT_TERMS, `${AT.LEARN_SIM}?p=carrot`]) {
-    const own = (await scriptsOf(first)).filter((f) => !next.includes(f));
+  for (const [first, late, alive] of [[AT.ABOUT_TERMS, /./, true], [`${AT.LEARN_SIM}?p=carrot`, /\/form-/, true], [`${AT.LEARN_SIM}?p=carrot`, /./, false]]) {
+    const own = (await scriptsOf(first)).filter((f) => !next.includes(f) && late.test(f));
     const { ctx, page, hold, come } = await empty(), thrown = [];
     page.on('pageerror', (e) => thrown.push(String(e)));
     await hold((url) => own.includes(url.pathname));
     await page.goto(BASE + first, { waitUntil: 'commit' });
     // The link counts as soon as the site takes it. Until then nothing happens.
-    const taken = await came(page, (to) => {
+    if (!alive) { await came(page, () => document.documentElement.dataset.boot === 'ok'); await go(page, AT.OPERATE_MINE); }
+    const taken = !alive || await came(page, (to) => {
       const a = Object.assign(document.createElement('a'), { href: to });
       let took = false;
       window.addEventListener('click', (e) => { took = e.defaultPrevented; e.preventDefault(); }, { once: true });
@@ -343,7 +345,7 @@ R.group('§9 · late');
       return took;
     }, AT.OPERATE_MINE);
     const right = await titleIs(page, HEADS[AT.OPERATE_MINE].title), wrong = [...strange(await tagsOf(page), AT.OPERATE_MINE), ...thrown];
-    R.ok(own.length && taken && right && !wrong.length, `${first}, left before it is alive: the tab and the head name the page that stands`, `${own.length} scripts held, "${await page.title()}" ${wrong.join(', ')}`);
+    R.ok(own.length && taken && right && !wrong.length, `${first}, left before ${alive ? late.test('/') ? 'it is alive' : 'its simulator has come' : 'the site is alive'}: the tab and the head name the page that stands`, `${own.length} scripts held, "${await page.title()}" ${wrong.join(', ')}`);
     come();
     await ctx.close();
   }

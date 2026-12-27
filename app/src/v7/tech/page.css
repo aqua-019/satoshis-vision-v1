@@ -13,7 +13,7 @@
 .p-tech :is(.lede, .say, .dock noscript) { --under: rgba(5, 5, 6, .84); background: var(--under); box-shadow: 0 0 16px 16px var(--under); }
 
 .p-tech .pin { width: 236px; }
-.p-tech .open { left: 43%; top: 24px; width: 214px; }
+.p-tech .open { left: 43%; top: 54px; width: 214px; }
 .p-tech .whom { right: 28px; top: 88px; }
 .p-tech .much { right: 28px; top: 352px; }
 .p-tech .who { left: 28px; bottom: 104px; }

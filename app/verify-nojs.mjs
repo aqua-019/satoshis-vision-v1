@@ -71,7 +71,7 @@ const bootInFile = await p.evaluate(() => ({
   runs: document.querySelectorAll('[data-coldboot]').length,
   dimmed: document.documentElement.className,
   strips: [...document.querySelectorAll('.h-boot')].map((el) => `${el.hidden} ${getComputedStyle(el).display}`).join(),
-  shows: Math.min(...[...document.querySelectorAll('.topbar, .hm > *')].map((el) => +getComputedStyle(el).opacity)),
+  shows: Math.min(...[...document.querySelectorAll('.n-head, .hm > *')].map((el) => +getComputedStyle(el).opacity)),
 }));
 ok(bootInFile.runs === 0 && bootInFile.dimmed === '' && bootInFile.strips === 'true none' && bootInFile.shows === 1,
    `no-JS: / has no boot: its strip lies in the file, hidden, and nothing is dimmed (${JSON.stringify(bootInFile)})`);

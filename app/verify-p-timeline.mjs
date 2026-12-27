@@ -328,7 +328,7 @@ R.group('§5 · what can be pressed');
   await press(earlier, 'Space', 0);
   R.ok(!bad.length, 'the two arrows go one back and one on, and not past the ends', bad.splice(0).slice(0, 2).join('\n     '));
 
-  const top = () => page.evaluate(() => { const at = (sel) => Math.round(document.querySelector(sel).getBoundingClientRect().top); return { focus: document.activeElement.getAttribute('aria-label'), stage: at('.stage') - at('main'), header: at('.topbar') }; });
+  const top = () => page.evaluate(() => { const at = (sel) => Math.round(document.querySelector(sel).getBoundingClientRect().top); return { focus: document.activeElement.getAttribute('aria-label'), stage: at('.stage') - at('main'), header: at('.n-head') }; });
   for (const i of [30, 49]) {
     await press(`.eras li:nth-child(1 of :has([href="${i === 49 ? '/future' : EVENT[i][4].split(' ').pop()}"])) button`, 'Enter', i);
     const now = await top();
