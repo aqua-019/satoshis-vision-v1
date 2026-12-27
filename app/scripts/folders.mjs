@@ -2,7 +2,7 @@
  * The pages in folders, for scripts and gates. src/v7 itself says which are there and ids.ts where each
  * one stands, so no script and no gate has a list of them.
  */
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -23,6 +23,13 @@ const fileOf = (at) => (at === "*" ? "404.html" : at.includes("?") ? null : at =
 export const FOLDERS = Object.entries(ADDRESS)
   .filter(([id]) => existsSync(join(V7, id, "page.tsx")))
   .map(([id, at]) => ({ id, at, also: ALSO[at] ?? [], dir: join(V7, id), file: fileOf(at) }));
+
+/** The simulators in folders, src/v7/sim/<p>/form.tsx. The page of the folder `sim` finds them, too, and shows the one that ?p= names. */
+export const SIMULATORS = FOLDERS.filter((f) => f.id === "sim").flatMap(({ dir, at }) => readdirSync(dir).filter((p) => existsSync(join(dir, p, "form.tsx")))
+  .map((p) => ({ id: `sim/${p}`, p, at: `${at}?p=${p}`, dir: join(dir, p) })));
+
+/** Does this simulator still run as it was, because it has no folder yet? A shared gate holds only those: verify-p-sim holds the others. */
+export const oldSim = (p) => !SIMULATORS.some((s) => s.p === p);
 
 /**
  * What the router has to know, address → id. An address with a query whose folder is not there yet is in
