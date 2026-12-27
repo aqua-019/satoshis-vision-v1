@@ -229,7 +229,7 @@ DISCLOSED:
 - **Three sources could not be reached from here,** see part C below.
 - **Shared lines touched beyond the two gates that F names:** four lines of `verify-contrast-page.mjs`, see SCOPE SWEEP.
 - **A wrong number in a commit message:** `2be68ff` says 27 more assertions. In the code they are 29, and 37 more ran than before it, 169 in place of 132. Now it is 172.
-- **Changed after the second review, and seen by no reviewer:** the repairs of that round, one line of `verify-contrast-page.mjs` that moved up, and the import of NOTES 10. The generator gives the same numbers as the stage's, compared over 340,000 of them, and the stills came out byte for byte the same. All gates of the three pages ran again after each.
+- **Changed after the second review, and seen by no reviewer:** the repairs of that round, one line of `verify-contrast-page.mjs` that moved up, the import of NOTES 10, and the line of the chapters, NOTES 12. The generator gives the same numbers as the stage's, compared over 340,000 of them, and the stills came out byte for byte the same. All gates of the three pages ran again after each.
 PR: none yet
 LOG-LINE:
 - XMRIRISH-20261226-64 · done · v7 — Overview, Origin and Tech stand on the new ground: one payment and what the world sees of it, an iceberg with seven lanterns, and 1,533 bytes one by one; every live figure comes from its feed, every fact has its link, and 172 assertions hold them
@@ -248,7 +248,7 @@ NOTES: for L2 and the next handoffs
    - *The still of the second state* is chosen once, wide or narrow. A window that changes its shape after that keeps the wrong one. In the still of Tech with "Who paid" lit, the strip of the amber layer that lies over the violet one stays bright. In the moving picture both are right.
    - *While the drawings of Tech are on their way* the six cards show their few words in empty boxes. The pictures come only when the script has failed.
    - *The amount in the lit orb* of Overview is drawn in points, "2.5", and its point touches the foot of the 2, so it can be read as 25. The mockup has it so, and the card beside it says 2.5 XMR.
-   - *Six of the eight chapters* have no line of their own in `nav/ia.ts`, so their cards have a name alone.
+   - *Six of the eight chapters* have no line of their own in `nav/ia.ts` today, so their cards have a name alone. That ends with -55 (NOTES 12).
    - *Daily facts of a wrong shape:* an entry `fcmp` without figures would throw the whole of Tech. The server checks the shape today. The card names no day of its check, and does not say when it shows the build's own copy.
    - *"At block N"* is the number of blocks, one more than the newest, as in the foot of the site and on Network. The mempool counts the other way.
    - *The slider on Tech* goes down in value with the arrow up, because its map runs from the top to the bottom. The column of 2026 is as bright as the years before it, though part of it is worked out.
@@ -261,6 +261,12 @@ NOTES: for L2 and the next handoffs
    - *The first load of every page grows with them,* Tech's by 2,300 bytes, and there it was at 110,688 of the 110,000 of section 4. So the three pages take their random numbers from the site's own generator now and not from the stage's helpers. That takes 1.2 kB off each, and Tech has 109,335 in that company. The gate itself allows for such growth. When the old pages go with -69, the entry gets smaller again.
    - *The gates of these three pages were green there,* `verify-stage` for them too, and nothing that was red in the shared gates named one of them.
 11. **When git merges them:** -62 and -68 change the rows beside mine in the list of `verify-chart-legibility`, so git may stop there. Each row goes that one of the three branches took out. In `verify-contrast-page` both -66 and I have an answer for `/api/xmr/emission`; git takes both, the first one counts, and it serves both pages. The other page branches merge with this one without a stop.
+12. **For the merge of -55,** whose branch of 27 Dec, 01:18 UTC, I put together with -54's and mine in a private copy:
+   - *Overview would not have compiled:* the new `nav/ia.ts` has a `line` for every page and no `note` any more. The page and its gate read either form now, and with -55 all eight chapters have their line.
+   - *The stage is lower there,* 774 px at 1,440 by 900 and not 811, so the stills of the page folders have to be taken again. `verify-stage` says so for Overview (88.8 of 100, at least 90) and Origin (86.8); Tech just passes (91.5).
+   - *The foot makes every page of a folder wider than the window,* the 404 page too: it reaches out by `--in-x`, and `.main--page` has no padding. It needs `--in-x: 0px`, as `.main--fluid` has it.
+   - *The new `theme()` in `verify-contrast-page.mjs` now and then changes nothing* (4 of 16 tries): it clicks a colour before the map has taken the focus, and the map closes. Waiting until the map holds the focus was enough (20 of 20).
+   - With that wait my three gates are green in the new shell, and the pages look right at 1,440 and 390 px.
 
 ### Base
 
@@ -402,7 +408,7 @@ Every sentence of the mockup was compared with every sentence of the pages, both
 4. "The covered ones exist, and the network checked them, but nobody can read them" is now "exist as well, and the network checked that the amounts add up, but the chain does not show them": the two who made the payment can read them.
 5. "Where every coin carries its past" is now "shows its past", and "Where no coin has a past" is "Where no coin shows a past": it has one, and nobody sees it. `MODEL` at "2.5 XMR" and at the coins with a past, because both are made up.
 6. The figure of all coins is live, as section 2 has it, with "about 157,788 XMR more in a year", `NODE`, and a line with the links. That line also says that a block over the usual size brings less, because the years are worked out without that. The last column is "since 2026" and grows, because the year is not over.
-7. The chapters take their names and lines from `src/nav/ia.ts`, as part E asks. Six of the eight have no line there, so they stand with their name alone.
+7. The chapters take their names and lines from `src/nav/ia.ts`, as part E asks. Six of the eight have no line there today and stand with their name alone, until -55 comes, which has one for each.
 8. New: "Open it in the mempool", because the payment is a real one and part E lets Tech open it. Without scripts the whole id stands in its place.
 9. The line beside the buttons is a shade brighter, for 4.5 to 1 over the moving picture.
 
