@@ -290,16 +290,41 @@ The rules are held against the program itself, in whole piconero: a block of 1, 
 - `verify-chart-legibility` held none of the three.
 - `verify-allreal-dom`, that the Auction shows how many payments wait, stepped aside with -68: the new one does not show it. `verify-future`, that the Wind tunnel links to the Superstress hub, too: see the list.
 
-**The `verify` skill:** to follow
+**The `verify` skill,** on the built site, with the local `/api` at 501, and for the Auction once with the readings of 26 Dec 2026 as answers. Each one from the wall of the 21 and once by its address, with motion.
+
+- `/learn/sim?p=cuprate`, at 1,440 px in Classic by mouse, 1,760 in Indigo, 390 in Phosphor by touch: the six states, each a fresh block that comes in, is checked, and joins the chain or does not. The lights, the card, the count and the name of the second engine agree.
+- `?p=stressnet`, at the same three: the slider at 0, 20, 46, 60, 80 and 100, the four fees, both kinds of payment. The three days begin again with each change, and the line in the card goes with the picture. Broken once: without the code of the drawings their words stand in a box of the same height.
+- `?p=auction`, 1,440 in Classic by mouse, 390 in Phosphor and in Classic by touch, 1,760 in Indigo: 34, 150, 333 and 1,200 payments at the four fees. The paddles, the seats that the fees add, `you`, the table and the card agree. Broken once: with no answer, with nonsense and with an old one it names the day of what it shows.
+- With the script of the scene blocked, and with reduced motion: the still, the chip "Still picture", and the card says what the picture shows. `?p=auctionx`, `?p=AUCTION`: "There is no machine by that name." The window from 1,440 to 390 and 1,760 px: the drawings are drawn anew.
+- Nothing stood out to the side. The console had the 501 of the local server and a hint about the missing graphics card, and nothing else.
 
 DECISIONS: none so far.
 LEDGER-LINE: none.
-INFERRED: to follow
-SCOPE SWEEP: to follow
-DISCLOSED: to follow
+INFERRED:
+- **You are one of the payments** that the slider names, and not one more. So with one payment and one fee nobody is before you.
+- **The size of your own payment is 1,536 bytes,** what `estimate_rct_tx_size` of the wallet gives for one input and two outputs. Section 2 has no number for it.
+- **After five days the table stops counting:** "not in sight, more than 5 days". On the page's own readings that never happens, with a live mix and other fees it may.
+- **An answer of the feed that is older than a day names its day,** as the readings of 26 Dec 2026 do.
+- **The long median is a bound in the Wind tunnel:** blocks of 30 MB at most. Three days are 2,160 of the 100,000 blocks that it counts, so it stays at 300 kB, and the median counts for 50 times that. The handoff does not name it, `cryptonote_config.h` does.
+SCOPE SWEEP: the three folders and this file. No shared gate had to change, nothing was added to the packages, and `git diff --name-only` names nothing else.
+DISCLOSED:
+- **Two environment values were printed besides the one that is allowed:** `CHROME_PATH` and `PLAYWRIGHT_BROWSERS_PATH`, when I looked for the browser of this machine. They are paths and no secrets.
+- **I asked the project's own preview three times** for the live answers that the Auction reads. It sent me to its login, and I left it at that.
+- After a summary of my history I went on for some steps before I read the handoff again, twice.
+- The merge `d47c531` carries git's own message, without the lines that name its author's tool.
 PR: to follow
 LOG-LINE: to follow
-NOTES: to follow
+NOTES, for L2:
+- **No answer of the live feed was seen.** The Auction is held against rows that the API's own code makes, `feeRow()` and `feeEnvelope()` of `api/_record-core.js`. Look at it once on the preview.
+- **Section 2 names `blockchain.cpp` for the loss and for twice the median.** The loss stands in `get_block_reward()`, and that is in `cryptonote_basic/cryptonote_basic_impl.cpp`. The Wind tunnel links there. The limit of twice the median and the four fees are in `blockchain.cpp`, and the Auction links there.
+- **The Auction's hall keeps the median at 300 kB,** as section 2 counts. By the rules of the Wind tunnel it would grow after 50 full blocks. Up to 811 payments that makes one block at most, with 1,200 at the lowest fee 147 blocks and not 156.
+- **"0.5, 2, 8 and 100 of 100" are what pays best for bytes.** The program adds whole payments, one after the other, as long as the miner has more in the end, and that lets in up to half a payment more: 130, 131, 139 and 257 seats, not 129, 131, 139 and 257. 18 of the 404 waits would be one block shorter. Section 2 counts.
+- **When the network is busier than 300 kB a block,** the free room is larger than the page says.
+- **Two sizes of one payment** will stand on the site: 1,533 bytes in Assembly line, those of one real payment, and 1,536 here, from the wallet's sum. If you want one, it is `payment` in `stressnet/facts.ts`.
+- `/future/protocol?p=cuprate` still says that the sync is "~1.4× faster". I found no source for it.
+- The old Wind tunnel led to `/operate/superstress`. The new one has no such link, as the mockup has none.
+- On a phone the site's own banner, when the feeds do not answer, covers the first line of the title.
+- **The Wind tunnel's first load has 76 bytes left** under what `verify-p-sim` allows with four simulators in folders. Each further one adds about 24 bytes and raises the limit by 100, tried with 17 more in a throwaway copy.
 
 ## 8 · FEEDBACK (L2 to L3, read first)
 

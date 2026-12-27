@@ -44,20 +44,20 @@ export default async function check({ R, open, load, mock, until, ready }) {
   })));
   R.ok(!lies.length, `what the card says holds for each of ${6 * 404} storms, with payments of 0.9 to 30 kB`, lies.slice(0, 6).join('\n     '));
 
-  // what stands on the page at its start, and then one storm for each of the six things that the card can say
-  const kinds = [[46, 1, 0], [20, 1, 0], [48, 3, 0], [60, 1, 0], [80, 0, 0], [95, 2, 1]], seen = new Set(), wrong = [];
-  let start = '';
+  // what stands on the page at its start, before anything is touched, and then one storm for each of the six things that the card can say
+  const kinds = [[46, 1, 0], [20, 1, 0], [48, 3, 0], [60, 1, 0], [80, 0, 0], [95, 2, 1]], seen = new Set(), wrong = [], starts = [];
   await Promise.all([1440, 390].map(async (width) => {
-    const page = await open({ still: true, width, height: 844 });
+    const page = await open({ still: true, width, height: 844 }), says = async () => text((await page.locator('.dcard :is(b, p)').allInnerTexts()).slice(0, 2).join(' ')), three = () => page.locator('.wrap .fig').allInnerTexts();
     await ready(page);
+    starts.push(`${text(await page.locator('.sld .num').innerText())} a minute, ${await page.locator('.dock [aria-pressed="true"]').allInnerTexts()} · ${(await three()).join(' · ')} · ${await says()} · ${text(await page.locator('.d-sc').innerText())}`);
     for (const [at, fee, next] of kinds) {
       await page.locator('.dock input').fill(String(at));
       for (const name of [FEES[fee], next ? /^FCMP/ : /^Today/]) await page.getByRole('button', { name, exact: typeof name === 'string' }).click();
-      const B = storm(rate(at), SIZES[next], fee), all = sum(B, about(rate(at)).toLocaleString('en-US')), says = `${all.says} ${all.why}`;
+      const B = storm(rate(at), SIZES[next], fee), all = sum(B, about(rate(at)).toLocaleString('en-US')), words = `${all.says} ${all.why}`;
       seen.add(all.says + /allow no more/.test(all.why));
       // it is drawn once it is seen
       await page.locator('.wrap .cv').first().scrollIntoViewIfNeeded();
-      const card = text((await page.locator('.dcard :is(b, p)').allInnerTexts()).slice(0, 2).join(' ')), figures = await page.locator('.wrap .fig').allInnerTexts();
+      const card = await says(), figures = await three();
       const due = [bytes(all.largest), waits(all.longest), !all.lost ? '0%' : all.lost < 0.0005 ? 'under 0.1%' : `${(all.lost * 100).toFixed(1)}%`];
       // the drawing: how high six of the columns are, and six points of the red line
       const drawn = await until(page.waitForFunction(({ sizes, line, top, longest }) => {
@@ -68,12 +68,11 @@ export default async function check({ R, open, load, mock, until, ready }) {
         const high = sizes.every(([i, size]) => { let y = 20; while (y < base && ![-0.2, 0, 0.2].some((d) => dot(at((i + 0.5 + d) * cw, y)))) y += 1 / q; return Math.abs(y - (base - 3 - Math.max(1, Math.round(((size / top) * h) / cw)) * cw)) <= Math.max(2, 0.6 * cw); });
         return high && line.every(([x, wait]) => { const y = base - 4 - (wait / Math.max(10, longest)) * (h - 10); return [-3, -2, -1, 0, 1, 2, 3].some((d) => red(at(x * W, y + d))) === longest >= 1.5; });
       }, { sizes: [8, 40, 77, 110, 150, 190].map((i) => [i, B[i * 10 + 5].size]), line: [40, 320, 640, 960, 1280, 1600].map((i) => [i / BLOCKS, B[i].wait]), top: Math.max(330_000, all.largest), longest: all.longest }, { timeout: 8000 }));
-      if (card !== says || figures.join() !== due.join() || !drawn) wrong.push(`${width} px, ${at}, ${FEES[fee]}, ${SIZES[next]} kB: “${card}” and not “${says}”, ${figures}, due ${due}, drawing ${drawn}`);
-      if (!start) start = `${text(await page.locator('.sld .num').innerText())} a minute · ${figures.join(' · ')} · ${card} · ${text(await page.locator('.d-sc').innerText())}`;
+      if (card !== words || figures.join() !== due.join() || !drawn) wrong.push(`${width} px, ${at}, ${FEES[fee]}, ${SIZES[next]} kB: “${card}” and not “${words}”, ${figures}, due ${due}, drawing ${drawn}`);
     }
     await page.context().close();
   }));
-  R.ok(start === '140 a minute · 585 kB · 3.4 hours · 0.1% · The queue goes away. At first it is too much. The fees make it worth while to build larger blocks, and after 41 hours everybody gets in at once. · Hour 20 · block 392 kB wait 3.3 hours', 'it begins with the storm of the mockup: 585 kB, 3.4 hours, 0.1%, 41 hours, and at hour 20 with 392 kB and 3.3 hours', start);
+  R.ok(starts.length === 2 && starts.every((s) => s === '140 a minute, Normal,Today, 1.5 kB · 585 kB · 3.4 hours · 0.1% · The queue goes away. At first it is too much. The fees make it worth while to build larger blocks, and after 41 hours everybody gets in at once. · Hour 20 · block 392 kB wait 3.3 hours'), 'it begins with the storm of the mockup: 585 kB, 3.4 hours, 0.1%, 41 hours, and at hour 20 with 392 kB and 3.3 hours', starts.join('\n     '));
   R.ok(seen.size === 6 && !wrong.length, 'the card, the three figures, the columns and the red line come from one storm, for each of the six things that the card can say, at 1440 and 390 px', wrong.join('\n     '));
 
   // the numbers that the picture is drawn from: from its first moment into four other storms, and through the whole three days of each
