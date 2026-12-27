@@ -366,7 +366,7 @@ DISCLOSED:
 - **The machine of this session was started anew at 02:20 and at 04:10 UTC on 27 Dec 2026,** the second time in the middle of the second review. Nothing was lost, and `design-reviewer` went on from where it was.
 - **My first repair of the chip turned a line of `verify-p-sim` red** in one of two runs. I changed the repair and not the gate. See NOTES.
 - **Section 6 was begun three times on the merged tree.** The first run had the red line above, and I stopped it after `verify-stage`. I stopped the second when the branch of -68 had moved. The third is the one under GATE-TALLY.
-PR: to follow
+PR: #299, a draft into `v7`, https://github.com/aqua-019/satoshis-vision-v1/pull/299. It was opened on `559f55f`, and after it came this line alone. What CI said stands in its text
 LOG-LINE:
 - XMRIRISH-20261226-77 · done · v7 — three simulators as approved, each a folder in the frame of -68. Skyline at `/learn/sim?p=skyline`: a house for each pool and a lit window for each of the last 240 blocks, from the site's own feed, in place of made-up shares. Eternal hearth at `?p=hearth`: 0.6 XMR with every block, 0 to 200 years on, and what a block would pay if no new coins came. Grain silo at `?p=silo`: Bitcoin and Monero, 0 to 300 years on, with a loss that the reader chooses. The sums run without a page, and the `check.mjs` of each folder holds them against the mockup
 NOTES, for L2:
