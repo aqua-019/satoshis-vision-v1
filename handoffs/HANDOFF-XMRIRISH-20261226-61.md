@@ -118,18 +118,18 @@ The old Superstress page has a live view of the test network (`StressnetExplorer
 
 ## 5 · DONE-CRITERIA
 
-- [ ] `verify-stage` is green for `superstress`, `peers`, and with scripts blocked every word and every table of the pages is there, at 390 and 1,440 px.
-- [ ] A test answer with other values changes every live figure, and a silent feed leaves an em-dash and no wrong sentence. Fails when: one figure keeps the mockup's value.
-- [ ] Every fixed fact has a link, and a day or at least a year, and the gate counts them. Fails when: one has none.
-- [ ] No figure of the test network stands on the page without its name beside it. With the test network silent the page says so and shows none.
-- [ ] Another version in the facts changes the app's card and its place in the rack, and a version that is missing is an em-dash.
-- [ ] Each of the nine lights can be picked in the picture and in the list, by pointer, touch and keyboard, and both show the same one.
-- [ ] Every control works with the keyboard alone and by touch alone, and what it changes is read out. With reduced motion every state can still be reached.
-- [ ] The list of D stands in section 7, and L2 can tick it off without opening the old pages.
+- [x] `verify-stage` is green for `superstress`, `peers`, and with scripts blocked every word and every table of the pages is there, at 390 and 1,440 px.
+- [x] A test answer with other values changes every live figure, and a silent feed leaves an em-dash and no wrong sentence. Fails when: one figure keeps the mockup's value.
+- [x] Every fixed fact has a link, and a day or at least a year, and the gate counts them. Fails when: one has none.
+- [x] No figure of the test network stands on the page without its name beside it. With the test network silent the page says so and shows none.
+- [x] Another version in the facts changes the app's card and its place in the rack, and a version that is missing is an em-dash.
+- [x] Each of the nine lights can be picked in the picture and in the list, by pointer, touch and keyboard, and both show the same one.
+- [x] Every control works with the keyboard alone and by touch alone, and what it changes is read out. With reduced motion every state can still be reached.
+- [x] The list of D stands in section 7, and L2 can tick it off without opening the old pages.
 - [ ] `git diff --name-only origin/v7...HEAD`, after the last merge, names nothing outside YOURS.
 - [ ] Each new or changed assertion was seen to fail once on a broken copy, listed in section 7, and each that went is named with its subject. The section 6 commands exit 0.
-- [ ] The `verify` skill was run on `/operate/superstress`, `/operate/superstress` with the test network silent, and `/operate/peers`, at 1,760, 1,440 and 390 px, with the steps in section 7.
-- [ ] `design-reviewer` compared every section and state with the mockup, still and moving, in Classic, with one look each at Indigo and Phosphor. `director-quality` re-judged the figures, the facts against their sources, and the list of D. Both in a fresh context. No finding of Medium or higher is left.
+- [x] The `verify` skill was run on `/operate/superstress`, `/operate/superstress` with the test network silent, and `/operate/peers`, at 1,760, 1,440 and 390 px, with the steps in section 7.
+- [x] `design-reviewer` compared every section and state with the mockup, still and moving, in Classic, with one look each at Indigo and Phosphor. `director-quality` re-judged the figures, the facts against their sources, and the list of D. Both in a fresh context. No finding of Medium or higher is left.
 - [ ] Section 7 is filled, with a `LOG-LINE:` and `NOTES:`, and `status:` is `done`.
 - [ ] The draft pull request into `v7` is open with Known limits in its text, the last commit is pushed, and CI is green on it.
 
@@ -152,7 +152,7 @@ Then, with the built site served as `verify-site.mjs` says, these one after the 
 STATUS: in progress. Both pages stand with their gates, and `verify-stage` and `verify-contrast` are green for them. Both rounds of both reviews are through, and their Medium findings are repaired. Open: -54 in `v7`, the last merge with section 6, the draft. L2 may want to look first at DECISIONS 2, 3 and 4 and at NOTES 1 to 3.
 MODEL: the lead on the session's configured model, which wrote the code, the gates and this report. `design-reviewer` and `director-quality` on the models pinned for their seats, with no override. The MODEL line of each return agreed with its pin. No writing worker, no fallback. Five reading agents on the session's model went through the old pages and the old gates; they changed nothing.
 EFFORT: `design-reviewer` and `director-quality` xhigh, as pinned in their agent files, no per-call override. The lead at `max`. `printenv CLAUDE_EFFORT` printed `max`.
-GATE-TALLY: none yet
+GATE-TALLY: evaluated 14 boxes, 4 open on `ba01503`: the diff after the last merge, the commands of section 6, this section with `status: done`, and the draft. The ten others have their evidence on this state of the pages, and their gates run again after the last merge. A word on the one for the two reviews: the second round of `director-quality` ended with a finding of Medium, in a gate. It is repaired and seen to fail on both of its faults, and no reviewer has looked at that repair.
 REVIEW: both in a fresh context, neither wrote any of it.
 - `director-quality` · round 1 on `e387e1e` · FAIL · Medium 4, Low 8. It read every fact against its source and the list of D against the old pages, and planted 11 faults of its own, of which 4 stayed green. All four Medium ones reproduced and repaired: the link of "what each app is and needs" led to the front page of the store, which says the opposite for Superstress, and no gate looked at where a fixed fact leads · the sentence on what is tested had one of its two sources · Privacy Gateway's card said "None of them asks for an account" and not that the card asks for a name · five lines of the list of D were untrue. Of the Low ones, two were wrong sentences in rare states, which section 5 does not allow, and two were gaps in this report: those four are repaired, too. The others are in DECISION 8 and in NOTES 6 and 13.
 - `design-reviewer` · round 1 on `e387e1e` · REQUEST CHANGES · Medium 4, Low 7. It held every section and state beside the mockup, still and moving, in Classic, with a look at Indigo and Phosphor, and used both pages by keyboard, by touch and without a script. At 1,440 by 900 px both "look and move like the mockup". All four Medium ones reproduced and repaired: without a script the five names under the picture and "Copy" took the focus and did nothing · in windows of 4 to 3 the name XMRHUB lay on the sentence under the headline · above 1,280 px a window that is not wide cut off "Privacy Gateway" · on a phone the wind tunnel drew three of its twelve blocks. The Low ones are in NOTES 9 and 13 and among the differences from the mockup.
@@ -311,7 +311,23 @@ What nine shared gates leave to these: `verify-discrete` §3 to §5 (the window 
 - `verify-peers`, 22 of 22: its static file is gone · a card lacks its text without a script · another heading · the picture says another kind · the lede counts eight · XMRHUB has its old address · a link takes the page along · the ninth says that it comes soon · xmr.club with a count · a picture comes from elsewhere · a picture has the box of another · a picture says nothing of itself · a capture is not called one · artwork with a day · an empty box promises a picture · XMRHUB has another picture · every panel shows one picture · a name is wider than a phone · a card is wider than a phone · small text in the panel alone · a control is too low · two columns everywhere · the heading pulses · a script asks elsewhere.
 - `verify-p-peers`, 30 of 30: a day that is still to come · a year typed into the page · the lamp in the picture answers nothing · the control of a card is a bare link · neither the picture nor the list says which light is picked · the panel lies out of sight on a tablet · a phone does not go to the panel · Escape does nothing · the focus stays on the control · closing loses the focus · the list marks another card · no ring round what has the focus · "See all nine" leads nowhere · the shell can be scrolled by a link · an address takes the focus · on a phone an address leaves its panel below the screen · Back loses the place of the reader · an unknown address opens a light · a pick leaves no way back · the link to the apps leads elsewhere · one Escape closes both · the stylesheet puts a name elsewhere · every name at the same height · the sentence is as wide as on a wide screen · the outermost name to the right of its line · nothing holds a name on the stage · names too large for a wide screen · the scene does not hear of the light · a sentence only with a script · a hint that is hidden without a script · a panel in the static file · a name leads to another card · the card does not show that it was picked.
 
-**THE WALKS** (`verify` skill): <<LATER>>
+**THE WALKS** (`verify` skill), on `f4f1e14`, whose pages are those of `ba01503`, in CI's Chromium 148. The local server answers 501 under `/api/`, so the facts are the build's copy, or a mock where it says so. The console showed nothing but those answers.
+
+*`/operate/superstress`*
+- 1,440 x 900, Classic, moving, by ⌘K "superstress" from `/learn`: each of the five names changes the card in the stage and the line to its unit. "Install them" leads to `#install`. "Copy" says "Copied", and the clipboard holds `xmrig -o umbrel.local:8888 -u "Rig Name" -p x`. End on the slider: "More arrives than fits. The rest waits, and fees bid against each other.", next block 1.02 MB, all of the reward, 13.5 times the lowest fee, 1.44 MB left waiting, 5.0 s of 120. Back leads to where the reader was.
+- 1,760 x 990, reduced motion, by the address with `#explorer`: the wind tunnel stands at the top of the window, and there is no canvas in the stage. Enter on SuperPay changes the card. Made 700 px wide while it is open: nothing past the edge.
+- 390 x 844, by touch, moving, by the address: a tap on MoneroSpace changes the card, two swipes push the twelve blocks to the oldest one (534 of 534 px), and nothing reaches past the edge.
+
+*`/operate/superstress` with the test network silent* (a later answer without `protocols`)
+- 1,440 moving, 1,760 with reduced motion, 390 by touch: "What is tested here" is a dash with "The daily facts say nothing of it right now." No figure in kB, MB or ms stands outside the tunnel. In it "Time to check it" is a dash, with the reason under it, and the four other figures are there. "No date set" stays and carries the day of that answer.
+
+*`/operate/peers`*
+- 1,440 x 900, Classic, moving, by the menu from `/future`: a click on the name XMRHUB opens its panel with the focus on it and `?p=xmrhub`. A click on Cake Wallet's lamp changes to that one. Escape closes it, the address is clean, and the focus is on the name. "Show this light" on Monerica's card opens its panel in view. Its link opens the site in a tab of its own that knows nothing of ours. Back: no panel, and the reader is at the list again.
+- 1,760 x 990, reduced motion, by `?p=mac`: the panel without a picture is open, and there is no canvas. Close, then Tab to Kathie and Enter: Kathie's light is picked. Made 700 px wide: nothing past the edge.
+- 390 x 844, by touch, moving, by `?p=nonsense`: no panel, and the page is whole. A tap on "Show this light" on xmr.club's card brings the panel into view above the bar (14 to 453 of 844 px). Close: the address is clean, and nothing reaches past the edge.
+
+*Before that, on the commits that led here:* both pages in Indigo and Phosphor at 390, 768, 1,024 and 1,440 px · without a script a name on Peers leads to its card and "Show this light" back to the name, and one click on Superstress picks the command · a picture that does not come leaves its words and its caption · Ctrl and click on a name opens `/operate/peers#monerica` in a tab of its own · a phone turned on its side · a window made narrow while the page loads.
+*Not tried:* a real phone, Safari, Firefox, a screen reader that speaks. What a screen reader gets was read from the page.
 
 **THE LIST OF D.** What the two old pages say and the new ones do not. What has no line here is said on the new pages, in their own words. "The store" is the public repository `brainchainz/Monero-Superbrain`, read on 26 Dec 2026.
 
