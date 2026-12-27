@@ -3,7 +3,7 @@
  * It takes nothing from the files of the page, or the page would no longer be a chunk of its own.
  */
 import { PAYMENT } from "../../overview/shared/payment";
-import { useStanding } from "./standing";
+import { useStanding } from "../../standing";
 
 export default function Next() {
   const fork = useStanding("fork"), next = useStanding("protocols")?.find((p) => p.id === "fcmp");

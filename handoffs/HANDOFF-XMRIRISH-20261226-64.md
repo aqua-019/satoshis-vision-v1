@@ -4,7 +4,7 @@ project: XMR.IRISH
 task_id: XMRIRISH-20261226-64
 branch: claude/upbeat-clarke-8vkdlh
 base: v7
-status: blocked
+status: in_progress
 archived: false
 mode: normal
 outcome: "Overview, Origin and Tech stand as approved: one payment and what the world sees of it, an iceberg with seven lanterns, and 1,533 bytes one by one."
