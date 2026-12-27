@@ -1212,7 +1212,7 @@ try {
         url: `${RT.FUTURE_PROTOCOL}?p=fcmp`,
         expectMode: 'render',
         checkContent: async (page) =>
-          page.evaluate(() => /FCMP/i.test(document.querySelector('#page-title')?.textContent || '')),
+          page.evaluate(() => Boolean(document.querySelector('main#main .p-fcmp h1#page-title'))),
       },
       {
         label: '/live/mempool/ (trailing slash) hydrates when serve-dist serves dist/live/mempool/index.html',

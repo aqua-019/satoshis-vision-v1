@@ -4,7 +4,7 @@
  */
 import * as React from "react";
 import type { Lock } from "../../jamtis/lock";
-import { useCheckedAt, useStanding } from "./standing";
+import { useCheckedAt, useStanding } from "../../standing";
 import { numberIn } from "./read";
 import { tieOf } from "./ties";
 
