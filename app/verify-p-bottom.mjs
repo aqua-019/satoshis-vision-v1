@@ -14,7 +14,6 @@
 import { readFileSync } from 'node:fs';
 import { BASE, launchChromium } from './verify-lib.mjs';
 import { makeReporter } from './verify-reporter.mjs';
-import { png } from './verify-contrast-page.mjs';
 import { R as ROUTE } from './scripts/routes.mjs';
 import { FACTS } from './src/v7/bottom/facts.ts';
 
@@ -29,14 +28,15 @@ const part = (title, check) => async () => {
   return [title, found];
 };
 
-const { browser } = await launchChromium({ gl: true });
+/** What moves has a browser to itself. The processor draws it here, and every other page of that browser would wait for it. */
+const [{ browser }, { browser: moving }] = await Promise.all([launchChromium(), launchChromium({ gl: true })]);
 
 /**
  * The page as somebody has it open. What is set on a flat canvas is noted. The scene comes in a shell that
  * hands everything on, and notes each light that the page's own engine is given and which steps are lit.
  */
 async function open({ width = 1440, height = width < 700 ? 844 : 900, js = true, ...more } = {}) {
-  const ctx = await browser.newContext({ viewport: { width, height }, reducedMotion: 'reduce', javaScriptEnabled: js, ...more });
+  const ctx = await (more.reducedMotion ? moving : browser).newContext({ viewport: { width, height }, reducedMotion: 'reduce', javaScriptEnabled: js, ...more });
   await ctx.route('**/api/**', (r) => r.fulfill({ status: 503, json: { error: 'no' } }).catch(() => {}));
   await ctx.route(/\/bottom-scene-[^/?]+\.js$/, (r) => r.fulfill({ contentType: 'text/javascript', body: `
     import make from ${JSON.stringify(new URL(r.request().url()).pathname + '?own')};
@@ -64,6 +64,8 @@ async function open({ width = 1440, height = width < 700 ? 844 : 900, js = true,
   const page = await ctx.newPage();
   await page.goto(`${BASE}${ROUTE.MONERO}/bottomline`, { waitUntil: 'load' });
   await page.waitForSelector(`${PAGE} h1#page-title`);
+  // the static page stands before React has taken it over, and a button pressed until then does nothing
+  if (js) await page.waitForFunction((s) => Object.keys(document.querySelector(s)).some((k) => k.startsWith('__reactFiber$')), PAGE);
   return page;
 }
 const words = async (page) => (await page.locator(PAGE).innerText()).split(/\s+/).filter(Boolean);
@@ -117,7 +119,11 @@ const steps = part('§2 and §3 · the steps', async (ok, same) => {
   await keys.waitForFunction(() => window.__lights && window.__lit, null, { timeout: 60_000 });
   same(await keys.evaluate(() => window.__lights), LIGHTS.slice(1), `the scene has a light for each: ${LIGHTS.slice(1).map(nf).join(', ')}, all at places of their own`);
   same(await keys.evaluate(() => window.__lit), [1, 1, 1, 1], 'and it begins as its still has it, with all four steps lit');
-  const right = async () => { const { px, n } = await png(await keys.screenshot({ clip: { x: 1240, y: 260, width: 190, height: 380 } })); let sum = 0; for (let i = 0; i < px.length; i += n) sum += Math.max(px[i], px[i + 1], px[i + 2]); return (sum * n) / px.length; };
+  const right = () => keys.evaluate((s) => {
+    const cv = document.querySelector(`${s} .stage canvas`), of = cv.getBoundingClientRect(), k = cv.width / of.width, c = Object.assign(document.createElement('canvas'), { width: 190, height: 380 }).getContext('2d');
+    c.drawImage(cv, (1240 - of.left) * k, (260 - of.top) * k, 190 * k, 380 * k, 0, 0, 190, 380);
+    const px = c.getImageData(0, 0, 190, 380).data; let sum = 0; for (let i = 0; i < px.length; i += 4) sum += Math.max(px[i], px[i + 1], px[i + 2]); return sum / (190 * 380);
+  }, PAGE);
   await keys.waitForSelector(`${PAGE} .stage canvas.on`, { timeout: 60_000 });
   const far = await right(), lit = [];
   for (let i = 0; i < 90 && !await keys.evaluate((s) => document.activeElement === document.querySelector(`${s} .seg button`), PAGE); i++) await keys.keyboard.press('Tab');
@@ -181,5 +187,5 @@ const still = part('§5 · less motion, no script, and a phone', async (ok, same
 
 const R = makeReporter('verify-p-bottom');
 for (const [title, found] of await Promise.all([said, steps, today, still].map((run) => run()))) { R.group(title); for (const of of found) R.ok(...of); }
-await browser.close();
+await Promise.all([browser.close(), moving.close()]);
 process.exit(R.finish());
