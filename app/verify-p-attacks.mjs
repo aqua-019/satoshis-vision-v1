@@ -6,7 +6,7 @@
 //
 //   §1  the facts themselves, and the vessel that is drawn from them
 //   §2  the page without a script, at 390 and at 1,440 px, and what may not stand on it
-//   §3  an attack picked in the list: the card, the picture and the rows below say the same
+//   §3  an attack picked in the list: the card, the picture and the rows below say the same, and its crack shines
 //   §4  a grain for each day · §5 the keyboard alone · §6 reduced motion · §7 touch alone, on a phone
 //   §8  no feed has a say
 //
@@ -30,7 +30,7 @@ const load = async (name) => {
   writeFileSync(at, out.outputFiles[0].text);
   return import(pathToFileURL(at).href);
 };
-const { ATTACKS, AT_FIRST, CHECKED, DRAWN, PAID, PERSON } = await load('facts.ts');
+const { ATTACKS, AT_FIRST, CHECKED, DRAWN, GUESS, PAID, PERSON } = await load('facts.ts');
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const range = (n) => [...Array(n).keys()];
@@ -50,16 +50,19 @@ const span = (a, b) => { const [A, B] = [written(a).split(' '), written(b).split
 /** What the page has to show of a link, of an attack, and of a heading in the two lists at the end. */
 const by = (l) => [l.what, l.url, l.day ?? null, l.day ? written(l.day) : ''];
 const row = (a) => ({ day: [a.day, written(a.day)], name: a.name, words: a.words, end: a.end, open: !!a.open, on: [a.found, a.over].map(([what, d]) => [what, d, written(d)]), by: a.by.map(by) });
-/** The card is narrow: a short day, and the first link alone, which is the report itself. */
-const card = (a) => ({ ...row(a), day: [a.day, short(a.day)], by: [by(a.by[0])] });
+/** The card is narrow: a short day, and every link, but without the day on which it was said. */
+const card = (a) => ({ ...row(a), day: [a.day, short(a.day)], by: a.by.map((l) => [l.what, l.url, null, '']) });
 const note = (n) => [n.name, n.words, n.by.map(by)];
+/** Of what the page sums up in a sentence: how many cracks there are, and how many of them are closed. */
+const WORDS = ['none', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'], shut = WORDS[ATTACKS.filter((a) => !a.open).length];
+const SUMS = `These are ${WORDS[ATTACKS.length]} of Monero’s cracks. ${shut[0].toUpperCase()}${shut.slice(1)} are closed.`;
 
 /* ── §1 ────────────────────────────────────────────────────────────────── */
 R.group('§1 · the facts, and the vessel that is drawn from them');
 {
   const tomorrow = new Date(Date.now() + 864e5).toISOString().slice(0, 10), was = (d) => inCalendar(d) && d < tomorrow;
-  const loose = wrong(ATTACKS, (a) => [a.found, a.over].every(([what, d]) => what.length > 3 && was(d)) && a.by.length && a.by.every((l) => l.what.length > 3 && goesOut(l.url) && l.day && inCalendar(l.day)) && [a.found[1], a.over[1], ...a.by.map((l) => l.day)].includes(a.day));
-  R.ok(ATTACKS.length === 10 && new Set(ATTACKS.map((a) => a.name)).size === 10 && !loose, `each of the ten attacks has the day it was found, the day it was over and who said so, in ${ATTACKS.flatMap((a) => a.by).length} links that lead out over https, and its day in the list is one of those`, loose || `${ATTACKS.length} attacks`);
+  const loose = wrong(ATTACKS, (a) => [a.found, a.over].every(([what, d]) => what.length > 3 && was(d)) && a.by.length && a.by.every((l) => l.what.length > 3 && goesOut(l.url) && l.day && inCalendar(l.day)) && [a.found[1], a.over[1], ...a.by.map((l) => l.day)].some((d) => d.startsWith(a.day)));
+  R.ok(ATTACKS.length === 10 && new Set(ATTACKS.map((a) => a.name)).size === 10 && !loose, `each of the ten attacks has the day it was found, the day it was over and who said so, in ${ATTACKS.flatMap((a) => a.by).length} links that lead out over https, and its day in the list is one of those, or the month of one`, loose || `${ATTACKS.length} attacks`);
   const says = (a) => {
     const [, n] = /^Fixed in (\d+) days$/.exec(a.end) ?? [], [, since] = /^Closed since (.+)$/.exec(a.end) ?? [], [, version] = /^Fixed in ([\d.]+)$/.exec(a.end) ?? [];
     if (a.open) return a.end === 'Still open' && same(a.over, ['Still open on', CHECKED]);
@@ -67,14 +70,15 @@ R.group('§1 · the facts, and the vessel that is drawn from them');
   };
   const off = wrong(ATTACKS, says, (a) => `${a.name}: “${a.end}”, ${a.found[1]} to ${a.over[1]}`);
   R.ok(!off && ATTACKS.filter((a) => a.open).length === 1 && ATTACKS[9].open, 'what has become of each follows from its days and its links, and the last one alone is open, on the day on which somebody last looked', off);
-  const bare = wrong(PAID, (n) => n.by.length && n.by.every((l) => goesOut(l.url) && l.day && inCalendar(l.day))) || wrong(PERSON, (n) => n.by.every((l) => goesOut(l.url)));
-  R.ok(PAID.length === 3 && PERSON.length === 3 && !bare, 'whatever a company or an office did has a link and a day too', bare);
+  const bare = wrong([...PAID, { name: 'how well somebody can guess', by: GUESS }], (n) => n.by.length && n.by.every((l) => goesOut(l.url) && l.day && inCalendar(l.day))) || wrong(PERSON, (n) => n.by.every((l) => goesOut(l.url)));
+  R.ok(PAID.length === 3 && PERSON.length === 3 && !bare, 'whatever a company or an office did has a link and a day too, and so has the figure on how well a payment can be guessed', bare);
 }
 {
   const { default: scene } = await load('scene.ts'), vessel = scene(), points = [];
-  for (const _ of vessel.build({ pt: (x, y, z, c, size, kind, seed, whose) => { if (kind === 1 || kind === 2) points.push([kind, whose, x, y, z]); } }));
-  const seams = range(10).map((i) => points.filter((p) => p[1] === i)), odd = wrong(ATTACKS, (a, i) => seams[i].length > 1000 && seams[i].every((p) => p[0] === (a.open ? 2 : 1)));
-  R.ok(!odd && points.every((p) => ATTACKS[p[1]]), 'the vessel has ten seams, one for each attack: nine of gold, and the one that is open', odd || seams.map((s) => s.length).join(' '));
+  for (const _ of vessel.build({ pt: (x, y, z, c, size, kind, seed, whose) => { if (kind === 1 || kind === 2) points.push([kind, whose, x, y, z, c[1] / c[0]]); } }));
+  // gold has more than half as much green as red, and the red of the open one less than a quarter
+  const seams = range(10).map((i) => points.filter((p) => p[1] === i)), odd = wrong(ATTACKS, (a, i) => seams[i].length > 1000 && seams[i].every((p) => (a.open ? p[0] === 2 && p[5] < 0.25 : p[0] === 1 && p[5] > 0.5)));
+  R.ok(!odd && points.every((p) => ATTACKS[p[1]]), 'the vessel has ten seams, one for each attack: nine of gold, and a red one that is open', odd || seams.map((s) => s.length).join(' '));
   const lost = wrong(ATTACKS, (_, i) => {
     const a = new Float32Array(64);
     vessel.state({ t: 9, moving: false }, a, { sel: i });
@@ -83,17 +87,17 @@ R.group('§1 · the facts, and the vessel that is drawn from them');
     const round = seams[i].filter(([, , X, Y, Z]) => Math.hypot(X * Math.cos(turn) - Z * Math.sin(turn) - x, Y - y, X * Math.sin(turn) + Z * Math.cos(turn) - z) < 12).length;
     return round > 60 && z > 100 && Math.abs(x) < 40 && same([...a.slice(4, 14)], range(10).map((k) => Number(k === i)));
   });
-  R.ok(!lost, 'whichever is picked, its seam alone is lit up, the vessel turns it to the front, and the line leads to the middle of it', lost);
+  R.ok(!lost, 'whichever is picked, the shader is told to light up that seam alone, the vessel turns it to the front, and the line leads to the middle of it', lost);
 }
 
 /* ── the page ──────────────────────────────────────────────────────────── */
 
-/** All that the page says, as somebody reads it. */
+/** All that the page says, as somebody reads it: of what cannot be seen it gives back nothing. */
 const READ = () => {
-  const text = (e) => e?.textContent.replace(/[ \n]+/g, ' ').trim() ?? '', time = (e) => [e?.getAttribute('datetime') ?? null, text(e)];
-  const on = (e) => [...e.querySelectorAll('[data-on]')].map((s) => [s.firstChild.data.trim(), ...time(s.querySelector('time'))]);
-  const by = (e) => [...e.querySelectorAll('a')].map((a) => [text(a).replace(/\s↗$/, ''), a.getAttribute('href'), ...time(a.parentElement.querySelector('time'))]);
   const seen = (e) => !!e && e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && e.getBoundingClientRect().height > 8 && Number(getComputedStyle(e).opacity) > 0.95;
+  const plain = (e) => e.textContent.replace(/[ \n]+/g, ' ').trim(), text = (e) => (seen(e) ? plain(e) : ''), time = (e) => [e?.getAttribute('datetime') ?? null, text(e)];
+  const on = (e) => [...e.querySelectorAll('[data-on]')].filter(seen).map((s) => [s.firstChild.data.trim(), ...time(s.querySelector('time'))]);
+  const by = (e) => [...e.querySelectorAll('a')].filter(seen).map((a) => [text(a).replace(/\s↗$/, ''), a.getAttribute('href'), ...time(a.parentElement.querySelector('time'))]);
   const red = (e) => { const [r, g] = getComputedStyle(e).color.match(/\d+/g).map(Number); return r > 200 && g < 160; };
   const one = (e) => ({ day: time(e.querySelector('time')), name: text(e.querySelector('b')), words: text(e.querySelector('p')), end: text(e.querySelector('.fx')), open: red(e.querySelector('.fx')), on: on(e), by: by(e) });
   const list = [...document.querySelectorAll('.alist button')];
@@ -107,7 +111,9 @@ const READ = () => {
     paid: notes('#a-paid'), person: notes('#a-person'),
     held: [...document.querySelectorAll('.held li')].filter(seen).map((li) => [text(li.querySelector('b')), text(li.querySelector('p')), li.querySelector('[role="img"]').getAttribute('aria-label')]),
     checked: time(document.querySelector('.checked time')),
-    said: text(document.querySelector('[data-v7-page] [role="status"]')),
+    said: plain(document.querySelector('[data-v7-page] [role="status"]')),
+    lede: text(document.querySelector('.stage .lede')),
+    guess: by(document.querySelector('#a-paid').parentElement),
     note: text(document.querySelector('.dock .note')),
     off: document.querySelector('.pin').hasAttribute('data-off'),
     all: document.querySelector('[data-v7-page]').innerText,
@@ -121,17 +127,19 @@ const COUNT = () => {
   own.arc = function (...a) { this.canvas.grains?.push(a.slice(0, 3)); return arc.apply(this, a); };
 };
 const { browser } = await launchChromium({ gl: true });
-const open = async (width, how = {}, answers = { status: 503, body: '' }) => {
+const open = async (width, how = {}, answers = { status: 503, body: '' }, before = () => {}) => {
   const ctx = await browser.newContext({ viewport: { width, height: width < 700 ? 844 : 900 }, hasTouch: width < 700, isMobile: width < 700, ...how });
   await ctx.route('**/api/**', (r) => r.fulfill(answers));
   const page = await ctx.newPage();
   page.asked = [];
   page.on('request', (r) => { if (r.url().includes('/api/')) page.asked.push(r); });
   await page.addInitScript(COUNT);
+  await before(page);
   await page.goto(AT, { waitUntil: 'load' });
   return page;
 };
-const still = (page) => page.waitForFunction(() => document.querySelector('.stage img')?.naturalWidth > 0);
+/** The still stands, and the page answers: React has taken over its buttons. */
+const still = (page) => page.waitForFunction(() => document.querySelector('.stage img')?.naturalWidth > 0 && Object.keys(document.querySelector('.alist button')).some((k) => k.startsWith('__react')));
 /** One attack, in the card and in the list on the stage. */
 const shows = (now, i) => same(now.card, card(ATTACKS[i])) && same(now.pressed, [i]);
 const pick = (page, i) => page.locator('.alist button').nth(i);
@@ -144,7 +152,8 @@ for (const width of [390, 1440]) {
   const off = wrong(ATTACKS, (a, i) => same(now.rows[i], row(a)) && same(now.list[i], [a.day, short(a.day), a.name]));
   R.ok(now.rows.length === 10 && !off && shows(now, AT_FIRST.sel) && same(now.checked, [CHECKED, written(CHECKED)]), `at ${width} px all ten attacks can be read word for word, each with its days, who said so and what has become of it, and the page says when somebody last looked`, off || `${now.rows.length} rows, ${now.checked}`);
   const gone = [...PAID.filter((n, i) => !same(now.paid[i], note(n))), ...PERSON.filter((n, i) => !same(now.person[i], note(n)))].map((n) => n.name).join(' · ');
-  R.ok(now.paid.length === 3 && now.person.length === 3 && !gone, `at ${width} px so can those who are paid to look, and what breaks first`, gone);
+  R.ok(now.paid.length === 3 && now.person.length === 3 && !gone && same(now.guess, GUESS.map(by)), `at ${width} px so can those who are paid to look, with the source of how well they can guess, and what breaks first`, gone || JSON.stringify(now.guess));
+  R.ok(now.lede.endsWith(SUMS) && now.note === 'The red one is still open' && ATTACKS.filter((a) => a.open).length === 1, `at ${width} px what the page sums up is what the rows say: “${SUMS}”`, `“${now.lede}” “${now.note}”`);
   if (width === 1440) {
     // these stood on the page before, and XMRIRISH-20261226-65 keeps them out
     const unproven = now.all.match(/europol|\bNCA\b|national crime|\bFBI\b|bureau of investigation|ddos|denial.of.service|supply.chain/gi) ?? [];
@@ -181,6 +190,36 @@ const DOT = (near) => {
   R.ok(!away.length, 'and each time the vessel turns until that crack is in front, and the line of the card leads to it', away.join(' · '));
   await page.context().close();
 }
+/** How much of what lies round each crack in `of` is as bright as a screen can be, in per cent, once `sel` was picked. With
+    `__still` the ground draws one picture and no more, so the scene is held back until the page has been asked for that crack. */
+const shine = async (sel, of) => {
+  let go;
+  const asked = new Promise((done) => { go = done; });
+  const page = await open(1440, {}, undefined, async (p) => {
+    await p.addInitScript(() => { window.__still = { pr: 1 }; });
+    await p.route('**/attacks-scene-*.js', async (r) => { await asked; await r.continue(); });
+  });
+  await still(page);
+  await pick(page, sel).click();
+  go();
+  await page.waitForFunction(() => window.__stills?.attacks, null, { timeout: 60000 });
+  const got = await page.evaluate((of) => {
+    const { M, places, w, h } = window.__stills.attacks, c = Object.assign(document.createElement('canvas'), { width: w, height: h }).getContext('2d'), far = 40;
+    c.drawImage(document.querySelector('.live canvas'), 0, 0, w, h);
+    return of.map((i) => {
+      const p = places[`crack${i}`], [across, up, , deep] = [0, 1, 2, 3].map((k) => M[k] * p[0] + M[k + 4] * p[1] + M[k + 8] * p[2] + M[k + 12]);
+      const d = c.getImageData((0.5 + across / deep / 2) * w - far, (0.5 - up / deep / 2) * h - far, 2 * far, 2 * far).data;
+      return (100 * d.filter((v, k) => k % 4 === 0 && v > 235).length) / (4 * far * far);
+    });
+  }, of);
+  await page.context().close();
+  return got;
+};
+{
+  // two that are neighbours on the vessel, so that both can be seen whichever is picked: the open one, and one of gold
+  const [a, b] = [9, 0], [[aa, ba], [ab, bb]] = [await shine(a, [a, b]), await shine(b, [a, b])], n = Math.round;
+  R.ok(aa > 2 * ab && bb > 2 * ba, `and in the picture itself the crack that is picked shines: round “${ATTACKS[a].name}” ${n(aa)} % is bright, and ${n(ab)} % when its neighbour is picked, round “${ATTACKS[b].name}” ${n(bb)} % and ${n(ba)} %`);
+}
 
 /* What follows needs no moving picture, so it is asked of the page that stands still, which is also the one for
    everybody who has asked for less motion. */
@@ -189,7 +228,7 @@ await still(page);
 
 /* ── §4 ────────────────────────────────────────────────────────────────── */
 R.group('§4 · a grain for each day');
-const HELD = DRAWN.map(({ at, unseen }) => { const a = ATTACKS[at], n = between(a.found[1], a.over[1]), many = n.toLocaleString('en'); return { n, said: [a.name, `${span(a.found[1], a.over[1])}, ${many} days${unseen ? ' open' : ''}`, `${many} grains, one for each day`] }; });
+const HELD = DRAWN.map(({ at, there }) => { const a = ATTACKS[at], n = between(a.found[1], a.over[1]), many = n.toLocaleString('en'); return { n, said: [a.name, `${span(a.found[1], a.over[1])}, ${there ? 'there for' : 'mended in'} ${many} days`, `${many} grains, one for each day`] }; });
 /** The drawings, once all three are there: how many grains each has, and whether each can be seen for itself. */
 const GRAINS = (n) => {
   const all = [...document.querySelectorAll('.held [role="img"]')].map((e) => [e, e.querySelector('canvas')]);
@@ -207,7 +246,7 @@ const each = HELD.map(({ n }) => [n, n, true]);
 /* ── §5 ────────────────────────────────────────────────────────────────── */
 R.group('§5 · the keyboard alone');
 {
-  await page.locator('.pin a').focus();
+  await page.locator('.pin a').last().focus();
   const met = { pick: 0, link: 0, other: 0 };
   for (let i = 0; i < 200; i += 1) {
     await page.keyboard.press('Tab');
@@ -215,7 +254,7 @@ R.group('§5 · the keyboard alone');
     if (!at) break;
     met[at] += 1;
   }
-  const links = 1 + [...ATTACKS, ...PAID, ...PERSON].flatMap((x) => x.by).length;
+  const links = 1 + GUESS.length + [...ATTACKS, ...PAID, ...PERSON].flatMap((x) => x.by).length;
   R.ok(met.pick === 10 && met.link === links && !met.other, `from the link in the card the tab key goes to all ten attacks and to all ${links} links below, and nowhere else`, JSON.stringify(met));
   await pick(page, 4).focus();
   await page.keyboard.press('Space');

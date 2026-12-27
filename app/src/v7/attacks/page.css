@@ -9,11 +9,12 @@
 .p-attacks .note { font: 500 12px/1.35 var(--mono); letter-spacing: .02em; }
 
 /* the card of the crack that is in front. It is what the reader asked for, so it stays bright where no line can lead to its crack */
-.p-attacks .pin { left: 28px; bottom: 104px; width: 282px; }
+.p-attacks .pin { left: 28px; bottom: clamp(62px, 30vh - 166px, 104px); width: 282px; }
 .p-attacks .pin[data-off] { opacity: 1; }
 .p-attacks .pin.op { --pin: var(--open); }
 .p-attacks .pin .src { margin-top: 8px; font: 500 12px/1.4 var(--mono); color: var(--low); }
-.p-attacks .pin .src span { display: block; }
+.p-attacks .pin [data-on] { display: block; }
+.p-attacks .pin [data-by] { display: inline-block; margin-right: 12px; }
 .p-attacks .fx { color: var(--hue); font-weight: 500; }
 .p-attacks .fx.op { color: #FF8A7C; }
 
@@ -52,6 +53,7 @@
 /* two sections with a list each */
 .p-attacks .two2 { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.35fr); gap: 64px; align-items: center; }
 .p-attacks .lead { margin: 14px 0 0; max-width: 46ch; }
+.p-attacks .guess { margin: 10px 0 0; }
 .p-attacks .agst { list-style: none; margin: 0; padding: 0; }
 .p-attacks .agst li { padding: 18px 0 19px; border-top: 1px solid var(--line); }
 .p-attacks .agst li:last-child { border-bottom: 1px solid var(--line); }
