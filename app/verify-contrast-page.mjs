@@ -147,8 +147,8 @@ export function feeds(failed = () => false) {
     if (p === '/api/nodes') return json(nodes);
     if (p === '/api/status') return json(STATUS_FIXTURE);
     if (p === '/api/releases') return json(ledger);
-    if (p === '/api/xmr/network/difficulty') return json(difficulty);
     if (p === '/api/xmr/emission') return json(emission);
+    if (p === '/api/xmr/network/difficulty') return json(difficulty);
     if (p === '/api/feeds' && q.get('src') === 'ghrepo') return json({ stars: 9_500, issues: 412, pushed: iso(NOW - 3 * DAY), issueAt: iso(NOW - DAY) });
     // the Updates page keeps what it was built with unless a newer state comes
     if (p === '/api/feeds' && q.get('src') === 'upgrade') return json(null);
