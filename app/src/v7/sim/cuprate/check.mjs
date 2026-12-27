@@ -69,6 +69,13 @@ export default async function check({ R, open, load, mock, until, ready }) {
   // a newer answer of the site's own server takes the place of the copy that is built in
   const cuprate = { id: 'cuprate', state: 'Out of its beta', now: 'It is out, and people run it.', figures: [{ id: 'release', name: 'Newest release', value: '1.0.0', note: 'the first one' }] };
   const page = await open({ still: true, feeds: (url) => (url.search === '?src=upgrade&part=protocols' ? { status: 'live', facts: { schema: 1, checkedAt: '2100-01-01T00:00:00Z', protocols: [cuprate] } } : null) });
+  await ready(page);
+  // the day it happened, what the program counted wrongly, the block, and which of the two is written in what: the mockup says it word for word
+  const told = (root) => { const t = (e) => e.textContent.replace(/\s+/g, ' ').trim(); return [t(root.querySelector('.wrap p')), root.querySelector('.wrap :is(canvas, .cv)').getAttribute('aria-label'), ...[...root.querySelectorAll('.stage .lab')].map((e) => t(e).replace(/(?=C\+\+|Rust)/, ': '))]; };
+  const [theirs, ours, linked] = await Promise.all([mock.evaluate((f) => (0, eval)(`(${f})`)(App.pages.cupratesim.root), String(told)), page.evaluate((f) => (0, eval)(`(${f})`)(document), String(told)), page.locator('.wrap section').first().locator('.src a, a.src, a').allInnerTexts()]);
+  const { split, block } = await load('facts.ts'), day = new Date(`${/^On (\d+ \w+ \d{4}) /.exec(theirs[0])?.[1]} UTC`).toISOString().slice(0, 10);
+  R.ok(theirs.join('\n') === ours.join('\n') && ours[2] === 'monerod: C++' && ours[3] === 'Cuprate: Rust' && split.day === day && block.day === day && linked.some((t) => t.includes(`Block ${/block ([\d,]+)/.exec(theirs[1])[1]} in the code`)), 'the day it happened, the 514 entries, the two that were left out, block 202,612, and what each of the two is written in are the mockup\'s', `${ours.join(' · ')} · ${split.day}, ${block.day} · ${linked}, and there ${theirs.join(' · ')}`);
+
   const part = page.locator('.wrap section').nth(1), live = await until(page.waitForFunction((s) => [...document.querySelectorAll('.wrap .chip.on')].some((e) => e.textContent === s), cuprate.state));
   const reads = (await part.innerText()).replace(/\s+/g, ' ');
   R.ok(live && /It is out, and people run it\. OUT OF ITS BETA 1\.0\.0 Newest release: the first one\. — First sync of the chain\.$/i.test(reads), 'where Cuprate stands comes from the site\'s own server, and a figure that is not there is an em-dash', reads);

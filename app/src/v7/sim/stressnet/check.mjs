@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 
 export default async function check({ R, open, load, mock, until, ready }) {
-  const { BLOCKS, HOUR, storm, sum, rate, about, bytes, waits } = await load('storm.ts'), { FREE, REWARD, loss, room, fees } = await load('rules.ts'), { default: make } = await load('scene.ts');
+  const { BLOCKS, HOUR, storm, sum, rate, about, bytes, waits, kB } = await load('storm.ts'), { FREE, REWARD, loss, room, fees } = await load('rules.ts'), { default: make } = await load('scene.ts'), { cost } = await load('drawings.ts');
   const FEES = ['Slow', 'Normal', 'Fast', 'Fastest'], places = Array.from({ length: 101 }, (_, at) => at), text = (s) => s.replace(/\s+/g, ' ').trim();
 
   // every place of the slider at each fee, with both sizes of a payment
@@ -29,23 +29,56 @@ export default async function check({ R, open, load, mock, until, ready }) {
   const above = fees(FREE).map((f) => +((room(f, FREE) / FREE - 1) * 100).toFixed(6)), nanonero = fees(FREE).map((f) => +(f * 1e9).toFixed(6));
   R.ok(FREE === 300_000 && REWARD === 0.6 && !not.length && nanonero.join() === '20,80,320,4000' && above.join() === '0.5,2,8,100', `a block of 1, 1.25, 1.5 and 2 times a median of 300 kB and of 1 MB costs what the program takes, and with its fees of ${nanonero.join(', ')} nanonero it pays to go ${above.join(', ')} of 100 above 300 kB`, `${not.join(' · ')} · ${nanonero} · ${above}`);
 
-  // each sentence of the card against the blocks, for other sizes of a payment as well
-  const lies = [...SIZES, 0.9, 3, 14.1, 30].flatMap((kb) => FEES.flatMap((name, fee) => places.flatMap((at) => {
-    const B = storm(rate(at), kb, fee), { says, why } = sum(B, '99'), last = B.findLastIndex((b) => b.wait >= 1.5) + 1, most = Math.max(...B.map((b) => b.size)), [before, end] = B.slice(-2), comes = rate(at) * 2 * kb * 1000;
-    const hours = +(/ after (\d+) hours /.exec(why)?.[1] ?? / after an (hour) /.test(why));
-    const holds = {
-      'It fits.': !last && most <= 330_000 && why.includes(', or to pay more') === most <= 300_000,
-      'The blocks grow with it.': !last && comes > 300_000,
-      'The queue goes away.': last > 0 && last < 2160 && Math.abs(last / 30 - hours) <= 0.5,
-      'The queue gets shorter.': last === 2160 && end.wait < before.wait && end.size > comes,
-      'The queue gets longer.': last === 2160 && end.wait >= before.wait - 1e-6 && (why.includes('allow no more') ? end.size === 2 * 50 * 300_000 && why.includes('grown to 30 MB') : fee < 3 && end.size < 1.5 * end.median),
-    }[says];
-    return holds ? [] : [`${name}, ${kb} kB, at ${at}: ${says} ${why}`];
-  })));
-  R.ok(!lies.length, `what the card says holds for each of ${6 * 404} storms, with payments of 0.9 to 30 kB`, lies.slice(0, 6).join('\n     '));
+  // the units, value by value: what the page says of a wait, of a block, of the wind, and what it reads out of a figure
+  const VALUES = [
+    [waits, [[1.4, 'the next block'], [1.6, '2 minutes'], [89.4, '89 minutes'], [89.6, '1.5 hours'], [203, '3.4 hours'], [596, '9.9 hours'], [598, '10 hours'], [2879, '48 hours'], [2880, '2.0 days'], [4158, '2.9 days']]],
+    [bytes, [[391_600, '392 kB'], [999_400, '999 kB'], [999_600, '1.0 MB'], [1_741_000, '1.7 MB'], [30_000_000, '30 MB']]],
+    [about, [[10, 10], [86.6, 87], [137.8, 140], [994, 990], [1224, 1200], [1249, 1250], [3000, 3000]]],
+    [kB, [['7.6 kB', 7.6], ['about 8 kB', 8], ['4 to 5 kB', null], ['0 kB', null], [undefined, null]]],
+  ].flatMap(([f, list]) => list.filter(([x, due]) => f(x) !== due).map(([x, due]) => `${x}: ${f(x)} and not ${due}`));
+  R.ok(!VALUES.length, 'a wait, a block and a wind are said in the units that fit them: 1.6 is 2 minutes, 4,158 are 2.9 days, 999,600 bytes are 1.0 MB, and 1,224 payments are about 1,200', VALUES.join(' · '));
 
-  // what stands on the page at its start, before anything is touched, and then one storm for each of the six things that the card can say
-  const kinds = [[46, 1, 0], [20, 1, 0], [48, 3, 0], [60, 1, 0], [80, 0, 0], [95, 2, 1]], seen = new Set(), wrong = [], starts = [];
+  /**
+   * The card, word for word, out of the blocks alone: each thing that it can say, and when all of it is so. `comes` is what
+   * the payments of one block have in bytes, `last` the last block that leaves a wait, and `peak` the one that leaves the longest.
+   */
+  const cards = (B, kb, at) => {
+    const often = (rate(at) < 100 ? Math.round(rate(at)) : rate(at) < 1000 ? Math.round(rate(at) / 10) * 10 : Math.round(rate(at) / 50) * 50).toLocaleString('en-US'), comes = rate(at) * 2 * kb * 1000, all = B.length;
+    const last = B.findLastIndex((b) => b.wait >= 1.5) + 1, peak = B.reduce((k, b, i) => (b.wait > B[k].wait ? i : k), 0) + 1, most = Math.max(...B.map((b) => b.size)), full = B.findIndex((b) => b.size >= 2 * 50 * 300_000) + 1, hours = (n) => Math.round(n / 30);
+    const grows = B.slice(1, peak).every((b, i) => b.wait > B[i].wait), falls = B.slice(peak).every((b) => b.size > comes), first = B[0].size < comes, stays = last === all && B.at(-1).size < comes;
+    return [
+      [!last && most <= 300_000, `It fits. ${often} payments a minute go into blocks of the usual size. Nobody has to wait, or to pay more.`],
+      [!last && most > 300_000 && most <= 330_000, `It fits. ${often} payments a minute go into blocks of the usual size. Nobody has to wait.`],
+      [!last && most > 330_000 && comes > 300_000, `The blocks grow with it. ${often} payments a minute are more than 300 kB a block, and the fees pay for the room. Nobody has to wait.`],
+      [last && last < all && first && most > 300_000, `The queue goes away. At first it is too much. The fees make it worth while to build larger blocks, and after ${hours(last) === 1 ? 'an hour' : `${hours(last)} hours`} everybody gets in at once.`],
+      [last === all && peak < all && first && grows && falls, `The queue stays. It gets longer for ${hours(peak)} hours. Then more payments go into a block than come, but after three days it is still there.`],
+      [stays && grows && full, `The queue gets longer. After ${hours(full)} hours the blocks have grown to 30 MB, and the rules allow no more so soon. The payments wait, whatever they pay.`],
+      [stays && grows && !full, `The queue gets longer. At this fee it doesn’t pay to grow beyond ${most < 999_500 ? `${Math.round(most / 1000)} kB` : `${(most / 1e6).toFixed(1)} MB`} in three days. The payments wait, or they pay more.`],
+    ].filter(([is]) => is).map(([, words]) => words);
+  };
+  const heard = new Set(), lies = [...SIZES, 0.9, 3, 14.1, 30].flatMap((kb) => FEES.flatMap((name, fee) => places.flatMap((at) => {
+    const B = storm(rate(at), kb, fee), { says, why } = sum(B, about(rate(at)).toLocaleString('en-US')), due = cards(B, kb, at);
+    heard.add(`${says} ${why}`.replace(/[\d.,]+ (payments|hours|kB in|MB)/g, 'n $1').replace('an hour ', 'n hours '));
+    return due.length === 1 && due[0] === `${says} ${why}` ? [] : [`${name}, ${kb} kB, at ${at}: “${says} ${why}”, due “${due.join('” or “')}”`];
+  })));
+  R.ok(!lies.length && heard.size === 8, `every word of the card holds for each of ${6 * 404} storms, with payments of 0.9 to 30 kB: how long the queue grows, when it is gone, what the blocks have, and whether anybody waits`, `${heard.size} different · ${lies.slice(0, 6).join('\n     ')}`);
+
+  // what a larger block costs, as it is drawn: at each place as many dots as the program leaves of the reward, and orange above the median
+  const costly = (W) => {
+    const cols = new Map(), words = [], pen = new Proxy({}, { set: (o, k, v) => { o[k] = v; return true; }, get: (o, k) => o[k] ?? {
+      arc: (x, y) => { const k = x.toFixed(2), c = cols.get(k) ?? { x, n: 0, fill: new Set() }; c.n++; c.fill.add(o.fillStyle); cols.set(k, c); }, fillText: (t, x) => words.push([t, Math.round((x / W) * 2.2 * 100) / 100]), measureText: () => ({ width: 40 }),
+    }[k] ?? (() => {}) });
+    cost(pen, W, 230, () => '#ffffff');
+    const bad = [...cols.values()].filter(({ x, n, fill }) => { const times = (x / W) * 2.2, left = Number(reward(300_000n, big(Math.round(times * 300_000)))) / Number(BASE); return Math.abs(n - 24 * left) > 0.51 || [...fill].join() !== (times > 1 + 1e-9 ? '#FFB070' : '#7FC4FF'); });
+    return [cols.size, bad.length, words.map(([t]) => t).join()].join(' · ');
+  };
+  const drawn2 = [1100, 358].map(costly), WORDS = (t) => `the median,1.5 times,${t},0.6 XMR,0.45 XMR`;
+  R.ok(drawn2[0] === `157 · 0 · ${WORDS('twice, and no more')}` && drawn2[1] === `51 · 0 · ${WORDS('twice')}`, 'the drawing of what a larger block costs has at every place as many dots as the program leaves of the reward, and orange ones above the median', drawn2.join('\n     '));
+
+  // what stands on the page at its start, before anything is touched, and then one storm for each of the eight things that the card can say
+  const kinds = [[46, 1, 0], [20, 1, 0], [41, 2, 0], [48, 3, 0], [60, 1, 0], [80, 0, 0], [80, 1, 0], [95, 2, 1]], seen = new Set(), wrong = [], starts = [];
+  // the words beside the two drawings are the mockup's, and so is what the second one is called
+  const [first1, first2, called2] = await mock.evaluate(() => { const r = App.pages.stressnet.root, all = (q) => [...r.querySelectorAll(q)]; return [all('.wrap p')[0].textContent, all('.wrap p').at(-1).textContent, all('.wrap canvas').at(-1).getAttribute('aria-label')]; });
   await Promise.all([1440, 390].map(async (width) => {
     const page = await open({ still: true, width, height: 844 }), says = async () => text((await page.locator('.dcard :is(b, p)').allInnerTexts()).slice(0, 2).join(' ')), three = () => page.locator('.wrap .fig').allInnerTexts();
     await ready(page);
@@ -53,27 +86,30 @@ export default async function check({ R, open, load, mock, until, ready }) {
     for (const [at, fee, next] of kinds) {
       await page.locator('.dock input').fill(String(at));
       for (const name of [FEES[fee], next ? /^FCMP/ : /^Today/]) await page.getByRole('button', { name, exact: typeof name === 'string' }).click();
-      const B = storm(rate(at), SIZES[next], fee), all = sum(B, about(rate(at)).toLocaleString('en-US')), words = `${all.says} ${all.why}`;
-      seen.add(all.says + /allow no more/.test(all.why));
+      const B = storm(rate(at), SIZES[next], fee), all = sum(B, ''), [words] = cards(B, SIZES[next], at), queue = all.longest >= 1.5;
+      seen.add(words.replace(/[\d.,]+/g, 'n'));
       // it is drawn once it is seen
       await page.locator('.wrap .cv').first().scrollIntoViewIfNeeded();
       const card = await says(), figures = await three();
       const due = [bytes(all.largest), waits(all.longest), !all.lost ? '0%' : all.lost < 0.0005 ? 'under 0.1%' : `${(all.lost * 100).toFixed(1)}%`];
-      // the drawing: how high six of the columns are, and six points of the red line
+      const beside = [...await page.locator('.wrap section .sh p').allTextContents(), ...await page.locator('.wrap .cv').evaluateAll((l) => l.map((e) => e.getAttribute('aria-label')))].map(text).join('\n');
+      const should = [`${first1}${queue ? '' : ' Here nobody waits, so there is no red line.'}`, first2, `Three days of blocks and of the queue. The largest block: ${due[0]}. The longest wait: ${due[1]}.`, called2].join('\n');
+      // the drawing: how high six of the columns are, but for one or two that the red line covers there, and six points of that line
       const drawn = await until(page.waitForFunction(({ sizes, line, top, longest }) => {
         const cv = document.querySelector('.wrap .cv canvas'), W = cv?.clientWidth, base = cv?.clientHeight - 34, h = base - 26, cw = W / 216, q = cv?.width / W;
         if (!W) return false;
         const px = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data, at = (x, y) => { const o = 4 * (Math.round(y * q) * cv.width + Math.floor(x * q)); return [px[o], px[o + 1], px[o + 2], px[o + 3]]; };
         const dot = ([r, g, b, a]) => a > 60 && (b - r > 60 || (r - b > 60 && g > 0.55 * r)), red = ([r, g, b, a]) => a > 150 && r > 200 && g < 0.6 * r && b < 0.7 * r;
-        const high = sizes.every(([i, size]) => { let y = 20; while (y < base && ![-0.2, 0, 0.2].some((d) => dot(at((i + 0.5 + d) * cw, y)))) y += 1 / q; return Math.abs(y - (base - 3 - Math.max(1, Math.round(((size / top) * h) / cw)) * cw)) <= Math.max(2, 0.6 * cw); });
-        return high && line.every(([x, wait]) => { const y = base - 4 - (wait / Math.max(10, longest)) * (h - 10); return [-3, -2, -1, 0, 1, 2, 3].some((d) => red(at(x * W, y + d))) === longest >= 1.5; });
-      }, { sizes: [8, 40, 77, 110, 150, 190].map((i) => [i, B[i * 10 + 5].size]), line: [40, 320, 640, 960, 1280, 1600].map((i) => [i / BLOCKS, B[i].wait]), top: Math.max(330_000, all.largest), longest: all.longest }, { timeout: 8000 }));
-      if (card !== words || figures.join() !== due.join() || !drawn) wrong.push(`${width} px, ${at}, ${FEES[fee]}, ${SIZES[next]} kB: “${card}” and not “${words}”, ${figures}, due ${due}, drawing ${drawn}`);
+        const reaches = (wait) => base - 4 - (wait / Math.max(10, longest)) * (h - 10), stack = (size) => base - 3 - Math.max(1, Math.round(((size / top) * h) / cw)) * cw;
+        const open = sizes.filter(([, size, wait]) => longest < 1.5 || Math.abs(reaches(wait) - stack(size)) > 12), high = open.length > 3 && open.every(([i, size]) => { let y = 20; while (y < base && ![-0.2, 0, 0.2].some((d) => dot(at((i + 0.5 + d) * cw, y)))) y += 1 / q; return Math.abs(y - stack(size)) <= Math.max(2, 0.6 * cw); });
+        return high && line.every(([x, wait]) => { const y = reaches(wait); return [-3, -2, -1, 0, 1, 2, 3].some((d) => red(at(x * W, y + d))) === longest >= 1.5; });
+      }, { sizes: [8, 40, 77, 110, 150, 180].map((i) => [i, B[i * 10 + 5].size, B[i * 10 + 5].wait]), line: [40, 320, 640, 960, 1280, 1600].map((i) => [i / BLOCKS, B[i].wait]), top: Math.max(330_000, all.largest), longest: all.longest }, { timeout: 8000 }));
+      if (card !== words || figures.join() !== due.join() || beside !== should || !drawn) wrong.push(`${width} px, ${at}, ${FEES[fee]}, ${SIZES[next]} kB: “${card}”, due “${words}”, ${figures}, due ${due}, drawing ${drawn}${beside === should ? '' : `, “${beside}”, due “${should}”`}`);
     }
     await page.context().close();
   }));
   R.ok(starts.length === 2 && starts.every((s) => s === '140 a minute, Normal,Today, 1.5 kB · 585 kB · 3.4 hours · 0.1% · The queue goes away. At first it is too much. The fees make it worth while to build larger blocks, and after 41 hours everybody gets in at once. · Hour 20 · block 392 kB wait 3.3 hours'), 'it begins with the storm of the mockup: 585 kB, 3.4 hours, 0.1%, 41 hours, and at hour 20 with 392 kB and 3.3 hours', starts.join('\n     '));
-  R.ok(seen.size === 6 && !wrong.length, 'the card, the three figures, the columns and the red line come from one storm, for each of the six things that the card can say, at 1440 and 390 px', wrong.join('\n     '));
+  R.ok(seen.size === 8 && !wrong.length, 'the card, the three figures, the words beside the drawings, the columns and the red line come from one storm, for each of the eight things that the card can say, at 1440 and 390 px', `${seen.size} · ${wrong.join('\n     ')}`);
 
   // the numbers that the picture is drawn from: from its first moment into four other storms, and through the whole three days of each
   const films = [[60, 1, 0], [100, 0, 0], [30, 3, 0], [90, 2, 1]], N = 2760, SHIFT = 8 - 0.7 * 3.2;

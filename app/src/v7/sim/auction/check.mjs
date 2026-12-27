@@ -11,23 +11,29 @@ const answers = ({ tiers = TIERS, usd = USD, per = [5410, 1126, 1550, 74], by = 
   return ({ pathname, search }) => { const k = { '/api/xmr/fees': 'fees', '/api/coingecko': 'price', '/api/feeds?src=blockfees': 'blocks' }[pathname + (pathname === '/api/feeds' ? search : '')]; return silent.includes(k) ? null : is[k] ?? null; };
 };
 export const feeds = answers();
-/** An answer that has nothing in common with it: other fees, another mix, a smaller payment and another price. */
-const OTHER = { tiers: [50_000, 200_000, 800_000, 10_000_000], usd: 1000, per: [1200, 2400, 3600, 4800], by: 1500 };
+/** An answer that has nothing in common with it: other fees, another mix, a smaller payment and another price. 140 of them come in a block, and they take 210 kB. */
+const OTHER = { tiers: [50_000, 200_000, 400_000, 560_000], usd: 1000, per: [3360, 6720, 10_080, 13_440], by: 1500 };
+/** Blocks that take twice the 300 kB, 300 payments each, at fees that pay for nothing. */
+const BUSY = { tiers: [1000, 2000, 4000, 8000], per: [36_000, 18_000, 10_800, 7200], by: 2000 };
+/** And blocks of six payments that are so large that a rush is never worked off. */
+const HUGE = { tiers: [20_000, 21_000, 22_000, 23_000], per: [960, 240, 240, 0], by: 56_000 };
 
 /**
  * A hall counted by hand. Each payment has its number. The miner takes the highest fee first, and of equal ones
  * the oldest, one after the other, as long as the block stays within what that fee is worth: fee * 300 kB / 1.2 XMR
- * more than 300 kB, and never more than twice that. You are the one in the middle of those who come in the
- * eleventh of thirty full blocks and pay the same.
+ * more than 300 kB, and never more than twice that. Where the last blocks took more than 300 kB, or as many as came
+ * need more, that much counts instead. You are the one in the middle of those who come in the eleventh of thirty
+ * full blocks and pay the same.
  */
-const parted = new Map();
-function byHand(n, pay, { by, mix, now }, fee) {
+const parted = new Map(), roomOf = ({ by, now, taken }) => Math.max(300_000, taken, now * by);
+function byHand(n, pay, blocks, fee) {
+  const { by, mix, now } = blocks, M = roomOf(blocks);
   const share = (n) => {
     const k = `${n} ${mix}`;
     if (!parted.has(k)) { const all = [0, 0, 0, 0]; mix.flatMap((m, l) => Array.from({ length: n }, (_, i) => [m / (2 * i + 1), l])).sort((a, b) => b[0] - a[0] || a[1] - b[1]).slice(0, n).forEach(([, l]) => all[l]++); parted.set(k, all); }
     return [...parted.get(k)];
   };
-  const worth = fee.map((f) => 300_000 * Math.min(2, 1 + (f * 300_000) / 1.2)), yours = share(n);
+  const worth = fee.map((f) => M * Math.min(2, 1 + (f * M) / 1.2)), yours = share(n);
   if (!yours[pay]) { yours[yours.indexOf(Math.max(...yours))]--; yours[pay] = 1; }
   const line = [[], [], [], []], head = [0, 0, 0, 0], block = () => { const taken = []; for (let l = 3; l >= 0; l--) while (head[l] < line[l].length && (taken.length + 1) * by <= worth[l] + 0.01) taken.push([l, line[l][head[l]++]]); return taken; };
   // an empty hall, and those who come with you
@@ -64,35 +70,40 @@ export default async function check({ R, open, load, mock, until, ready }) {
   }));
   R.ok(apart.blocks <= 1 && apart.seats < 2, `at each of the ${places.length * 4} places of the slider and the fee it is the mockup's hall, but in whole payments: ${apart.waits} waits are a block longer or shorter, and no fee has two seats or places more or fewer`, JSON.stringify(apart));
 
-  // by hand, with other readings too: what a payment has, how many come as usual, how they choose, and what the fees are
-  const fees = (list) => list.map((f) => f / 1e12), LOW = fees([1000, 4000, 16_000, 200_000]), CLOSE = fees([20_000, 21_000, 22_000, 23_000]);
-  const worlds = [[THEN, THEN.fee], [{ ...THEN, by: 1500, mix: [0.1, 0.2, 0.3, 0.4], now: 50 }, fees(OTHER.tiers)], [{ ...THEN, mix: [0, 0, 0, 1], now: 700 }, THEN.fee], [{ ...THEN, mix: [1, 0, 0, 0], now: 1 }, LOW], [{ ...THEN, by: 60_000, now: 3 }, CLOSE], [{ ...THEN, by: 400, mix: [0.25, 0.25, 0.25, 0.25], now: 200 }, LOW]];
+  /** The card, word for word, out of who sits, who waits outside and for how long. `easy`: at each of the four fees you would be in the next block. */
+  const cardOf = (n, l, { sit, out, wait }, seats, easy) => {
+    const waits = sum(out), more = sum(sit) - seats, one = (k, a, b) => (k === 1 ? `1 ${a}` : `${nf(k)} ${b}`), paid = more > 0 ? ` The fees have even paid for ${more === 1 ? 'one more seat' : `${nf(more)} more seats`}.` : '';
+    return !waits ? `There is room for all. ${one(n, 'payment wants', 'payments want')} in, and there are ${nf(seats)} seats.${paid}${easy ? ' The lowest fee gets one as fast as the highest.' : ''}`
+      : wait === 1 ? `You are in. The seats go to those who pay most. ${one(waits, 'is', 'are')} left outside for now.${paid}`
+      : `You wait outside. Others pay ${sum(sit.slice(l + 1)) + sum(out.slice(l + 1)) ? 'more' : 'as much and came before you'}, and they are seated first. Your turn ${wait === null ? 'does not come in the next five days' : wait <= 20 ? 'comes while the crowd is still there' : 'comes when it gets quieter'}.`;
+  };
+  // by hand, with other readings too: what a payment has, how many come as usual, how they choose, and what the fees are. In four of them more than 300 kB were taken, and in two of these the number that comes is rounded
+  const fees = (list) => list.map((f) => f / 1e12), LOW = fees([1000, 4000, 16_000, 200_000]), CLOSE = fees([20_000, 21_000, 22_000, 23_000]), world = (o) => { const is = { ...THEN, ...o }; return { ...is, taken: o.taken ?? is.now * is.by }; };
+  const other = world({ by: 1500, mix: [0.1, 0.2, 0.3, 0.4], now: 140 }), busy = world({ by: 2000, mix: [0.5, 0.25, 0.15, 0.1], now: 300 });
+  const worlds = [[THEN, THEN.fee], [other, fees(OTHER.tiers)], [busy, fees(BUSY.tiers)], [world({ mix: [0, 0, 0, 1], now: 700 }), THEN.fee], [world({ mix: [1, 0, 0, 0], now: 1 }), LOW], [world({ by: 60_000, now: 6, taken: 336_000 }), CLOSE], [world({ by: 2500, now: 120, taken: 300_900 }), THEN.fee], [world({ by: 400, mix: [0.25, 0.25, 0.25, 0.25], now: 200 }), LOW]];
   const wrong = [], lies = [], said = new Set();
   let halls = 0;
   for (const [w, [is, fee]] of worlds.entries()) for (const l of ALL) {
     let was = 0;
     for (const at of places) {
-      const n = come(at, is.now), h = hall(n, l, is, fee), where = `${w}, ${PAY[l]}, ${n} payments`, [says, why] = card(h, nf), waits = sum(h.out), sits = sum(h.sit), more = sits - Math.floor(300_000 / is.by);
+      const n = come(at, is.now), h = hall(n, l, is, fee), where = `${w}, ${PAY[l]}, ${n} payments`, card_ = card(h, nf).join(' '), waits = sum(h.out), sits = sum(h.sit);
       halls++;
       if (at % (w ? 10 : 1) === 0 && !same(h, byHand(n, l, is, fee))) wrong.push(`${where}: ${h.sit}, ${h.out}, ${h.wait}, and by hand ${JSON.stringify(byHand(n, l, is, fee))}`);
       if ((h.wait ?? Infinity) < was) wrong.push(`${where}: shorter than with fewer`);
       was = h.wait ?? Infinity;
+      // as many as usual find a seat, however many that are
+      if (!at && (n !== is.now || waits || h.wait !== 1)) wrong.push(`${where}: as many as usual, and ${waits} wait`);
       // you sit where those sit who pay the same, exactly when you are in the next block, and else you wait where they wait
       const [mine, at_, no] = h.wait === 1 ? [h.sit, h.me, h.mq] : [h.out, h.mq, h.me], from = sum(mine.slice(l + 1));
       if (!(at_ >= from && at_ < from + mine[l] && no === -9) || sits + waits !== n || h.sits !== sits || h.waits !== waits) wrong.push(`${where}: you are at ${h.me} and ${h.mq}, ${sits} sit and ${waits} wait`);
-      const paid = / The fees have even paid for (one more seat|([\d,]+) more seats)\./.exec(why), extra = paid ? (paid[2] ? +paid[2].replace(/,/g, '') : 1) : 0, one = (k, a, b) => (k === 1 ? `1 ${a}` : `${nf(k)} ${b}`);
-      const holds = {
-        'There is room for all.': !waits && ALL.every((k) => hall(n, k, is, fee).wait === 1) && why.startsWith(`${one(n, 'payment wants', 'payments want')} in, and there are ${nf(h.seats)} seats.`) && why.endsWith('The lowest fee gets one as fast as the highest.'),
-        'You are in.': waits > 0 && h.wait === 1 && why.includes(` ${one(waits, 'is', 'are')} left outside for now.`),
-        'You wait outside.': h.wait !== 1 && why.startsWith(sum(h.sit.slice(l + 1)) + sum(h.out.slice(l + 1)) ? 'Others pay more, and' : 'Others pay as much and came before you, and') && why.endsWith(h.wait === null ? 'does not come in the next five days.' : h.wait <= 20 ? 'comes while the crowd is still there.' : 'comes when it gets quieter.'),
-      }[says] && (says === 'You wait outside.' || (extra === Math.max(0, more) && paid?.[2] !== '1'));
-      said.add(says + why.replace(/[\d,]+/g, 'n'));
-      if (!holds) lies.push(`${where}: ${says} ${why}`);
+      said.add(card_.replace(/[\d,]+/g, 'n'));
+      // nobody sits while one who pays more is outside
+      if (ALL.some((k) => h.out[k] && sum(h.sit.slice(0, k))) || card_ !== cardOf(n, l, h, Math.floor(roomOf(is) / is.by + 1e-6), !waits && ALL.every((k) => hall(n, k, is, fee).wait === 1))) lies.push(`${where}: ${card_}`);
     }
   }
-  R.ok(!wrong.length, `by hand, one payment after the other, the same sit and wait and just as long, at all ${places.length * 4} places and with five other readings; you are always among those who pay the same; and no wait gets shorter when more come`, few(wrong));
+  R.ok(!wrong.length, `by hand, one payment after the other, the same sit and wait and just as long, at all ${places.length * 4} places and with ${worlds.length - 1} other readings; as many as usual always find a seat; you are always among those who pay the same; and no wait gets shorter when more come`, few(wrong));
   const words = [[xmr, [[0.00003072, '0.00003'], [0.006144, '0.0061'], [1.234, '1.2'], [12, '12']]], [usd, [[0.0004, 'under 0.1 cents'], [0.0122, '1.2 cents'], [0.0994, '9.9 cents'], [0.0996, '10 cents'], [0.99, '99 cents'], [0.996, '$1.00'], [12.5, '$12.50']]], [time, [[1, '2 min'], [44, '88 min'], [45, '1.5 hours'], [1439, '48.0 hours'], [1440, '2.0 days']]], [part, [[0, 'nobody'], [0.001, 'fewer than 1 of 100'], [0.5, '50 of 100'], [0.999, 'more than 99 of 100'], [1, 'everybody']]]].flatMap(([f, list]) => list.filter(([x, s]) => f(x) !== s).map(([x, s]) => `${x}: ${f(x)} and not ${s}`));
-  R.ok(!lies.length && !words.length && said.size > 10, `what the card says holds in each of ${halls} halls, whether one, many or nobody waits (${said.size} different sentences)`, few([...words, ...lies]));
+  R.ok(!lies.length && !words.length && said.size > 10, `every word of the card holds in each of ${halls} halls, whether one, many or nobody waits (${said.size} different sentences)`, few([...words, ...lies]));
 
   // the picture: its numbers through two rounds, from one hall of the mockup into the next, and where its words hang
   const films = [[333, 3], [1200, 2], [333, 0]], N = 768, SHIFT = 8 - 0.72 * 6.4;
@@ -145,19 +156,28 @@ export default async function check({ R, open, load, mock, until, ready }) {
     return {
       num: t(document.querySelector('.sld .num')), card: all('.dcard .d-say > :is(b, p)').map(t).join(' '), score: t(document.querySelector('.d-sc')), over: all('.stage .lab').filter((e) => e.checkVisibility()).map(t).join(' · '),
       rows: all('.aurow').map((e) => `${e.classList.contains('on') ? '> ' : ''}${t(e.children[0])} | ${[...e.querySelectorAll('.sq > *')].map((x) => (x.matches('.me') ? '#' : x.matches('i') ? '.' : t(x))).join('').replace(/\.+/g, (d) => d.length)} | ${t(e.children[2])}`),
-      text: t(document.querySelector('.wrap .sh p, .wrap p')), foot: t(document.querySelector('.aurow ~ p')), figs: all('.three > div').map(t), wide: Math.round(document.querySelector('.sld input').getBoundingClientRect().width), a: window.__a,
+      text: t(document.querySelector('.wrap .sh p, .wrap p')), foot: t(document.querySelector('.aurow ~ p')), figs: all('.three > div').map(t).join('\n'), wide: Math.round(document.querySelector('.sld input').getBoundingClientRect().width), a: window.__a,
     };
   });
   const SMALL = [480, 300], numbers = (p) => p.addInitScript(() => { const { uniform1fv } = WebGL2RenderingContext.prototype; WebGL2RenderingContext.prototype.uniform1fv = function (at, v, ...more) { if (v.length === 64) window.__a = [...v]; return uniform1fv.call(this, at, v, ...more); }; });
   // the picture is small there, so that it comes sooner
-  /** What has to stand there, worked out from the hall by hand. */
-  const wants = (n, pay, is, fee, price, most) => {
+  /** All that has to stand there, word for word, worked out from the hall by hand. `when` is what the page calls the blocks that were read. */
+  const wants = (n, pay, is, fee, price, most, when = 'the last 240 blocks') => {
     const four = ALL.map((l) => byHand(n, l, is, fee)), { sit, out, wait } = four[pay], cost = (l) => { const x = payment.bytes * fee[l]; return `${xmr(x)} XMR, ${usd(x * price)}`; }, sits = sum(sit), waits = sum(out), high = (of) => [3, 2, 1, 0].map((l) => sum(of.slice(l)));
+    const M = roomOf(is), seats = Math.floor(M / is.by + 1e-6), grown = is.taken > 300_000, top = Math.min(1, (fee[3] * M) / 1.2);
     return {
-      card: card(hall(n, pay, is, fee), nf).join(' '), score: `Your fee ${cost(pay)}${wait === 1 ? '' : ` · about ${time(wait)}`}`,
-      over: `the room: ${nf(Math.max(300, (sits * is.by) / 1000))} kB${waits ? ` ${nf(waits)} wait${waits === 1 ? 's' : ''} outside` : ''}`,
-      rows: four.map((h, l) => `${l === pay ? '> ' : ''}${PAY[l]} ${cost(l)} | ${h.wait > most ? `${most - 1}and ${nf(h.wait - most)} more` : h.wait > 1 ? h.wait - 1 : ''}# | ${h.wait === 1 ? 'the next block' : `${nf(h.wait)} blocks`} about ${time(h.wait)}`),
-      a: [...high(sit), ...high(out).map((x) => Math.min(300, x))], room: Math.min(256, Math.max(Math.floor(300_000 / is.by), sits)), inside: wait === 1, // more seats are not built
+      card: cardOf(n, pay, four[pay], seats, four.every((h) => h.wait === 1)), score: `Your fee ${cost(pay)}${wait === 1 ? '' : wait === null ? ' · more than 5 days' : ` · about ${time(wait)}`}`,
+      over: `the room: ${nf(Math.max(M, sits * is.by) / 1000)} kB${waits ? ` ${nf(waits)} wait${waits === 1 ? 's' : ''} outside` : ''}`,
+      rows: four.map((h, l) => `${l === pay ? '> ' : ''}${PAY[l]} ${cost(l)} | ${h.wait === null ? `${most - 1}and more` : `${h.wait > most ? `${most - 1}and ${nf(h.wait - most)} more` : h.wait > 1 ? h.wait - 1 : ''}#`} | ${h.wait === null ? 'not in sight more than 5 days' : `${h.wait === 1 ? 'the next block' : `${nf(h.wait)} blocks`} about ${time(h.wait)}`}`),
+      text: `${four.every((h) => h.wait === 1) && !waits ? `${grown ? 'The room has grown with the crowd' : 'It is as quiet as this'}, and everybody gets into the next block. Let more payments come and see who waits.`
+        : 'A rush of one hour, and you come after 20 minutes of it. A square is a block, and the full one is yours. The table does not count that the room grows when the crowd stays.'} The highest fee per byte is seated first, and of two equal ones the older.`,
+      foot: `An ordinary payment has ${nf(is.by)} bytes, so ${nf(seats)} fit into ${nf(M / 1000)} kB. Yours has one input and two outputs, and that makes 1,536.`,
+      figs: [
+        `${nf(is.taken / 1000)} kB So much ${grown ? '' : 'of the 300 kB '}was taken on average in ${when}. ${grown ? 'Only 300 kB are always free, so the room has grown with the crowd' : is.taken < 150_000 ? 'Most of the time nobody has to bid' : 'On average there was room for all'}, and ${Math.round(is.mix[0] * 100)} of 100 chose the lowest fee.`,
+        `A high bid adds a seat A miner may make the block larger, but it costs him part of his reward. A high fee makes up for it. The highest one is enough for ${top === 1 ? 'twice the room' : top >= 0.01 ? `a room that is ${Math.round(top * 100)}% larger` : 'hardly any more room'}.`,
+        'It follows the crowd If the crowd stays, the room grows with it, block by block. When it leaves, the room shrinks again. Wind tunnel',
+      ].join('\n'),
+      a: [...high(sit), ...high(out).map((x) => Math.min(300, x))], room: Math.min(256, Math.max(seats, sits)), inside: wait === 1, // more seats are not built
     };
   };
   /** Does all of it stand there? The hall takes a moment to grow. */
@@ -166,9 +186,10 @@ export default async function check({ R, open, load, mock, until, ready }) {
     for (let i = 0; i < 40; i++) {
       is = await look(page);
       const a = is.a ?? [], me = due.inside ? a[15] : a[16], pay = due.rows.findIndex((r) => r.startsWith('>')), of = due.a.slice(due.inside ? 0 : 4);
-      not = ['card', 'score', 'rows'].filter((k) => `${is[k]}` !== `${due[k]}`);
+      not = ['card', 'score', 'rows', 'text', 'figs'].filter((k) => `${is[k]}` !== `${due[k]}`);
+      if (!is.foot.endsWith(`. ${due.foot}`)) not.push('foot');
       if (is.over && !is.over.startsWith(due.over)) not.push('over');
-      if (due.a.some((x, i) => a[i < 4 ? i : i + 6] !== x) || Math.abs(a[8] - due.room) > 0.5 || !(me >= (of[2 - pay] ?? 0) && me < of[3 - pay]) || (due.inside ? a[16] : a[15]) !== -9) not.push('a');
+      if (due.a.some((x, i) => a[i < 4 ? i : i + 6] !== x) || Math.abs(a[8] - due.room) > 0.5 || !(me >= (of[2 - pay] ?? 0) && me < of[3 - pay] || (!due.inside && of[2 - pay] === 300 && me === 295)) || (due.inside ? a[16] : a[15]) !== -9) not.push('a');
       if (!not.length) return '';
       await page.waitForTimeout(150);
     }
@@ -192,19 +213,28 @@ export default async function check({ R, open, load, mock, until, ready }) {
     if (wide < 220) bad.push(`${width} px: the slider is only ${wide} px long`);
     await page.context().close();
   }));
-  R.ok(!bad.length, 'the card, the fee, the words over the picture, the table with its squares and the numbers of the picture come from one hall, in seven states at 1440 px and four at 390, with motion', few(bad));
+  R.ok(!bad.length, 'the card, the fee, the words over the picture, the table with its squares, every sentence below and the numbers of the picture come from one hall, in seven states at 1440 px and four at 390, with motion', few(bad));
   R.ok(start && start.num === '34, as today' && start.card === 'There is room for all. 34 payments want in, and there are 128 seats. The lowest fee gets one as fast as the highest.' && start.score === 'Your fee 0.00003 XMR, 1.2 cents' && start.rows.join() === ['> Slow 0.00003 XMR, 1.2 cents', 'Normal 0.00012 XMR, 4.9 cents', 'Fast 0.00049 XMR, 19 cents', 'Fastest 0.0061 XMR, $2.44'].map((s) => `${s} | # | the next block about 2 min`).join()
-    && start.foot === 'Read today: the last 240 blocks, the four fees and the price. An ordinary payment has 2,327 bytes, so 128 fit into 300 kB. Yours has one input and two outputs, and that makes 1,536.' && start.figs[0] === '79 kB So much of the 300 kB was taken on average in the last 240 blocks. Most of the time nobody has to bid, and 66 of 100 chose the lowest fee.' && start.figs[1].endsWith('The highest one is enough for twice the room.'),
+    && start.foot === 'Read today: the last 240 blocks, the four fees and the price. An ordinary payment has 2,327 bytes, so 128 fit into 300 kB. Yours has one input and two outputs, and that makes 1,536.' && start.figs.startsWith('79 kB So much of the 300 kB was taken on average in the last 240 blocks. Most of the time nobody has to bid, and 66 of 100 chose the lowest fee.') && start.figs.includes('The highest one is enough for twice the room.'),
   'it begins as the mockup does: 34 payments, 128 seats, 1.2 cents, 4.9 cents, 19 cents and $2.44, 79 of the 300 kB, and 66 of 100 at the lowest fee', JSON.stringify(start));
 
   // other answers
   const visit = async (o, at, pay, f) => { const page = await open({ size: SMALL, pace: 100, before: numbers, ...o }); await ready(page); await until(page.waitForFunction((s) => new RegExp(s).test(document.querySelector('.aurow ~ p')?.innerText), o.foot ?? 'Read today: the last 240 blocks, the four fees and the price', { timeout: 10_000 })); await set(page, at, pay); const is = await f(page); await page.context().close(); return is; };
-  const [other, dear, cheap] = await Promise.all([
-    visit({ feeds: answers(OTHER) }, 100, 3, async (page) => ({ not: await stands(page, wants(1200, 3, worlds[1][0], worlds[1][1], 1000, 40)), ...await look(page) })),
+  const huge = world({ by: 56_000, mix: [4 / 6, 1 / 6, 1 / 6, 0], now: 6 });
+  const [differs, crowded, never, dear, cheap] = await Promise.all([
+    visit({ feeds: answers(OTHER) }, 100, 3, async (page) => ({ not: await stands(page, wants(1200, 3, other, worlds[1][1], 1000, 40)), ...await look(page) })),
+    visit({ feeds: answers(BUSY) }, 0, 0, async (page) => {
+      const not = await stands(page, wants(300, 0, busy, worlds[2][1], USD, 40)), { num, over, figs } = await look(page);
+      await set(page, 100, 0);
+      return { not, num, over, figs, then: await stands(page, wants(1200, 0, busy, worlds[2][1], USD, 40)) };
+    }),
+    visit({ feeds: answers(HUGE) }, 100, 0, async (page) => ({ not: await stands(page, wants(1200, 0, huge, worlds[5][1], USD, 40)), ...await look(page) })),
     ...[USD * 2, USD].map((usd) => visit({ feeds: answers({ usd }) }, 64, 0, async (page) => { await stands(page, wants(333, 0, THEN, THEN.fee, usd, 40)); const { a, ...is } = await look(page); return [JSON.stringify(is), [0, 1, 2, 3, 10, 11, 12, 13, 15, 16].map((i) => a[i]).join()]; })),
   ]);
-  R.ok(!other.not && other.card.startsWith('You wait outside. Others pay as much and came before you') && other.foot.includes('1,500 bytes, so 200 fit into 300 kB') && other.figs[0].startsWith('75 kB') && other.figs[0].endsWith('and 10 of 100 chose the lowest fee.') && other.rows[3].includes('0.015 XMR, $15.36'),
-    'other fees, another mix, a smaller payment and another price change the card, the table, the seats and the figures', `${other.not} · ${JSON.stringify({ ...other, a: 0 })}`);
+  R.ok(!differs.not && differs.card.startsWith('You wait outside. Others pay as much and came before you') && differs.foot.includes('1,500 bytes, so 200 fit into 300 kB') && differs.figs.startsWith('210 kB') && differs.figs.includes('On average there was room for all, and 10 of 100 chose the lowest fee.') && differs.figs.includes('a room that is 14% larger') && differs.rows[3].includes('0.00086 XMR, 86 cents'),
+    'other fees, another mix, a smaller payment and another price change the card, the table, the seats and the figures', `${differs.not} · ${JSON.stringify({ ...differs, a: 0 })}`);
+  R.ok(!crowded.not && !crowded.then && crowded.num === '300, as today' && crowded.over.startsWith('the room: 600 kB') && crowded.figs.startsWith('600 kB So much was taken') && crowded.figs.includes('hardly any more room') && !never.not && never.card.endsWith('does not come in the next five days.') && never.score.endsWith(' · more than 5 days') && never.rows[0].endsWith('39and more | not in sight more than 5 days'),
+    'when the last blocks took more than 300 kB, the room has grown as far: as many as today find a seat, and the page says why; and where a rush is never worked off, it says that, too', `${crowded.not} · ${crowded.then} · ${JSON.stringify(crowded)} · ${never.not} · ${JSON.stringify({ ...never, a: 0 })}`);
   const money = /\$[\d.]+|[\d.]+ cents/g, bare = (s) => s.replace(money, '¤');
   R.ok(bare(dear[0]) === bare(cheap[0]) && dear[1] === cheap[1] && dear[0].match(money).join() === '2.4 cents,2.4 cents,9.7 cents,39 cents,$4.87' && cheap[0].match(money).join() === '1.2 cents,1.2 cents,4.9 cents,19 cents,$2.44', 'twice the price changes the cents and nothing else', `${dear} · ${cheap}`);
 
@@ -218,10 +248,10 @@ export default async function check({ R, open, load, mock, until, ready }) {
     [{ old: 3, rows: 200 }, `From ${when} ${day.getUTCFullYear()}: the last 200 blocks. Read today: the four fees and the price.`, `41 on ${when}`],
   ].map(async ([o, foot, num], i) => visit({ feeds: answers(o), foot, ...(i ? { reducedMotion: 'reduce' } : {}) }, 0, 0, async (page) => {
     const is = await look(page);
-    if (is.num !== num || !is.foot.startsWith(foot) || !is.figs[0].includes(num.includes(' on ') ? ' blocks up to ' : ' in the last 240 blocks')) return `${JSON.stringify(o)}: ${is.num} · ${is.foot} · ${is.figs[0]}`;
+    if (is.num !== num || !is.foot.startsWith(foot) || !is.figs.includes(num.includes(' on ') ? ' blocks up to ' : ' in the last 240 blocks')) return `${JSON.stringify(o)}: ${is.num} · ${is.foot} · ${is.figs}`;
     if (i) return '';
     await set(page, 64, 0);
-    return stands(page, wants(333, 0, THEN, THEN.fee, USD, 40));
+    return stands(page, wants(333, 0, THEN, THEN.fee, USD, 40, 'the 240 blocks up to 26 Dec 2026'));
   })));
   const ok = { ...feeds(new URL('http://x/api/feeds?src=blockfees')) }, row = ok.rows[0], now = Date.now(), back = [...ok.fields].reverse();
   const junk = [null, {}, [], 'x', { ...ok, status: 'unavailable' }, { ...ok, updatedAt: null }, { ...ok, rows: [] }, { ...ok, rows: null }, { ...ok, fields: [] }, { ...ok, rows: [row.map(String)] }, { ...ok, rows: [row.map((x) => -x)] }, { ...ok, rows: [[...row.slice(0, 4), row[4] + 1, ...row.slice(5)]] }, { ...ok, rows: [[1, 1, 1, 200_000, 1, 0, 0, 0]] }].filter((x) => read(x, now) !== null);
@@ -234,7 +264,8 @@ export default async function check({ R, open, load, mock, until, ready }) {
   await set(calm, 64, 0);
   const second = await look(calm);
   await set(calm, 0, 0);
-  const third = await look(calm);
-  R.ok(!still.test(first.card) && first.over.endsWith('· you') && still.test(second.card) && second.over === 'the room: 300 kB 204 wait outside' && third.card === first.card && third.over === first.over, 'where the picture stands still, the card says what it shows as soon as that is something else, and the word “you” is not over it', JSON.stringify([first.over, second.card, second.over, third.over]));
+  const third = await look(calm), [busyDay, usual] = await Promise.all([[BUSY], [{ rows: 200 }, 'Read today: the last 200 blocks']].map(([o, foot]) => visit({ feeds: answers(o), reducedMotion: 'reduce', ...(foot && { foot }) }, 0, 0, look)));
+  R.ok(!still.test(first.card) && first.over.endsWith('· you') && still.test(second.card) && second.over === 'the room: 300 kB 204 wait outside' && third.card === first.card && third.over === first.over && still.test(busyDay.card) && busyDay.over === 'the room: 600 kB' && usual.num === '41, as today' && !still.test(usual.card) && usual.over === 'the room: 300 kB · you',
+    'where the picture stands still, the card says what it shows as soon as that is something else, also when 300 come today and not when 41 do, and the word “you” is not over it', JSON.stringify([first.over, second.card, second.over, third.over, busyDay.card, busyDay.over, usual.num, usual.card, usual.over]));
   await calm.context().close();
 }
