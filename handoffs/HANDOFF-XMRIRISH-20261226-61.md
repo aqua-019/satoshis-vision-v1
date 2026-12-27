@@ -226,9 +226,9 @@ DISCLOSED:
 - **Not read again:** Kathie's page on XMR Bazaar, whose card carries 23 Aug 2026.
 - **Chromium 148.0.7778.96** was downloaded into the scratch folder, because the container's own browser is another one than CI's. Nothing was installed in the repo.
 - **The history of the session was summarized several times.** The handoff was read again after each.
-PR: none yet
+PR: #303, a draft into `v7`
 LOG-LINE:
-- XMRIRISH-20261226-61 · done · v7 — Superstress and Peers as approved: five apps in a rack over a test chain, with what is tested and its figures from the daily facts and a wind tunnel that says MODEL; nine lights round a harbour that can be picked in the picture and in the list; every fixed fact with its link and its day, and both pages whole without a script
+- XMRIRISH-20261226-61 · done · v7 — #303 Superstress and Peers as approved: five apps in a rack over a test chain, with what is tested and its figures from the daily facts and a wind tunnel that says MODEL; nine lights round a harbour that can be picked in the picture and in the list; every fixed fact with its link and its day, and both pages whole without a script
 NOTES: for L2 and the next handoffs
 L2 has answered NOTES 3 to 7, 9, 11, 12 and 14 on 27 Dec 2026: they are on its list or stay as they are. The new wind tunnel among the simulators takes the size from the same daily facts (NOTE 5), and the menu has other words with #289 (NOTE 7).
 1. **SuperAtomic pays its makers, too, and the page does not say so.** By the store's own text "the 1% maker dev tip is baked into the swap pricing floor and shown in the dashboard". The ruling names Superbrain alone (DECISION 14).
