@@ -234,6 +234,14 @@ async function byKeys(page) {
   return { n: list.length, picks, wrong };
 }
 
+/** Where a thing of the picture can be pointed at that is not picked already, and that no other part of the page lies over. */
+const inPicture = (page) => page.$$eval('.spots button', (all) => {
+  window.scrollTo(0, 0);
+  document.getElementById('main').scrollTo(0, 0);
+  const free = all.map((e) => { if (e.matches('[data-off], [data-on]')) return null; const b = e.getBoundingClientRect(), p = [b.x + b.width / 2, b.y + b.height / 2]; return document.elementFromPoint(...p)?.closest('.play') && !document.elementFromPoint(...p).closest('.dock, .dcard, .pin, a, button') ? p : null; });
+  return free.length ? free.findLast(Boolean) ?? 'none' : null;
+});
+
 /** Works every control with a finger. */
 async function byTouch(page) {
   const list = await controls(page), wrong = [], later = [];
@@ -246,13 +254,7 @@ async function byTouch(page) {
   };
   for (let i = 0; i < list.length; i++) if (await holds(page, i)) later.push(i); else await use(i);
   for (const i of [...later]) if (!await holds(page, i)) await use(i, true);
-  // a thing in the picture that no other part of the page lies over
-  const at = await page.$$eval('.spots button', (all) => {
-    window.scrollTo(0, 0);
-    document.getElementById('main').scrollTo(0, 0);
-    const free = all.map((e) => { if (e.hasAttribute('data-off')) return null; const b = e.getBoundingClientRect(), p = [b.x + b.width / 2, b.y + b.height / 2]; return document.elementFromPoint(...p)?.closest('.play') && !document.elementFromPoint(...p).closest('.dock, .dcard, .pin, a, button') ? p : null; });
-    return free.length ? free.find(Boolean) ?? 'none' : null;
-  });
+  const at = await inPicture(page);
   if (at === 'none') wrong.push('nothing of the picture can be tapped');
   else if (at && !await speaks(page, () => page.touchscreen.tap(...at))) wrong.push('a tap on the picture says nothing');
   return wrong;
@@ -293,6 +295,8 @@ await calm.waitForSelector('h1');
 await calm.waitForTimeout(2500);
 const usual = await calm.evaluate(() => ({ names: Object.keys(window.__asked.last), workers: window.__asked.workers }));
 await calm.context().close();
+/** In the page: no timer stands but those that every page has. */
+const waits = (names) => ![...window.__asked.standing.values()].flat().some((n) => !names.includes(n));
 /** Nothing of the simulator asks for a frame or for time any more. The engine stays a second longer, in case that another stage comes. */
 const stops = async (page) => {
   await go(page, CALM);
@@ -368,7 +372,11 @@ const ask = async ({ p, at, dir }, ok) => {
       const page = await open(at, { reducedMotion: 'reduce', feeds });
       await inView(page);
       await until(page.waitForSelector('.play[data-still]', { timeout: 15_000 }));
+      // nothing of it waits any more once it has found out that the picture stands, and the pointer has to find what is there now
+      await until(page.waitForFunction(waits, usual.names, { timeout: 5000 }));
+      const thing = await inPicture(page), hit = !thing || (thing !== 'none' && await speaks(page, () => page.mouse.click(...thing)));
       const { n, picks, wrong } = await byKeys(page), runs = await page.locator('.stage canvas').count() + await page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length);
+      if (!hit) wrong.push('a click on the picture says nothing');
       ok(runs === 0 && n > 0 && !wrong.length && /still picture/i.test(await page.locator('.chips').innerText()), `with reduced motion the picture stands and says so, and all ${n} controls${picks ? ` and the ${picks} things` : ''} work as well`, wrong.join(' · ') || `${runs} pictures or animations run`);
       await page.context().close();
     },
