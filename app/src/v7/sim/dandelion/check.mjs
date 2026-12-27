@@ -67,11 +67,12 @@ export default async function check({ R, open, load, mock, until, ready }) {
     for (let i = 0; i < px.length; i += 4) if (px[i] > px[i + 1] + 30 && px[i] > px[i + 2] + 30) red.push(Math.floor(i / 4 / w));
     return name === undefined ? null : { name, off: s.y + (red[red.length >> 1] * s.width) / w - name - 104 };
   });
-  const grown = async (not) => { let b; for (let i = 0; i < 100; i++) { b = await bloom(); if (b && Math.abs(b.name - not) > 40 && Math.abs(b.off) <= 30) break; await live.waitForTimeout(150); } return b; };
+  // both times the light may lie 30 px beside it, so the names have to be more than 60 apart: a light that stays where it was never fits both
+  const grown = async (not) => { let b; for (let i = 0; i < 100; i++) { b = await bloom(); if (b && Math.abs(b.name - not) > 60 && Math.abs(b.off) <= 30) break; await live.waitForTimeout(150); } return b; };
   const one = await grown(-1000);
   await live.getByRole('button', { name: 'Send another' }).click();
   const two = await grown(one?.name);
-  R.ok(one && two && Math.abs(two.name - one.name) > 40 && [one, two].every((b) => Math.abs(b.off) <= 30), `“Send another” grows another stem in the picture: the name goes from ${one?.name.toFixed(0)} to ${two?.name.toFixed(0)} px, and the light of the bloom goes with it (${one?.off.toFixed(0)} and ${two?.off.toFixed(0)} px beside it)`);
+  R.ok(one && two && Math.abs(two.name - one.name) > 60 && [one, two].every((b) => Math.abs(b.off) <= 30), `“Send another” grows another stem in the picture: the name goes from ${one?.name.toFixed(0)} to ${two?.name.toFixed(0)} px, and the light of the bloom goes with it (${one?.off.toFixed(0)} and ${two?.off.toFixed(0)} px beside it)`);
   await live.context().close();
 
   // the next one comes by itself after 19 seconds of the picture, and nobody is interrupted by it. The page's clock stands, and goes in steps of 0.4 seconds, the longest that a picture may take
