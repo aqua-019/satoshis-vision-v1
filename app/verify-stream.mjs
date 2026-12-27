@@ -47,9 +47,11 @@
  * a window with fast ticks and provably zero full pulls.
  */
 import { makeReporter, launchChromium, BASE } from './verify-lib.mjs';
+import { oldPage } from './scripts/folders.mjs';
 
 const base = process.env.VERIFY_BASE || BASE;
 const R = makeReporter('verify-stream');
+if (!oldPage('/live/network', 'the whole gate: the difficulty chart renders once for each new block and not for any other tick, and the small charts share one grammar', R)) process.exit(R.finish());
 
 /* Compressed tiers, the documented override. Market is compressed hard so it
    ticks inside a measurable window at all — at its real 60 s it never would,

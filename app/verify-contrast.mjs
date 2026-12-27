@@ -9,7 +9,8 @@
 
      §1 the list     every page that the router knows is opened, and so is all that can be opened
      §2 the pages    each address at 1,440 and at 390 px, in the three themes
-     §3 what opens   menus, the palette, panels, dialogs, sheets, notes, one after the other
+     §3 what opens   menus, the palette, panels, dialogs, sheets, notes, one after the other. What a page in a
+                     folder opens, its opens.mjs says
      §4 no data      feeds that never answered, that stopped, that are still asked; a part that fails
      §5 in motion    the simulators, at moments that a held clock goes to
      §6 cold boot    its console
@@ -18,7 +19,8 @@
      §9 the flip     another theme on a phone, without a frame that is not dressed
 
    A new address is in §2 by itself. A new page in the router that no list names, a new theme, and one more
-   place in the code that opens something without being known to §3, turn §1 red.
+   place in the code that opens something without being known to §3, turn §1 red. Where a page in a folder
+   (src/v7) has taken the place of an old one, a line says what is no longer asked of the old one.
 
    WHAT IT DOES NOT SEE: a text that lies over another one, runs out of its box, or has a bar over it
    wherever the page stands; one that a circle, a polygon, a path or a formula in a clip-path takes away; a
@@ -29,11 +31,13 @@
    script; any other width. Where such a text is styled in px, verify-legibility holds its size, rule by
    rule. Nothing holds its contrast. */
 
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { BASE, COLDBOOT_SEL, launchChromium, makeReporter, newThemedPage } from './verify-lib.mjs';
 import * as P from './verify-contrast-page.mjs';
+import { FOLDERS, folderAt, oldPage } from './scripts/folders.mjs';
 import { R as PATH } from './scripts/routes.mjs';
 
 const R = makeReporter('verify-contrast');
@@ -87,9 +91,10 @@ const aged = async (p) => {
 
 /** All that opens, by the address it is opened on. `n`: how many of it there are, or what they are: each is opened, and
     of those that only differ in what they say and where they stand, one is measured. `from`: the files that open it, and
-    in how many places of the code they do so: one more may be another thing. */
+    in how many places of the code they do so: one more may be another thing. What belongs to the site, and not to a page,
+    is opened on a page that no folder takes. */
 const OPENS = [
-  { at: PATH.MARKETS_THESIS, list: [
+  { at: PATH.FUTURE, list: [
     { name: 'menu', from: { 'layout/NavTop.tsx': 2 }, w: WIDE, n: 'button.navitem', box: '#nav-dd-panel.on',
       open: async (p, i) => {
         const label = (await p.page.locator('button.navitem').nth(i).textContent()).replace(/\d+$/, '');
@@ -98,13 +103,19 @@ const OPENS = [
         await over('#nav-dd-panel a')(p, -1);
       },
       close: async (p) => { await P.point(p, 700, 880); await p.page.waitForSelector('#nav-dd-panel.on', { state: 'hidden' }); } },
-    { name: 'note on the cycles', from: { 'pages/monero/MarketsThesisTab.tsx': 1 }, n: DRAWING, open: over(DRAWING, 0.4, 0.5), box: '[data-charttip]', close: off },
-  ] },
-  { at: PATH.LIVE_MARKETS, list: [
     { name: 'palette', from: { 'nav/CommandPalette.tsx': 1 }, n: ASKED.length, box: DIALOG, close: escape,
       open: async (p, i) => { await press('button.nav-kbd')(p); await p.page.locator('.cmdk-in input').fill(ASKED[i][0]); await p.page.waitForSelector(ASKED[i][1]); } },
     { name: 'design panel', from: { 'design/DesignPanel.tsx': 1 }, open: press('[data-testid="design-panel-trigger"]'), box: '#design-panel-popover', close: press('[data-testid="design-panel-trigger"]') },
     { name: 'skip link', open: ({ page }) => page.locator('.skip-link').focus(), box: '.skip-link:focus', close: leave },
+    { name: 'sheet of the tab bar', from: { 'layout/BottomTabBar.tsx': 2, 'layout/SectionSheet.tsx': 1 }, w: PHONE, n: 'a.tabbar-item[aria-haspopup]', open: press('a.tabbar-item[aria-haspopup]'), box: DIALOG, close: escape },
+    { name: 'stage of the wheel', n: '.u-brief button', open: async (p, i) => { await press('.u-brief button')(p, i); await p.page.waitForSelector(`.u-field[data-stage="${i + 1}"]`); }, box: '.u-field' },
+    { name: 'link past the wire', open: async ({ page }) => { await page.keyboard.press('Tab'); await page.locator('.u-skip').focus(); }, box: '.u-skip:focus-visible', close: leave },
+  ] },
+  { at: PATH.LIVE_MEMPOOL, list: [{ name: 'offline', open: ({ ctx }) => ctx.setOffline(true), box: '.degraded-banner' }] },
+  { at: PATH.MARKETS_THESIS, list: [
+    { name: 'note on the cycles', from: { 'pages/monero/MarketsThesisTab.tsx': 1 }, n: DRAWING, open: over(DRAWING, 0.4, 0.5), box: '[data-charttip]', close: off },
+  ] },
+  { at: PATH.LIVE_MARKETS, list: [
     { name: 'note on a candle', from: { 'pages/markets/CandleCanvas.tsx': 1 }, open: over('.cc-stage', 0.45, 0.45), box: '.cc-tip:not([hidden])', close: off },
     { name: 'note on a line', from: { 'pages/markets/charts.tsx': 4 }, n: '.mk-syncbox svg', open: over('.mk-syncbox svg', 0.62, 0.4), box: '.mk-syncbox:has(svg:hover) .mk-tip:not([hidden])', close: off },
   ] },
@@ -112,10 +123,8 @@ const OPENS = [
     { name: 'note on an event', from: { 'pages/markets/annotations.tsx': 2 }, w: WIDE, n: DOT, open: over(DOT), box: '.mk-ann-tip', also: '.mk-anns:not(.mk-anns-compact) .mk-ann-badge', close: off },
   ] },
   { at: PATH.LIVE_NETWORK, list: [
-    { name: 'sheet of the tab bar', from: { 'layout/BottomTabBar.tsx': 2, 'layout/SectionSheet.tsx': 1 }, w: PHONE, n: 'a.tabbar-item[aria-haspopup]', open: press('a.tabbar-item[aria-haspopup]'), box: DIALOG, close: escape },
     { name: 'note on a chart', from: { 'design/primitives.tsx': 2 }, n: DRAWING, open: over(DRAWING, 0.4, 0.5), box: '[data-charttip]', close: off },
   ] },
-  { at: PATH.LIVE_NETWORK, list: [{ name: 'offline', open: ({ ctx }) => ctx.setOffline(true), box: '.degraded-banner' }] },
   { at: PATH.LIVE_MEMPOOL, list: [
     { name: 'note on the field', from: { 'moneromempool/Field.tsx': 1 }, open: async ({ page }) => { await page.locator('[data-mm-field-open]').focus(); await page.keyboard.press('ArrowRight'); }, box: '.mm-tip:not([hidden])', close: leave },
     { name: 'block, with what is folded in it', box: '[data-mm-insp="block"]', close: press('[data-mm-insp] [data-mm-close]'),
@@ -129,14 +138,25 @@ const OPENS = [
     { name: 'note on a country', from: { 'pages/monero/legality/JurisdictionRow.tsx': 2 }, w: WIDE, n: '.lg-row', open: over('.lg-row'), box: '.lg-row:hover .lg-pop', close: off },
     { name: 'country', n: '.lg-row', open: press('.lg-row'), box: '.lg-item:has(> .lg-row[aria-expanded="true"])', close: press('.lg-row') },
   ] },
-  { at: PATH.FUTURE, list: [
-    { name: 'stage of the wheel', n: '.u-brief button', open: async (p, i) => { await press('.u-brief button')(p, i); await p.page.waitForSelector(`.u-field[data-stage="${i + 1}"]`); }, box: '.u-field' },
-    { name: 'link past the wire', open: async ({ page }) => { await page.keyboard.press('Tab'); await page.locator('.u-skip').focus(); }, box: '.u-skip:focus-visible', close: leave },
-  ] },
   { at: PATH.OPERATE_PEERS, list: [{ name: 'brief', from: { 'pages/future/EcoPopup.tsx': 1 }, n: 'button[aria-label^="Read our brief on"]', open: press('button[aria-label^="Read our brief on"]'), box: DIALOG, close: escape }] },
 ];
 /** Laid open where they stand, so §2 has them. */
 const UNFOLDED = { 'design/Disclosure.tsx': 1 };
+/** What opens on a page in a folder. Its opens.mjs is handed what is made above, and gives back groups like those of OPENS:
+    `at` is what follows the page's own address, `from` names the folder's own files, and what has no `open` is laid open
+    where it stands. */
+const OWN = [];
+for (const f of FOLDERS.filter((f) => existsSync(join(f.dir, 'opens.mjs')))) {
+  const { default: groups } = await import(pathToFileURL(join(f.dir, 'opens.mjs')).href);
+  for (const { at = '', before, list } of groups({ WIDE, PHONE, DIALOG, spot, off, leave, escape, press, over, aged })) OWN.push({
+    at: (f.at === '*' ? P.NOWHERE : f.at) + at, before,
+    list: list.map((o) => ({ ...o, from: Object.fromEntries(Object.entries(o.from ?? {}).map(([file, n]) => [`v7/${f.id}/${file}`, n])) })),
+  });
+}
+/** What is opened: an old page's own things only as long as that page stands. */
+const DUE = [...OPENS.filter(({ at, list }) => oldPage(at.replace('?range=1Y', ''), `§3: ${list.map((o) => o.name).join(', ')}`, R)), ...OWN].map((o) => ({ ...o, list: o.list.filter((x) => x.open) }));
+const SIMS = oldPage(PATH.LEARN_SIM, '§5: the simulators in motion, each at four moments, and what they write on a canvas', R);
+const PANELS = oldPage(PATH.LIVE_NETWORK, '§4: panels that fail', R);
 const OPENER = /<V6Modal\b|<ChartTip\b|<dialog\b|\spopover[\s=>]|role="(?:tooltip|menu|listbox)"|aria-haspopup=|aria-expanded=|className="[\w-]+-(?:tip|pop)"/g;
 const src = fileURLToPath(new URL('./src/', import.meta.url));
 const code = readdirSync(src, { recursive: true }).map((f) => f.replaceAll('\\', '/')).filter((f) => /\.(tsx?|css)$/.test(f)).map((f) => [f, readFileSync(src + f, 'utf8').replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, '')]);
@@ -161,7 +181,8 @@ const alone = async (browser, width, how, f) => {
   const p = await P.openContext(browser, width, how);
   try { return await f(p); } finally { await p.ctx.close(); }
 };
-const isSim = (a) => a.startsWith(`${PATH.LEARN_SIM}?`), pathOf = (a) => a.split('?')[0];
+/** An address with a query shows the page at its path, unless a folder is there for it alone. */
+const isSim = (a) => a.startsWith(`${PATH.LEARN_SIM}?`), pageOf = (a) => folderAt(a)?.id ?? a.split('?')[0];
 /** What the page itself says, each text with the class it has. */
 const said = (p) => p.page.evaluate(() => {
   const out = new Set(), walk = document.createTreeWalker(document.querySelector('main'), NodeFilter.SHOW_TEXT);
@@ -170,28 +191,30 @@ const said = (p) => p.page.evaluate(() => {
 });
 
 // §2, and from what it finds the rest: a page that names the node, the market or the network as its source is also
-// looked at when they stop, a page that says something else without them also so, and a simulator also in motion
-const live = new Map(), left = new Map();
-for (const a of ALL) if (!isSim(a)) left.set(pathOf(a), [...(left.get(pathOf(a)) ?? []), a]);
+// looked at when they stop, a page that says something else without them also so, and a simulator also in motion. A page
+// in a folder may name its source in its own way, so it is looked at when they stop as soon as it says something else without them
+const live = new Map(), left = new Map(), unnamed = new Set();
+for (const a of ALL) if (!isSim(a)) left.set(pageOf(a), [...(left.get(pageOf(a)) ?? []), a]);
 const kinds = new Map(), kindOf = (t) => `${t.at} ${t.fs.toFixed(1)} ${t.ink.map((v) => v.toFixed(2))}`;
 for (const width of P.WIDTHS) for (const at of ALL) job(at === PATH.FUTURE ? 20 : 3, `${width} ${at}`, async (browser, pages) => {
   const p = (pages[width] ??= await P.openContext(browser, width));
   try {
     await P.visit(p, BASE, at);
     const words = await said(p), fed = await p.page.evaluate(() => [...document.querySelectorAll('main [class*="prov"], main .mm-pv')].some((e) => /node|coingecko|network/i.test(e.textContent)));
-    await inEach(p, async (theme) => add('pages', width, theme, at, await P.measure(p)));
+    await inEach(p, async (theme) => add('pages', width, theme, at, { ...await P.measure(p), said: words.length }));
     if (fed) job(4, `${width} ${at}, the feeds stop`, stopped(width, at));
-    if (isSim(at)) { kinds.set(`${width} ${at}`, new Set(rows.filter((r) => r.width === width && r.at === at).flatMap((r) => r.texts.map((t) => `${r.theme} ${kindOf(t)}`)))); job(3, `${width} ${at}, in motion`, moving(width, at)); }
+    if (isSim(at)) { if (!SIMS) return; kinds.set(`${width} ${at}`, new Set(rows.filter((r) => r.width === width && r.at === at).flatMap((r) => r.texts.map((t) => `${r.theme} ${kindOf(t)}`)))); job(3, `${width} ${at}, in motion`, moving(width, at)); }
     else if (width === P.WIDTHS[0]) {
       live.set(at, new Set(words));
-      const path = left.get(pathOf(at));
-      if (path.every((a) => live.has(a))) job(4, `${pathOf(at)}, no feed answers`, never(path));
+      if (!fed && folderAt(at)) unnamed.add(at);
+      const path = left.get(pageOf(at));
+      if (path.every((a) => live.has(a))) job(4, `${pageOf(at)}, no feed answers`, never(path));
     }
   } catch (e) { delete pages[width]; await p.ctx.close(); throw e; }
 });
 
 // §3
-for (const width of P.WIDTHS) for (const { at, before, list } of OPENS) {
+for (const width of P.WIDTHS) for (const { at, before, list } of DUE) {
   const here = list.filter((o) => !o.w || o.w(width));
   if (here.length) job(9 + here.length, `${width} ${at}, what opens`, (browser) => alone(browser, width, {}, async (p) => {
     await before?.(p);
@@ -243,6 +266,7 @@ const never = (path, width = P.WIDTHS[0]) => async (browser) => {
     return true;
   })) {
     if (first) for (const w of P.WIDTHS.slice(1)) job(4, `${w} ${at}, no feed answered`, never([at], w));
+    if (first && unnamed.has(at)) for (const w of P.WIDTHS) job(4, `${w} ${at}, the feeds stop`, stopped(w, at));
     return;
   }
 };
@@ -256,7 +280,7 @@ for (const width of P.WIDTHS) {
     await P.stir(p);
     await inEach(p, async (theme) => add('no data', width, theme, `${PATH.LIVE_NETWORK}, the feeds are still asked`, await P.measure(p)), still);
   }));
-  job(3, `${width} panels that fail`, (browser) => alone(browser, width, {}, async (p) => {
+  if (PANELS) job(3, `${width} panels that fail`, (browser) => alone(browser, width, {}, async (p) => {
     await p.ctx.addInitScript(() => { window.__XMR_PANEL_THROW__ = Object.assign([], { includes: () => true }); });
     await P.visit(p, BASE, PATH.LIVE_NETWORK);
     await p.page.waitForSelector('main [role="alert"]');
@@ -264,21 +288,21 @@ for (const width of P.WIDTHS) {
   }));
   // the page's own part never comes. What is said then has one look, whatever the theme
   job(1, `${width} a page that fails`, (browser) => alone(browser, width, {}, async (p) => {
-    await p.ctx.route('**/assets/NetworkPage*.js', (route) => route.abort());
-    await p.page.goto(BASE + PATH.LIVE_NETWORK, { waitUntil: 'domcontentloaded' });
+    await p.ctx.route('**/assets/FuturePage*.js', (route) => route.abort());
+    await p.page.goto(BASE + PATH.FUTURE, { waitUntil: 'domcontentloaded' });
     await p.page.waitForSelector('#root > [role="alert"]');
     await p.page.evaluate(P.IN_PAGE);
-    add('no data', width, 'classic', `${PATH.LIVE_NETWORK}, it did not load`, await P.measure(p, '#root > [role="alert"]', true));
+    add('no data', width, 'classic', `${PATH.FUTURE}, it did not load`, await P.measure(p, '#root > [role="alert"]', true));
   }));
   // or it is on its way
   job(1, `${width} a page that is still loading`, (browser) => alone(browser, width, {}, async (p) => {
     await P.visit(p, BASE, PATH.HOME);
-    await p.ctx.route('**/assets/NetworkPage*.js', () => {});
-    await p.page.evaluate((to) => { history.pushState({}, '', to); dispatchEvent(new PopStateEvent('popstate')); }, PATH.LIVE_NETWORK);
+    await p.ctx.route('**/assets/FuturePage*.js', () => {});
+    await p.page.evaluate((to) => { history.pushState({}, '', to); dispatchEvent(new PopStateEvent('popstate')); }, PATH.FUTURE);
     await p.page.waitForSelector('main .route-loading');
     for (const theme of P.THEMES) {
       await p.page.evaluate((t) => window.__text.theme(t), theme);
-      add('no data', width, theme, `${PATH.LIVE_NETWORK}, it is still loading`, await P.measure(p, 'main .route-loading', true));
+      add('no data', width, theme, `${PATH.FUTURE}, it is still loading`, await P.measure(p, 'main .route-loading', true));
     }
   }));
 }
@@ -434,7 +458,7 @@ job(4, 'the measure and the inks', (browser) => alone(browser, 1440, {}, async (
 // It begins with the theme that the site has by itself: a click on the one that is on changes nothing, and proves nothing
 job(3, 'the flip on a phone', async (browser) => {
   const page = await newThemedPage(browser, { width: 390, height: 844 }, 'classic');
-  await page.goto(BASE + PATH.LIVE_MARKETS, { waitUntil: 'domcontentloaded' });
+  await page.goto(BASE + PATH.FUTURE, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('.panel');
   const sample = () => page.evaluate(() => {
     const cx = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
@@ -496,9 +520,9 @@ const judge = (part, ...least) => {
 
 console.log('engine:', engine);
 R.group('── §1 · nothing is left out ──────────────────────────────────');
-const none = P.unopened(), named = Object.assign({}, UNFOLDED, ...OPENS.flatMap((o) => o.list.map((x) => x.from)));
+const none = P.unopened(), named = Object.assign({}, UNFOLDED, ...[...OPENS, ...OWN].flatMap((o) => o.list.map((x) => x.from)));
 const places = Object.fromEntries(code.map(([f, text]) => [f, text.match(OPENER)?.length ?? 0]).filter(([f, n]) => n && f.endsWith('.tsx')));
-const other = [...new Set([...Object.keys(places), ...Object.keys(named)])].filter((f) => places[f] !== named[f]).map((f) => `${f}: ${places[f] ?? 0} places, and ${named[f] ?? 0} are known`);
+const other = [...new Set([...Object.keys(places), ...Object.keys(named)])].filter((f) => places[f] !== named[f]).map((f) => `${f}: ${places[f] ?? 0} places, and ${named[f] ?? 0} are known${f.startsWith('v7/') ? ` (they are named in ${f.split('/', 2).join('/')}/opens.mjs)` : ''}`);
 R.ok(!none.length, `every page that App.tsx knows is opened, by ${ALL.length} addresses`, some(none));
 R.ok(P.unopened(ALL.filter((a) => a !== PATH.ABOUT_TERMS)).join() === PATH.ABOUT_TERMS, 'and one that is on no list would be named here');
 R.ok(Object.keys(places).length >= 10 && !other.length, `each of the ${Object.values(places).reduce((a, b) => a + b)} places in ${Object.keys(places).length} files that open something is known to §3`, some(other));
@@ -513,33 +537,39 @@ for (const width of P.WIDTHS) for (const theme of P.THEMES) {
   const t = rows.filter((r) => r.part === 'pages' && r.width === width && r.theme === theme).flatMap((r) => r.texts);
   R.info(`${String(width).padStart(4)} px ${theme.padEnd(8)} · ${t.length} texts · under 12 px ${share(t.filter(P.small).length, t.length)} · too faint ${share(t.filter(P.faint).length, t.length)}`);
 }
-judge('pages', 13_000, 12_400);
-// a page that has gone empty still has the menu and the foot, as the one that is not there
+// on all pages together, or, as soon as a folder has taken the place of one, on those that none will take
+judge('pages', ...(ALL.some((at) => folderAt(at)) ? [3_900, 3_800] : [13_000, 12_400]));
+// a page that has gone empty still has the menu and the foot, as the one that is not there. And what a page itself says, the measure has to have found
 const pages = rows.filter((r) => r.part === 'pages'), bare = (r) => pages.find((b) => b.at === P.NOWHERE && b.width === r.width && b.theme === r.theme)?.texts.length ?? Infinity;
 const thin = pages.filter((r) => r.at !== P.NOWHERE && r.texts.length < bare(r) + 10).map((r) => `${r.width} ${r.theme} ${r.at}: ${r.texts.length} texts, and there ${bare(r)}`);
+const missed = pages.filter((r) => !(r.said > 5) || r.texts.length < r.said).map((r) => `${r.width} ${r.theme} ${r.at}: ${r.texts.length} texts, and it says ${r.said}`);
 const less = ALL.map((at) => [at, pages.filter((r) => r.at === at).length]).filter(([, n]) => n !== 6).map(([at, n]) => `${at}: ${n} looks`);
 R.ok(!less.length && !thin.length, `each of the ${ALL.length} addresses was looked at six times, and has more to show than the one that leads nowhere`, some([...less, ...thin]));
+R.ok(!missed.length, 'and each time at least as many texts were measured as the page itself says', some(missed));
 
 R.group('── §3 · what opens ───────────────────────────────────────────');
 judge('opened', 300);
 for (const width of P.WIDTHS) {
-  const due = OPENS.flatMap(({ at, list }) => list.filter((o) => !o.w || o.w(width)).map((o) => `${at} · ${o.name}`)), got = P.THEMES.map((th) => rows.filter((r) => r.part === 'opened' && r.width === width && r.theme === th && r.texts.length).map((r) => r.at));
+  const due = DUE.flatMap(({ at, list }) => list.filter((o) => !o.w || o.w(width)).map((o) => `${at} · ${o.name}`)), got = P.THEMES.map((th) => rows.filter((r) => r.part === 'opened' && r.width === width && r.theme === th && r.texts.length).map((r) => r.at));
   const missing = due.filter((d) => !got.every((g) => g.some((x) => x.startsWith(d))));
   R.ok(due.length > 9 && !missing.length, `${width} px · each of the ${due.length} was open in all three themes, with something to read`, some(missing));
 }
 
 R.group('── §4 · no data ──────────────────────────────────────────────');
 judge('no data', 1_000);
-const dead = (say) => new Set(rows.filter((r) => r.at.endsWith(say)).map((r) => r.at));
-R.ok(dead('the feeds stopped').size >= 7 && dead('no feed answered').size >= 8, `${dead('the feeds stopped').size} addresses whose feeds stopped, ${dead('no feed answered').size} that never had an answer`, some([...dead('the feeds stopped'), ...dead('no feed answered')]));
+const dead = (say) => new Set(rows.filter((r) => r.at.endsWith(`, ${say}`)).map((r) => r.at.slice(0, -say.length - 2)));
+/** The pages of today that live on a feed. The first seven name it as their source. */
+const FED = [PATH.HOME, PATH.LIVE_MEMPOOL, P.TXS[0], PATH.LIVE_MARKETS, PATH.LIVE_NETWORK, PATH.OPERATE_MINE, PATH.ABOUT_SOURCES, PATH.OPERATE_NODE, PATH.OPERATE_SUPERSTRESS, PATH.OPERATE_PEERS, `${PATH.FUTURE_PROTOCOL}?p=fcmp`];
+const silent = FED.filter((at) => !folderAt(at)).flatMap((at) => [FED.indexOf(at) < 7 && 'the feeds stopped', 'no feed answered'].filter((say) => say && !dead(say).has(at)).map((say) => `${at}, ${say}`));
+R.ok(!silent.length, `${dead('the feeds stopped').size} addresses whose feeds stopped, ${dead('no feed answered').size} that never had an answer, and among them each old page that lives on one`, some(silent));
 
 R.group('── §5 · the simulators in motion ─────────────────────────────');
-judge('in motion', 500);
-const sims = ALL.filter(isSim), moved = rows.filter((r) => r.part === 'in motion' && r.texts.length);
+if (SIMS) judge('in motion', 500);
+const sims = SIMS ? ALL.filter(isSim) : [], moved = rows.filter((r) => r.part === 'in motion' && r.texts.length);
 const mute = P.WIDTHS.flatMap((w) => sims.filter((a) => new Set(moved.filter((r) => r.width === w && r.at.startsWith(`${a},`)).map((r) => r.at)).size < MOMENTS).map((a) => `${w} ${a}`));
-R.ok(sims.length >= 20 && !mute.length, `each of the ${sims.length} was seen at ${MOMENTS} moments`, some(mute));
+if (SIMS) R.ok(sims.length >= 20 && !mute.length, `each of the ${sims.length} was seen at ${MOMENTS} moments`, some(mute));
 const drawn = rows.flatMap((r) => r.texts.filter((t) => t.kind === 'canvas'));
-R.ok(drawn.length >= 500 && !drawn.some(P.small), `${drawn.length} times a text on a canvas, the smallest ${Math.min(...drawn.map((t) => t.fs)).toFixed(2)} px as it stands on the screen`);
+R.ok((!SIMS || drawn.length >= 500) && !drawn.some(P.small), `${drawn.length} times a text on a canvas, the smallest ${Math.min(...drawn.map((t) => t.fs)).toFixed(2)} px as it stands on the screen`);
 
 R.group('── §6 · the cold boot ────────────────────────────────────────');
 judge('cold boot', 150);

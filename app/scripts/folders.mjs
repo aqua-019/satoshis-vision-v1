@@ -11,13 +11,41 @@ const V7 = join(dirname(dirname(fileURLToPath(import.meta.url))), "src/v7");
 /** Every id and its address, as ids.ts has them: one pair on a line. `*` is every address that the site does not know. */
 export const ADDRESS = Object.fromEntries([...readFileSync(join(V7, "ids.ts"), "utf8").matchAll(/^ {2}(\w+): "([^"]+)",$/gm)].map((m) => [m[1], m[2]]));
 
+/** The other addresses of a page, by its own: vercel.json hands out the page's static file there, too (/monero/overview, /learn/journey). */
+const ALSO = {};
+for (const { source, destination } of JSON.parse(readFileSync(join(V7, "../../../vercel.json"), "utf8")).rewrites)
+  if (destination.endsWith("/index.html") && !/[:(*]/.test(source)) (ALSO[destination.slice(0, -"/index.html".length)] ??= []).push(source);
+
 /** The static file of an address. One with a query has none. */
 const fileOf = (at) => (at === "*" ? "404.html" : at.includes("?") ? null : at === "/" ? "index.html" : `${at.slice(1)}/index.html`);
 
 /** Those that are there. */
 export const FOLDERS = Object.entries(ADDRESS)
   .filter(([id]) => existsSync(join(V7, id, "page.tsx")))
-  .map(([id, at]) => ({ id, at, dir: join(V7, id), file: fileOf(at) }));
+  .map(([id, at]) => ({ id, at, also: ALSO[at] ?? [], dir: join(V7, id), file: fileOf(at) }));
+
+/**
+ * What the router has to know, address → id. An address with a query whose folder is not there yet is in
+ * it, too, with no id: its old page stands, and the folder at the path must not take it.
+ */
+export const PLACES = Object.fromEntries([
+  ...Object.entries(ADDRESS)
+    .map(([id, at]) => [at, FOLDERS.some((f) => f.id === id) ? id : ""])
+    .filter(([at, id]) => id || FOLDERS.some((f) => at.startsWith(`${f.at}?`))),
+  ...FOLDERS.flatMap((f) => f.also.map((at) => [at, f.id])),
+]);
 
 /** The page in a folder that stands at an address, if there is one. */
-export const folderAt = (at) => FOLDERS.find((f) => f.at === at);
+export const folderAt = (at) => FOLDERS.find((f) => f.at === at || f.also.includes(at));
+
+/**
+ * Does the old page still stand at an address? What a shared gate asks of the content of an old page, it
+ * asks only then. Where a folder has taken its place, the report names what was left out (`what`), and what
+ * of it still applies is asked by that page's own gate, verify-p-<name>.mjs. The last handoff of V7 takes
+ * the old pages away, and these questions with them.
+ */
+export const oldPage = (at, what, R) => {
+  const f = folderAt(at);
+  if (f) (R?.skip ?? ((label, why) => console.log(`  ⏭  ${label} — SKIPPED: ${why}`)))(what, `src/v7/${f.id} stands at ${at} now`);
+  return !f;
+};

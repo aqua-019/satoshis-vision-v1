@@ -5,9 +5,8 @@
  * The facts are one JSON file in the public repository aqua-019/irishupdates. A daily task writes it,
  * and no person reads it before a visitor does (ledger R-13): `checkUpdates` is what stands between
  * the two. It is `scripts/check-core.mjs` of that repository at commit
- * 0eac173dc1d005e9585b2ac1f1fdbbbd5e0d8d5c, with the same shape, limits, patterns, hosts, accounts and
- * rules (XMRIRISH-20261225-53). `versions`, `sizes` and four of the accounts came here first
- * (XMRIRISH-20261226-56). This copy is the one that counts here. Only data is ever read from there,
+ * 83c5fe823444af0bd935101c75600ee324f130ad, with the same shape, limits, patterns, hosts, accounts and
+ * rules (XMRIRISH-20261226-70). This copy is the one that counts here. Only data is ever read from there,
  * never code, so a rule that changes there changes here only by hand.
  *
  * A problem says where it is and which rule it breaks, never what the file has there: no host, no
@@ -125,6 +124,27 @@ function isMoment(text) {
 const isDay = (v) => typeof v === 'string' && RE.day.test(v) && isMoment(`${v}T00:00:00.000Z`);
 const isTime = (v) => typeof v === 'string' && RE.time.test(v) && isMoment(v.replace('Z', '.000Z'));
 
+/* A link leads to a page to read, never to a file to save. At the hosts where anybody can leave a file only
+   these pages count. Elsewhere the name at the end of the address decides. */
+const PAGES = {
+  'github.com': /^\/[\w-]+(?:\/[\w.-]+(?:\/(?:issues|pulls|discussions|milestones|releases|tags|(?:issues|pull|discussions|milestone)\/\d+|commit\/[0-9a-f]{7,40}|releases\/(?:latest|tag\/[\w.+-]+)|(?:blob|tree)\/[\w.+/-]+))?)?\/?$/,
+  'gist.github.com': /^\/[\w-]+(?:\/[0-9a-f]{20,40})?\/?$/,
+  'repo.getmonero.org': /^\/[\w.-]+\/[\w.-]+(?:\/-\/(?:merge_requests|issues)\/\d+)?\/?$/,
+};
+const TO_READ = /\.(?:html?|md|pdf|txt)$/i;
+const ENDING = /\.(?=[a-z\d]{1,12}$)\d*[a-z][a-z\d]*$/i; // with a letter in it: 0.18.5.1 has none
+const PAPER = /^\d{4}\.\d{4,5}(?:v\d+)?$/; // 2612.13694v1 is a paper
+
+/** The address `u`, at a host on the list, leads to a page. */
+function leadsToAPage(u) {
+  let path;
+  try { path = decodeURIComponent(u.pathname); } catch (_) { return false; }
+  const page = PAGES[u.hostname];
+  if (page) return page.test(path) && (!u.search || (u.hostname === 'gist.github.com' && /^\?permalink_comment_id=\d+$/.test(u.search)));
+  const name = path.split('/').filter(Boolean).at(-1) ?? '';
+  return !ENDING.test(name) || TO_READ.test(name) || PAPER.test(name);
+}
+
 /** What is wrong with a link, or ''. */
 function linkProblem(v) {
   if (typeof v !== 'string') return 'is not a link';
@@ -135,6 +155,7 @@ function linkProblem(v) {
   if (!HOSTS.includes(u.hostname)) return 'goes to a host that is not on the list';
   if (!v.startsWith(`https://${u.hostname}/`)) return 'is not written plainly';
   if (/^(?:gist\.)?github\.com$/.test(u.hostname) && !ACCOUNTS.includes(u.pathname.split('/')[1])) return 'goes to a GitHub account that is not on the list';
+  if (!leadsToAPage(u)) return 'leads to a file and not to a page';
   return '';
 }
 
@@ -270,9 +291,14 @@ function checkUpdates(d, { now = Date.now(), bytes = 0, newerThan = '', previous
   });
   for (const [name, words] of Object.entries(d.drawings ?? {})) twice(`drawings.${name}`, words.map((x) => plain(x.text)));
   twice('curveText.names', (d.curveText?.names ?? []).map(plain));
+  const dayOfCheck = d.checkedAt.slice(0, 10);
   twice('versions', versions.map((x) => x.id));
-  versions.forEach((x, i) => bad(!RE.version.test(x.value), `versions[${i}].value is not a version like 0.18.5.5`));
+  versions.forEach((x, i) => {
+    bad(!RE.version.test(x.value), `versions[${i}].value is not a version like 0.18.5.5`);
+    bad(x.on > dayOfCheck, `versions[${i}].on is after the check`);
+  });
   bad(sizes && sizes.pruned >= sizes.full, 'sizes.pruned is not smaller than sizes.full');
+  bad(sizes && sizes.on > dayOfCheck, 'sizes.on is after the check');
 
   const inOrder = (name, days) => bad(days.some((on, i) => i > 0 && on < days[i - 1]), `${name} is not in order of time`);
   for (const name of ['story', 'outside']) inOrder(name, d[name].map((x) => x.on));
@@ -375,7 +401,7 @@ function upgradePart(answer, part) {
 module.exports = {
   FACTS_MAX_BYTES,
   FACT_PARTS,
-  TABLES: [SCHEMA, FACTS_MAX_BYTES, HOSTS, ACCOUNTS, SHAPE, RE], // for the test
+  TABLES: [SCHEMA, FACTS_MAX_BYTES, HOSTS, ACCOUNTS, SHAPE, RE, PAGES, TO_READ, ENDING, PAPER], // for the test
   UPGRADE_KEY,
   checkUpdates,
   isDay,
