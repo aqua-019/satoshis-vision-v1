@@ -59,7 +59,7 @@ export default function Seraphis() {
           {[
             `Today the ring says it: one of these ${RING}. A full-chain proof says it for every coin there is.`,
             "Each coin leaves a mark when it is spent, the same one every time. A second mark is refused.",
-            "As much goes in as comes out, and nothing lies below zero. No amount is shown.",
+            "As much goes in as comes out, and no amount is shown. That none lies below zero has a proof of its own, today as well.",
           ].map((says, i) => <div key={says}><b>{QUESTIONS[i]}</b><p>{says}</p></div>)}
         </div>
       </Part>

@@ -54,7 +54,7 @@ export default function Jamtis() {
       </Part>
       <Part
         title={n ? <>{nf(n)} <em>{n === 1 ? "character" : "characters"}</em></> : <>What an address <em>is made of</em></>}
-        text={<>{n ? "One grain for each. " : ""}{now(facts)} <a href={`${R.FUTURE_PROTOCOL}?p=jamtis`}>Change one character and see what happens →</a></>}
+        text={<>{n ? "One grain for each. " : ""}{now(facts)} <a href={`${R.FUTURE_PROTOCOL}?p=jamtis`}>What the checksum is for →</a></>}
       >
         {n ? <Characters of={of} parts={parts.length} /> : null}
         {n ? (

@@ -26,20 +26,26 @@ export async function sameScene({ mock, load }, page, steps, { data, n = 8 } = {
   const theirs = await mock.evaluate(([sums, page, buttons]) => {
     App.go(page);
     const A = App.cur, press = (t) => t && [...A.root.querySelectorAll('.dock button')].find((b) => b.textContent === t).click();
-    const looks = buttons.map((t) => { press(t); const { a, ...look } = A.state(8); return { ...look, a: [...a], card: ['.dcard b', '.dcard p', '.dcard .num'].map((q) => A.root.querySelector(q).textContent) }; });
+    const looks = buttons.map((t) => { press(t); const { a, ...look } = A.state(8); return { ...look, a: [...a], card: ['.dcard b', '.dcard p', '.dcard .num'].map((q) => A.root.querySelector(q).textContent), names: [...A.root.querySelectorAll('.lab')].map((e) => e.textContent) }; });
     return { sums: (0, eval)(`(${sums})`)(A.G), cap: A.cap, still: A.still ?? 8, looks };
   }, [String(sums), page, steps.map(([button]) => button)]);
   const v = { t: scene.still, w: 1440, h: 900, scroll: 0, moving: false, project: () => null }, a = new Float32Array(64), mine = sums(G);
   const other = [...new Set([...Object.keys(mine), ...Object.keys(theirs.sums)])].filter((k) => !near(mine[k], theirs.sums[k])).map((k) => `points of kind ${k}: ${mine[k]?.[0] ?? 0} and ${theirs.sums[k]?.[0] ?? 0} there`);
   steps.forEach(([button, set], i) => {
-    const look = scene.state(v, a, set, data), { a: b, card, ...due } = theirs.looks[i];
+    const look = scene.state(v, a, set, data), { a: b, card, names, ...due } = theirs.looks[i];
     if (!near(due, look) || !near([...a].slice(0, n), b.slice(0, n))) other.push(`after “${button || 'nothing'}”: ${JSON.stringify([look, [...a].slice(0, n)])} and there ${JSON.stringify([due, b.slice(0, n)])}`);
   });
-  return { points: G.n, other, cards: theirs.looks.map((l) => l.card), scene };
+  return { points: G.n, other, cards: theirs.looks.map((l) => l.card.join(' | ')), names: theirs.looks.map((l) => l.names), scene };
 }
 
-/** What the page tells the shader with each picture: the numbers of the scene, and the second. For `before` of open(). */
+/**
+ * For `before` of open(): what the page tells the shader with each picture, the numbers of the scene and the second. And what
+ * a reader finds on it: the card, piece by piece as in the mockup, and the names over the picture, from the left to the right.
+ */
 export const listen = (page) => page.addInitScript(() => {
+  const middle = (e) => { const { left, right } = e.getBoundingClientRect(); return left + right; };
+  window.__card = () => ['.dcard b', '.dcard p', '.dcard .num'].map((q) => document.querySelector(q)?.textContent).join(' | ');
+  window.__names = () => [...document.querySelectorAll('.stage .lab[data-on]')].sort((a, b) => middle(a) - middle(b)).map((e) => e.textContent).join(' | ');
   const { uniform1fv } = WebGL2RenderingContext.prototype, all = window.__told = [];
   WebGL2RenderingContext.prototype.uniform1fv = function (at, a, ...rest) { if (a.length === 64) all.push([performance.now(), ...a]); return uniform1fv.call(this, at, a, ...rest); };
 });
@@ -76,7 +82,7 @@ export default async function check({ R, open, load, mock, until, ready }) {
   const same = await sameScene({ mock, load }, 'seraphissim', ['', 'Change the first part', 'Today: one piece', 'Change the first part'].map((b, i) => [b, E.picture(states[i])]));
   await mock.evaluate(() => [...App.pages.seraphissim.root.querySelectorAll('.dock button')].find((b) => b.textContent === 'Seraphis: three parts').click());
   R.ok(!same.other.length && same.points > 200_000, `the ${same.points} points of its scene, the camera, the light and the numbers for the shader are the mockup's in each of the four states`, same.other.slice(0, 3).join('\n     '));
-  const said = states.map((e) => Object.values(E.card(e, 'Off the path to the fork')).join(' | ')), due = same.cards.map((c) => c.join(' | '));
+  const said = states.map((e) => Object.values(E.card(e, 'Off the path to the fork')).join(' | ')), due = same.cards;
   R.ok(said.join('\n') === due.join('\n') && /^One part changed/.test(said[1]) && / 1 of 16 · off the path/.test(said[0]), 'the card says what the mockup says in each of them', said.map((s, i) => (s === due[i] ? '' : `${s} — and there ${due[i]}`)).filter(Boolean).join('\n     '));
 
   // the picture: 60 frames in a second, one of them running, then the four seconds, then a second more
@@ -108,14 +114,14 @@ export default async function check({ R, open, load, mock, until, ready }) {
   R.ok(E.STILL_S === 4 && run.every(Boolean), 'the one piece stands still for four seconds after the last press. Each press is read out once, and that it runs again is not', run.join(', '));
   await page.context().close();
 
-  // the questions stand over the wheels, and there are none over the one piece
-  const live = await open({ pace: 100 }), over = (n) => until(live.waitForFunction((n) => document.querySelectorAll('.stage .lab[data-on]').length === n, n, { timeout: 20_000 }));
+  // on the page: the card, and the questions over the wheels with what answers each, but none over the one piece
+  const live = await open({ pace: 100, before: listen }), off = [], shows = due.map((card, i) => [card, i < 2 ? same.names[i].join(' | ') : '']);
   await live.waitForSelector('.stage canvas.on', { timeout: 60_000 });
-  const first = await over(3);
-  await live.getByRole('button', { name: 'Today: one piece' }).click();
-  const none = await over(0);
-  await live.getByRole('button', { name: 'Seraphis: three parts' }).click();
-  R.ok(first && none && await over(3), 'the three questions stand over the three wheels, and go while it is one piece');
+  for (const [button, i] of [[null, 0], ['Change the first part', 1], ['Change the first part', 0], ['Today: one piece', 2], ['Change the first part', 3], ['Seraphis: three parts', 0]]) {
+    if (button) await live.getByRole('button', { name: button }).click();
+    if (!await until(live.waitForFunction(([card, names]) => window.__card() === card && window.__names() === names, shows[i], { timeout: 20_000 }))) off.push(`after “${button ?? 'nothing'}”: ${await live.evaluate(() => `${window.__card()} · ${window.__names()}`)} — and there ${shows[i].join(' · ')}`);
+  }
+  R.ok(!off.length && same.names[0].length === 3 && same.names[0][0] !== same.names[1][0], 'on the page the card says the same, and over the three wheels stand the three questions, each with what answers it. They change with the first part, and go while it is one piece', off.join('\n     '));
   await live.context().close();
 
   // other facts, and none

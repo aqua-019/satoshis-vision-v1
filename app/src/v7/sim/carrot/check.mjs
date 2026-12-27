@@ -1,6 +1,6 @@
 /** What only The keyhole has to hold. verify-p-sim.mjs calls it, after what it asks of every simulator. */
 import { readFileSync } from 'node:fs';
-import { picksInTable, sameCards, sameKeys } from '../jamtis/check.mjs';
+import { apart, picksInTable, sameCards, sameKeys } from '../jamtis/check.mjs';
 import { MOCK, OTHER, emptyFacts, holds, listen, noFacts, oldWords, otherFacts, sameScene, textOf } from '../seraphis/check.mjs';
 
 export { mockFacts as feeds } from '../seraphis/check.mjs';
@@ -20,7 +20,7 @@ export default async function check(gate) {
   const data = JSON.parse(readFileSync(new URL('mockup.json', import.meta.url), 'utf8'))['sim-carrot'];
   const scene = await sameScene(gate, 'carrotsim', names.map((name, i) => [name, { lv: i, at: i }]), { data, n: 2 });
   const heaps = await mock.evaluate((first) => {
-    const A = App.cur;
+    const A = App.pages.carrotsim;
     [...A.root.querySelectorAll('.dock button')].find((b) => b.textContent === first).click();
     return A.C.map((all) => [all.reduce((sum, [x]) => sum + x, 0) / all.length, -150, Math.max(...all.map(([, z]) => z)) + 34]);
   }, names[1]);
@@ -37,12 +37,13 @@ export default async function check(gate) {
   });
   R.ok(!wrong.length, 'with one key or with eight, each opens the wall further than the one before it and has one tooth more, and a heap of coins has its name, where the mockup has it, when it is lit', `with ${wrong.join(', ')}: ${JSON.stringify(show(wrong[0] ?? 4))} · there ${JSON.stringify(heaps)}`);
 
-  const bad = await picksInTable(gate, their, 1);
-  R.ok(!bad.length, 'a key can be picked in the table as well, by its name with the keyboard and by touch anywhere in its row, and that is read out once', bad.join('\n     '));
+  const { bad, tables } = await picksInTable(gate, their, scene.cards, 1), odd = tables.map((t) => apart(t, same.table));
+  R.ok(!odd.flat().length && odd.length === 2, 'on the page, at 1,440 and 390 px, the table has the dots and the words of the mockup', odd.map((o) => o.join(' · ')).join('\n     '));
+  R.ok(!bad.length, 'a key can be picked in the table as well, by its name with the keyboard and by touch anywhere in its row. The card says what the mockup says for it, and that is read out once', bad.join('\n     '));
 
   // the picture hears of the key, and the names come and go with the coins
   const live = await open({ pace: 60, before: listen }), over = (due, says) => until(live.waitForFunction(([due, lv]) => {
-    return [...document.querySelectorAll('.stage .lab[data-on]')].map((e) => e.textContent).join() === due.join() && Math.abs(window.__told.at(-1)[1] - lv) < 0.05 && Math.abs(window.__told.at(-1)[3] - lv) < 0.05;
+    return window.__names() === due.join(' | ') && Math.abs(window.__told.at(-1)[1] - lv) < 0.05 && Math.abs(window.__told.at(-1)[3] - lv) < 0.05;
   }, [due, says], { timeout: 30_000 }));
   await live.waitForSelector('.stage canvas.on', { timeout: 60_000 });
   const run = [await over(['came in'], 1)];

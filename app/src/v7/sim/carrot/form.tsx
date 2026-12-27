@@ -36,7 +36,7 @@ export default function Carrot() {
     >
       <Part
         title={<>{n ? big(count(n, "key")) : "More than one key"}, <em>one wallet</em></>} side={<State of={facts} />}
-        text={<>Today’s view key shows what came in and nothing that went out, so nobody can prove a balance with it. That is what {n > 1 ? "these levels" : "the levels of Carrot"} were made for.</>}
+        text={<>Today’s view key shows what came in, your change too, and nothing that went out, so nobody can prove a balance with it. That is what {n > 1 ? "these levels" : "the levels of Carrot"} were made for.</>}
       >
         <KeyTable keys={keys} at={at} pick={pick} table={TABLE} />
       </Part>
