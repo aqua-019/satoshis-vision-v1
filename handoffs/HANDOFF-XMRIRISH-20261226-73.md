@@ -159,10 +159,19 @@ Then, with the built site served as `verify-site.mjs` says, these one after the 
 STATUS: in progress
 MODEL: the lead for the code, the gates and the pictures; `design-reviewer` and `director-quality` as judges, each on the model pinned for its seat in CLAUDE.md's lineup.
 EFFORT: the two seats as pinned. For the lead `printenv CLAUDE_EFFORT` prints `max`.
-GATE-TALLY: to follow
-REVIEW: to follow
+GATE-TALLY: to follow, after the last merge
+REVIEW: two rounds, the two judges in a fresh context each time, and neither wrote any of it. `director-quality` for the rules, the numbers, the checks and the list of D, `design-reviewer` for the look and the use. Nothing was dismissed, and nothing came back.
+- `design-reviewer`, round 1, on `09b6187`: REQUEST CHANGES, no High, 3 Medium (it called one of them a blocker), 5 Low. The three: "The orange one was right" over a picture with nothing orange in it but the hound · on the still "where the coin went" hung over no way · there "and it is marked" with nothing marked. Repaired in `b32df65`.
+- `director-quality`, round 1, on `09b6187`: FAIL, no High, 6 Medium, 12 Low. Three were sentences: "that is all that a guesser has" · "What you do after that it can't see" · the same "and it is marked". Three were lines of the checks that held less than they say: that nothing gives the real bird away looked only at the stage · the run was compared on one trail alone · "no figure is typed" looked only for whole sentences. Repaired in `f7ac107`.
+- `director-quality`, round 2, only on what had changed: REQUEST CHANGES, no High, 1 Medium, 3 Low. The band of light on the still, and what the scene says of its last picture, were each checked against the function that draws them. Repaired: the check takes the way of the coin from the mockup now.
+- `design-reviewer`, round 2, only on what had changed: REQUEST CHANGES, no High, 1 Medium, 2 Low. "One of them was right" while the orange way ran in plain view at the left, at the bottom, or between the buttons of a phone. Repaired: any piece of the way 20 px inside the picture counts now, and the check measures with the page's own boxes how much of the way is free.
+- **The last two repairs came after the last round,** and section 4 allows no third. They are `c5380f0`: one line of `bloodhound/scene.ts` and two of `bloodhound/check.mjs`. The gate, the planted faults and my own look at the examples of the review are all that confirms them.
 SCENARIO-STATUS: none, normal mode
-LOOP LOG: to follow
+LOOP LOG:
+- Design round 1 of 2 · REQUEST CHANGES · High 0, Medium 3, Low 5 · `bloodhound/form.tsx`: orange-one-with-nothing-orange, label-over-no-way-on-the-still, marked-with-nothing-marked · Low: NOTES 1, 4, 6, 7 and 8
+- Quality round 1 of 2 · FAIL · High 0, Medium 6, Low 12 · `fcmp/form.tsx`: all-that-a-guesser-has · `bloodhound/form.tsx`: can't-see-what-comes-after, marked-with-nothing-marked · `fcmp/check.mjs`: looks-only-at-the-stage, looks-only-for-whole-sentences · `bloodhound/check.mjs`: run-compared-on-one-trail · Low: NOTES 5, 9, 10 and 11, and three gaps in this section, closed
+- Quality round 2 of 2 · REQUEST CHANGES · High 0, Medium 1, Low 3 · `bloodhound/check.mjs`: checked-against-its-own-function · Low: NOTES 2 and 9
+- Design round 2 of 2 · REQUEST CHANGES · High 0, Medium 1, Low 2 · `bloodhound/scene.ts`: one-of-them-with-the-orange-way-in-view · Low: NOTES 2 and 3
 
 *Base: `c5afca0383670d8092d6c7b5215db3300c5ce8c8`, the head of the branch of -68 when this one began. to follow*
 
@@ -278,12 +287,38 @@ Not in the table, because they say nothing of their own: the headings of the pan
 
 DECISIONS: none in this session.
 LEDGER-LINE: none.
-INFERRED: to follow
-SCOPE SWEEP: to follow
-DISCLOSED: to follow
+INFERRED: 0 of 4 corrected so far; the handoff leaves these open.
+- **The seeds come in no order on the page.** Section 5 wants the mockup's numbers with the mockup's seeds, and that nothing gives the real bird away. With seeds that count on by one the second is not so. The sums give the mockup's numbers, and the page takes the seeds from a list without order.
+- **"Within a third"** is 42 to 83 of a thousand taps. **"About equally often"** is 35 to 90 of a thousand runs for each way at each payment, where 62.5 is even.
+- **How many coins there are** stands in the facts as a note, "more than 150 million", and not as a number. The page reads the number out of it. From a note without one, with two or with a range it reads none, and shows a dash.
+- **What the facts say of the state and the date** stands in two places, the protocols and the fork. The one that was looked up last counts.
+SCOPE SWEEP: the two folders and this file. No line of a shared gate, nothing in `src/stage`, `frame.css`, `ids.ts`, `standing.ts`, `src/nav`, `src/layout`, the site's stylesheets, `protocol-meta.ts`, the old simulators or `api/`. No package was added.
+DISCLOSED:
+- **The work began on the branch of -68,** before that was in `v7`, as section 2 allows. The branch was pushed as a backup several times before the last gates had run, as section 4 allows.
+- **The last two repairs were seen by no fresh pair of eyes** (REVIEW).
+- **`bloodhound/check.mjs` takes the comparison with the mockup from `fcmp/check.mjs`.** Whoever takes the one folder away has to move it.
+- **One planted fault stayed in a throwaway copy** after its run, and the next one was judged on top of it. It was seen because two lines were red and not one. The copy was put right, and that fault planted again.
+- **One browser beside the container's own** was loaded into the scratch folder: 148.0.7778.96, which CI has.
 PR: to follow
 LOG-LINE: to follow
-NOTES: to follow
+NOTES: for L2. 1 is a question, 2 to 9 are what the reviews called Low and nobody repaired, the rest was seen on the way.
+
+1. **May the camera of Bloodhound follow the hound further?** As in the mockup it goes with it 0.62 of the way, and to the sides no further than 330. So at the end of 1,000 runs the hound is outside the picture in 405 at 1,440 px, in 396 at 1,760 and in 741 at 390, while the card says "It stands in the snow." or, on an open ledger, "There it is." If the camera followed the whole way it would be none at all three. Section 4 wants the camera one to one, so it stayed.
+2. Bloodhound: what the card says at the end of a run fits the window in which it ran. Who makes the window much narrower after it, or turns the phone, can read "The orange one was right" with nothing orange in the picture, or the other way round. The camera's slow swing can do the same with a way that touches the edge.
+3. Bloodhound: where the picture stands still, and motion is allowed again while the page is open, the card says "One of them was right" with the orange way in plain view.
+4. Bloodhound: "Counted from the left" counts ways that end left of the picture as well.
+5. Bloodhound: with reduced motion the card never says "It has the scent.", for nothing runs.
+6. Murmuration, where the picture stands still, in the whole flock: after `Show me` the card says "This one." and nothing is shown.
+7. Murmuration: `Another payment` before a guess, or in the flock, changes nothing that can be seen. It is only read out.
+8. Murmuration: the one orange grain in the large drawing is faint, and at 390 px hard to find.
+9. What the two `check.mjs` would not notice: the words "this one" at the bird beside · the way of the coin named in the card before it is marked · `Show me` counted as a try · a light in the flock that goes out after 12 seconds and not after 1.8 · a wrong number in a sentence of the card, such as "15 paid" · a link to the front of the repository and not to its table · six clusters of the same size · something read out twice (it is once, measured by hand) · the card of an open ledger after a run that ends outside the picture, and after `Show the way` has taken the light away · a drawing below the stage that gives the real bird away by its colours and not in the page. And `fcmp/check.mjs` ends with an error, not with a red line, should the facts lose the entry `size-next`.
+10. The number of coins is read out of a note in the facts, "more than 150 million". From "no more than 160 million" the page would make "more than 160 million". Today's note is read rightly.
+11. "Today: a ring of 16" is typed in Murmuration. It turns wrong on the day of the fork.
+12. **The palette finds the two by their old names only,** "FCMP++" and "Privacy Attacks", because it reads `protocol-meta.ts`. That is so for every simulator with a new name.
+13. `/future/protocol?p=fcmp` still has "Proof size ~3-4 KB" and "Verify ~35 ms", typed, beside the 7.6 kB and 37 ms of the facts. `?p=ringct` gives today's payment two sizes, 1.5 KB and 1.8 KB.
+14. **The first load of `?p=fcmp` is a little over the bare 110,000 bytes,** within the room that the gate gives for each folder of a page and of a simulator. The shared scripts grow with the simulators that come: `geo.ts` took up to 499 bytes more with these two.
+15. At 390 px the band "DEGRADED" covers the first line of the title. That is the frame's, on every page with a stage. And the front edge of the snowfield can be seen there, as in the mockup. Both are for 7.1.
+16. `verify-p-sim` reads where the things in the picture are right after a press on a phone. In a scene that moves fast it could tap beside one. It did not here.
 
 ## 8 · FEEDBACK (L2 to L3, read first)
 
