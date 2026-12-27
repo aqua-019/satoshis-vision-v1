@@ -5,7 +5,8 @@ import { Frame, Label, useStill } from "../frame";
 import { card, sees } from "../jamtis/keys";
 import { KeyTable, Which, useKeys } from "../jamtis/table";
 import { Part } from "../parts";
-import { Figures, State, now } from "../seraphis/now";
+import { Figures } from "../seraphis/figures";
+import { State, now } from "../seraphis/now";
 import { big, count } from "../seraphis/words";
 import { TABLE } from "./table";
 

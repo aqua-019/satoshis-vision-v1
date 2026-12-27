@@ -5,7 +5,8 @@ import { Frame, Label, useStill } from "../frame";
 import { Btn, Choice, Part, Source } from "../parts";
 import { FIRST, QUESTIONS, RING, STILL_S, card, change, choose, picture } from "./engine";
 import { clsag } from "./facts";
-import { Figures, State, now, useProtocol } from "./now";
+import { Figures } from "./figures";
+import { State, now, useProtocol } from "./now";
 
 import.meta.glob("./stills/index.ts", { eager: true });
 
