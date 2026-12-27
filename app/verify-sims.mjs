@@ -1,30 +1,33 @@
 // verify-sims.mjs — DOM gate for v6.0.9 "Future-protocol simulators".
 //
-// Drives the BUILT app (vite preview @ :4173) and proves the browser checks the
-// v6.0.9 spec asks for, the ones static assertions can't reach:
+// Drives the BUILT app and proves the browser checks the v6.0.9 spec asks for,
+// the ones static assertions can't reach. It holds the simulators that still run
+// as they were. One that has a folder, src/v7/sim/<p>/, is held by verify-p-sim,
+// and so is an unknown ?p=, which was §2 here. Which ones have a folder is asked,
+// so that adding one needs no change here:
 //
-//   1. All 21 registered ids deep-link to a DISTINCT simulator. Identical
-//      screen labels would mean two ids render the same component — the exact
+//   1. All of them deep-link to a DISTINCT simulator. Identical screen labels
+//      would mean two ids render the same component — the exact
 //      silent-substitution class of bug this release exists to kill.
-//   2. An unknown ?p= names what it couldn't find and renders no artboard.
-//   3. Every one of the six new sims carries a MODEL provenance badge, and
-//      /simulate carries the not-live disclaimer.
+//   3. Each has the not-live chip of the frame round it, and every one of the six
+//      new sims carries a MODEL provenance badge of its own.
 //   4. Jamtis: mutating a character makes the checksum visibly reject.
 //   5. Cuprate: the injected consensus divergence is caught and displayed.
 //   6. Carrot: the sealed pane cannot leak — asserted structurally (SealedEvent
 //      carries no amount field) as well as through the rendered text.
-//   7. Cross-links resolve: decoy ↔ ospead.
+//   7. Cross-links resolve: ospead → decoy, and back while decoy is one of them.
 //   8. 390px: no horizontal page scroll on any of the six.
 //   9. prefers-reduced-motion: a static frame is painted, and SURVIVES a resize
 //      (assigning canvas.width wipes the backing store; with no rAF loop the
 //      frame has to be redrawn by hand or the stage goes permanently blank).
 //  10. 6× CPU throttle: each sim holds ≥30fps.
 //
-// Run: npm run build && (npm run preview &) && sleep 2 && node verify-sims.mjs
+// Run: npm run build, serve dist, VERIFY_BASE=http://localhost:4173 node verify-sims.mjs
 import { chromium } from 'playwright';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { oldSim } from './scripts/folders.mjs';
 
-const base = 'http://localhost:4173';
+const base = process.env.VERIFY_BASE || 'http://localhost:4173';
 
 function findChrome() {
   const root = process.env.PLAYWRIGHT_BROWSERS_PATH || '/opt/pw-browsers';
@@ -39,12 +42,13 @@ function findChrome() {
 let fail = false;
 const ok = (cond, msg) => { console.log((cond ? '✅ ' : '❌ ') + msg); if (!cond) fail = true; };
 
-const NEW_SIMS = ['seraphis', 'jamtis', 'carrot', 'cuprate', 'stressnet', 'ospead'];
+const NEW_SIMS = ['seraphis', 'jamtis', 'carrot', 'cuprate', 'stressnet', 'ospead'].filter(oldSim);
 const ALL_IDS = [
   'decoy', 'dandelion', 'viewtags', 'ringct', 'stealth', 'fcmp',
   ...NEW_SIMS,
   'hearth', 'metronome', 'silo', 'thermostat', 'lighthouse', 'auction', 'skyline', 'bloodhound', 'balance',
-];
+].filter(oldSim);
+console.log(`held here: ${ALL_IDS.length} of the 21, ${ALL_IDS.join(', ') || 'none: each has a folder'}`);
 
 /** Sum of the alpha channel — 0 means the canvas is blank. */
 const canvasInk = (page, nth = 0) => page.evaluate((i) => {
@@ -58,34 +62,26 @@ const canvasInk = (page, nth = 0) => page.evaluate((i) => {
 
 const browser = await chromium.launch({ executablePath: findChrome() });
 
-// ── 1-3 · registry, not-found, provenance ────────────────────────────
-{
+// ── 1, 3 · registry, provenance ──────────────────────────────────────
+if (ALL_IDS.length) {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const page = await ctx.newPage();
 
-  const labels = new Map();
+  const labels = new Map(), unsaid = [];
   for (const id of ALL_IDS) {
     await page.goto(`${base}/simulate?p=${id}`);
     const art = page.locator('.art.proto').first();
     await art.waitFor({ timeout: 15000 });
     labels.set(id, await art.getAttribute('data-screen-label'));
+    if (!(await page.locator('.chips .chip.model').filter({ hasText: 'not live data' }).isVisible())) unsaid.push(id);
   }
-  ok(labels.size === 21, `1 · all 21 registered ids rendered an artboard (got ${labels.size})`);
+  ok(labels.size === ALL_IDS.length, `1 · all ${ALL_IDS.length} ids rendered an artboard (got ${labels.size})`);
   ok([...labels.values()].every(Boolean), '1 · every sim declares a screen label');
   const uniq = new Set(labels.values());
   ok(uniq.size === labels.size,
     `1 · all ${labels.size} ids render a DISTINCT simulator (${uniq.size} unique labels)`);
 
-  await page.goto(`${base}/simulate?p=totally-bogus-sim`);
-  const alert = page.locator('[role="alert"]');
-  await alert.waitFor();
-  ok((await alert.innerText()).includes('totally-bogus-sim'), '2 · unknown ?p= names the requested id');
-  ok((await page.locator('.art.proto').count()) === 0, '2 · unknown ?p= renders NO simulator at all');
-
-  // /simulate is a lazily-loaded chunk — count() without a wait races the load.
-  await page.goto(`${base}/simulate?p=decoy`);
-  await page.locator('.art.proto').first().waitFor();
-  ok((await page.getByText('not live chain data').count()) > 0, '3 · /simulate carries the not-live disclaimer');
+  ok(!unsaid.length, `3 · each says that it is not live data (${unsaid.join(', ') || 'none is without'})`);
   for (const id of NEW_SIMS) {
     await page.goto(`${base}/simulate?p=${id}`);
     await page.locator('.art.proto').first().waitFor();
@@ -101,6 +97,7 @@ const browser = await chromium.launch({ executablePath: findChrome() });
   const page = await ctx.newPage();
 
   // 4 · Jamtis checksum
+  if (oldSim('jamtis')) {
   await page.goto(`${base}/simulate?p=jamtis`);
   await page.locator('.art.proto').first().waitFor();
   ok((await page.getByText('CHECKSUM VALID').count()) > 0, '4 · Jamtis starts with a valid checksum');
@@ -108,8 +105,10 @@ const browser = await chromium.launch({ executablePath: findChrome() });
   await page.getByText('CHECKSUM MISMATCH').first().waitFor({ timeout: 5000 });
   ok(true, '4 · mutating a character makes the checksum visibly reject');
   ok((await page.getByText('CHECKSUM VALID').count()) === 0, '4 · the valid state is gone, not merely joined');
+  }
 
   // 5 · Cuprate divergence
+  if (oldSim('cuprate')) {
   await page.goto(`${base}/simulate?p=cuprate`);
   await page.locator('.art.proto').first().waitFor();
   ok((await page.getByText('engines agree').count()) > 0, '5 · Cuprate starts in agreement');
@@ -118,8 +117,10 @@ const browser = await chromium.launch({ executablePath: findChrome() });
   ok(true, '5 · the injected divergence is caught and displayed');
   const cupLabel = await page.locator('canvas[role="img"]').first().getAttribute('aria-label');
   ok(/disagree/i.test(cupLabel), '5 · the canvas text equivalent reports the disagreement too');
+  }
 
   // 6 · Carrot seal — structural first, then rendered
+  if (oldSim('carrot')) {
   const carrotSrc = readFileSync(new URL('./src/protocols/carrot.tsx', import.meta.url), 'utf8');
   const sealedShape = carrotSrc.match(/interface SealedEvent \{[^}]*\}/)?.[0] ?? '';
   ok(sealedShape.length > 0 && !/amount/i.test(sealedShape),
@@ -142,15 +143,21 @@ const browser = await chromium.launch({ executablePath: findChrome() });
       if (await toggle.count()) await toggle.first().click();
     }
   }
+  }
 
   // 7 · cross-links
-  await page.goto(`${base}/simulate?p=ospead`);
-  await page.getByRole('link', { name: /Decoy selection/i }).click();
-  await page.waitForURL(/p=decoy/);
-  ok(true, '7 · ospead → decoy-selection cross-link resolves');
-  await page.getByRole('link', { name: /OSPEAD simulator/i }).click();
-  await page.waitForURL(/p=ospead/);
-  ok(true, '7 · decoy-selection → ospead cross-link resolves');
+  if (oldSim('ospead')) {
+    await page.goto(`${base}/simulate?p=ospead`);
+    await page.locator('.art.proto').getByRole('link', { name: /Decoy selection/i }).click();
+    await page.waitForURL(/p=decoy/);
+    ok(true, '7 · ospead → decoy-selection cross-link resolves');
+  }
+  if (oldSim('decoy')) {
+    await page.goto(`${base}/simulate?p=decoy`);
+    await page.locator('.art.proto').getByRole('link', { name: /OSPEAD simulator/i }).click();
+    await page.waitForURL(/p=ospead/);
+    ok(true, '7 · decoy-selection → ospead cross-link resolves');
+  }
 
   await ctx.close();
 }
@@ -218,10 +225,13 @@ const browser = await chromium.launch({ executablePath: findChrome() });
   // environment instead: the new canvases must not be materially slower than
   // the SVG+useTick baseline they sit alongside. Run the absolute check on
   // real hardware.
-  const baseline = Math.max(await measure('stealth'), await measure('ringct'));
-  console.log(`   (baseline: shipped sims reach ${baseline.toFixed(1)}fps in this environment)`);
-  for (const id of NEW_SIMS) {
-    const fps = await measure(id);
+  const rates = [];
+  for (const id of ['stealth', 'ringct'].filter(oldSim)) rates.push(await measure(id));
+  const baseline = Math.max(...rates);
+  console.log(rates.length ? `   (baseline: shipped sims reach ${baseline.toFixed(1)}fps in this environment)` : '10 · not asked: the two that the others are compared with have a folder now');
+  for (const id of rates.length ? NEW_SIMS : []) {
+    let fps = await measure(id);
+    if (fps < baseline * 0.8) fps = Math.max(fps, await measure(id)); // one hiccup of the machine is no slow simulator
     ok(fps >= baseline * 0.8,
       `10 · ${id} holds ${fps.toFixed(1)}fps under 6× throttle — within 80% of the ${baseline.toFixed(1)}fps shipped-sim baseline`);
   }

@@ -2,21 +2,27 @@
  * views/protocol-meta.ts — pure-data metadata for the protocol simulators.
  *
  * Deliberately imports NO React and NO @/protocols/* code: this file lives in
- * the main chunk so light consumers (e.g. the /education/simulators card grid)
- * can read labels/ids/kickers without pulling the heavy simulator components
- * into their bundle. The component-bearing registry lives in
- * views/protocols.tsx, which is only reached via the lazy-loaded /simulate
- * route.
+ * the main chunk, because the navigation reads names and ids from it. The old
+ * simulators themselves are in views/protocols.tsx, and the new ones each in a
+ * folder of v7/sim, and both are fetched when one of them is opened.
+ *
+ * The names, lines and groups are those of `SIM` and `SG` in
+ * docs/v7-mockups/pages/src/learn/40-wall.js, and verify-p-simulators holds
+ * them together.
  */
 
-/** Taxonomy used by the /simulate switcher to group 21 buttons into something
- *  navigable — especially at 390px, where one flat row is unusable. */
+/** What a simulator is about: the four groups of the wall. */
 export type ProtocolGroup =
-  | "Privacy primitive"
-  | "Future protocol"
-  | "Economics"
-  | "Consensus";
+  | "Privacy"
+  | "Upgrades and ideas"
+  | "The network"
+  | "Money";
 
+/**
+ * `sub` is the line under a name. In PRIMITIVES and FUTURE the name is the
+ * `kicker` and `label` says what it explains. In METAPHORS it is the other way
+ * round. v7/sim/list.ts gives all of them one shape.
+ */
 export interface ProtocolMetaBase {
   id: string;
   label: string;
@@ -27,18 +33,18 @@ export interface ProtocolMetaBase {
 }
 
 export const PROTOCOL_PRIMITIVES_META: ProtocolMetaBase[] = [
-  { id: "decoy",     label: "Decoy selection", kicker: "Time tide",         tone: "acc",  group: "Privacy primitive",
-    sub: "Gamma-over-log-age decoy sampling across the timeline." },
-  { id: "dandelion", label: "Dandelion++",     kicker: "Botanical bloom",   tone: "priv", group: "Privacy primitive",
-    sub: "Stem-then-fluff propagation hides the origin peer." },
-  { id: "viewtags",  label: "View tags",       kicker: "Lighthouse in fog", tone: "acc",  group: "Privacy primitive",
-    sub: "256× wallet scan acceleration with a 1-byte hint." },
-  { id: "ringct",    label: "RingCT",          kicker: "Assembly line",     tone: "acc",  group: "Privacy primitive",
-    sub: "Output → confidential tx in five stations." },
-  { id: "stealth",   label: "Stealth address", kicker: "Two-key chamber",   tone: "priv", group: "Privacy primitive",
-    sub: "Diffie-Hellman exchange across silent rooms." },
-  { id: "fcmp",      label: "FCMP++",          kicker: "Murmuration",       tone: "priv", group: "Privacy primitive",
-    sub: "Ring of 16 → anonymity set of 150M+ outputs." },
+  { id: "decoy",     label: "Decoy selection",  kicker: "Time tide",         tone: "acc",  group: "Privacy",
+    sub: "The wallet fishes 15 others out of the past." },
+  { id: "dandelion", label: "Dandelion++",      kicker: "Botanical bloom",   tone: "priv", group: "Privacy",
+    sub: "A payment grows a stem before it blooms." },
+  { id: "viewtags",  label: "View tags",        kicker: "Lighthouse in fog", tone: "acc",  group: "Privacy",
+    sub: "One byte tells a wallet what to skip." },
+  { id: "ringct",    label: "RingCT",           kicker: "Assembly line",     tone: "acc",  group: "Privacy",
+    sub: "An open amount goes in, a sealed one comes out." },
+  { id: "stealth",   label: "One-time address", kicker: "Two-key chamber",   tone: "priv", group: "Privacy",
+    sub: "Two keys meet and make a third." },
+  { id: "fcmp",      label: "FCMP++",           kicker: "Murmuration",       tone: "priv", group: "Privacy",
+    sub: "From a ring of 16 to the whole flock." },
 ];
 
 /* ── Future protocols (v6.0.9) ────────────────────────────────────
@@ -48,46 +54,46 @@ export const PROTOCOL_PRIMITIVES_META: ProtocolMetaBase[] = [
    renders a disabled SIMULATOR PENDING affordance for anything absent. So the gate mechanism stays — it just has fewer members.
    ──────────────────────────────────────────────────────────────── */
 export const PROTOCOL_FUTURE_META: ProtocolMetaBase[] = [
-  { id: "seraphis",  label: "Seraphis",  kicker: "The new engine",   tone: "priv", group: "Future protocol",
-    sub: "Membership, ownership and amount proofs pulled apart." },
-  { id: "jamtis",    label: "Jamtis",    kicker: "Address loom",     tone: "priv", group: "Future protocol",
-    sub: "75 characters with meaning, and a checksum that bites." },
-  { id: "carrot",    label: "Carrot",    kicker: "The keyhole",      tone: "priv", group: "Future protocol",
-    sub: "Incoming visible; spends and balance sealed." },
-  { id: "cuprate",   label: "Cuprate",   kicker: "Twin engines",     tone: "acc",  group: "Consensus",
-    sub: "Two implementations agreeing block by block." },
-  { id: "stressnet", label: "Stressnet", kicker: "Wind tunnel",      tone: "acc",  group: "Consensus",
-    sub: "FCMP++ under deliberate load; dynamic block size responds." },
-  { id: "ospead",    label: "OSPEAD",    kicker: "Camouflage tailor", tone: "acc", group: "Economics",
-    sub: "The decoy distribution vs how outputs are really spent." },
+  { id: "seraphis",  label: "Seraphis",       kicker: "The new engine",    tone: "priv", group: "Upgrades and ideas",
+    sub: "The design that FCMP++ grew out of." },
+  { id: "jamtis",    label: "Jamtis",         kicker: "Address loom",      tone: "priv", group: "Upgrades and ideas",
+    sub: "Weaves addresses with separate powers." },
+  { id: "carrot",    label: "Carrot",         kicker: "The keyhole",       tone: "priv", group: "Upgrades and ideas",
+    sub: "What each key can see." },
+  { id: "cuprate",   label: "Cuprate",        kicker: "Twin engines",      tone: "acc",  group: "The network",
+    sub: "Two programs, one set of rules." },
+  { id: "stressnet", label: "Stress network", kicker: "Wind tunnel",       tone: "acc",  group: "The network",
+    sub: "Blocks under a storm of payments." },
+  { id: "ospead",    label: "OSPEAD",         kicker: "Camouflage tailor", tone: "acc",  group: "Money",
+    sub: "Decoys cut to look like real spending." },
 ];
 
 export const PROTOCOL_METAPHORS_META: ProtocolMetaBase[] = [
-  { id: "hearth",     label: "Eternal hearth", kicker: "Tail emission",          tone: "acc",  group: "Economics",
-    sub: "Volumetric flame — subsidy vs tail over 50 years." },
-  { id: "metronome",  label: "Metronome",      kicker: "Block target",           tone: "acc",  group: "Consensus",
-    sub: "The 2-minute block heartbeat." },
-  { id: "silo",       label: "Grain silo",     kicker: "Monetary policy",        tone: "priv", group: "Economics",
-    sub: "BTC fixed cap vs XMR perpetual faucet." },
-  { id: "thermostat", label: "Thermostat",     kicker: "Difficulty adjustment",  tone: "acc",  group: "Consensus",
-    sub: "Two needles tracking toward target." },
-  { id: "lighthouse", label: "Lighthouse",     kicker: "Hashrate rotation",      tone: "acc",  group: "Consensus",
-    sub: "Sweep speed = hashrate; difficulty keeps the rhythm at 2:00." },
-  { id: "auction",    label: "Auction",        kicker: "Mempool fees",           tone: "acc",  group: "Economics",
-    sub: "Bidding paddles set the fee market." },
-  { id: "skyline",    label: "Skyline",        kicker: "Pool decentralization",  tone: "priv", group: "Consensus",
-    sub: "City skyline + HHI concentration index." },
-  { id: "bloodhound", label: "Bloodhound",     kicker: "Privacy attacks",        tone: "priv", group: "Privacy primitive",
-    sub: "A hound losing the scent." },
-  { id: "balance",    label: "Balance",        kicker: "Confidential amounts",   tone: "priv", group: "Privacy primitive",
-    sub: "Sealed envelope on a balance scale." },
+  { id: "hearth",     label: "Eternal hearth", kicker: "Tail emission",   tone: "acc",  group: "Money",
+    sub: "A fire that is fed for ever." },
+  { id: "metronome",  label: "Metronome",      kicker: "Block time",      tone: "acc",  group: "The network",
+    sub: "A beat of two minutes, on average." },
+  { id: "silo",       label: "Grain silo",     kicker: "New coins",       tone: "priv", group: "Money",
+    sub: "A full silo, and one that keeps filling." },
+  { id: "thermostat", label: "Thermostat",     kicker: "Difficulty",      tone: "acc",  group: "The network",
+    sub: "Two needles looking for the target." },
+  { id: "lighthouse", label: "Lighthouse",     kicker: "Hashrate",        tone: "acc",  group: "The network",
+    sub: "The faster it turns, the more work there is." },
+  { id: "auction",    label: "Auction",        kicker: "Fees",            tone: "acc",  group: "Money",
+    sub: "Paddles go up when the room is full." },
+  { id: "skyline",    label: "Skyline",        kicker: "Pools",           tone: "priv", group: "The network",
+    sub: "Who builds the tallest tower." },
+  { id: "bloodhound", label: "Bloodhound",     kicker: "Privacy attacks", tone: "priv", group: "Privacy",
+    sub: "A hound that loses the scent." },
+  { id: "balance",    label: "Balance",        kicker: "Hidden amounts",  tone: "priv", group: "Privacy",
+    sub: "A sealed envelope on a scale." },
 ];
 
-/** Switcher render order. Not a re-export of the arrays themselves — consumers
+/** The groups as the wall shows them. Not a re-export of the arrays themselves — consumers
  *  that only need "every simulator id" (SIM_IDS) spread the arrays directly. */
 export const PROTOCOL_GROUP_ORDER: readonly ProtocolGroup[] = [
-  "Privacy primitive",
-  "Future protocol",
-  "Consensus",
-  "Economics",
+  "Privacy",
+  "Upgrades and ideas",
+  "The network",
+  "Money",
 ];

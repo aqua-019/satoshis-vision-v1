@@ -1,0 +1,32 @@
+@layer frame, page;
+
+@layer page {
+.p-simulators { --hue: #B7D7FF; --hue2: #E6F1FF; }
+.p-simulators h1.t { margin-top: 18px; font-size: clamp(38px, 4vw, 60px); }
+.p-simulators .lede { margin-top: 10px; }
+.p-simulators .wall[data-near] { cursor: pointer; }
+.p-simulators .ring { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; fill: none; stroke-width: 2.5; stroke-linejoin: round; }
+.p-simulators .pin { right: 28px; bottom: 26px; width: 270px; }
+.p-simulators .pin .btn { margin-top: 12px; }
+/* the empty part of the dock lies over the picture, on a phone over all of it */
+.p-simulators .stage .dock { pointer-events: none; }
+.p-simulators .stage .dock > * { pointer-events: auto; }
+/* on a phone the one who looks at the wall stands behind these words, and the line round them is bright */
+.p-simulators .dock .m { padding: 4px 9px; border-radius: 7px; background: rgba(8, 8, 10, .74); text-transform: none; letter-spacing: .02em; }
+/* nothing answers to the pointer there */
+@media (scripting: none) { .p-simulators .dock .m::after { content: ", or take one from the list below"; } }
+
+.p-simulators .simlist section { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 28px; padding: 30px 0; border-top: 1px solid var(--line); }
+.p-simulators .simlist h3 { font: italic 500 29px/1.1 var(--voice); color: var(--c); }
+.p-simulators .simlist section > div { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.p-simulators .simlist a { display: block; padding: 16px 17px 18px; border-radius: 13px; text-decoration: none; background: var(--sf); box-shadow: inset 0 0 0 1px var(--line); }
+.p-simulators .simlist a:hover { box-shadow: inset 0 0 0 1px var(--c); }
+.p-simulators .simlist b { display: block; font: 500 17px/1.25 var(--sans); }
+.p-simulators .simlist span { font: 500 12.5px/1.5 var(--mono); color: var(--c); }
+.p-simulators .simlist p { margin-top: 6px; font-size: 14.5px; line-height: 1.42; color: var(--mut); }
+
+@media (max-width: 900px) {
+  .p-simulators .simlist section { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .p-simulators .simlist section > div { grid-template-columns: 1fr 1fr; }
+}
+}
