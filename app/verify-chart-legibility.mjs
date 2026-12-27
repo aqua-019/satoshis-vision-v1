@@ -36,9 +36,9 @@ const PASSES = [
   { name: '1440', width: 1440, height: 900, floor: 12 }, // 11 until XMRIRISH-20261225-51
 ];
 
-// /live/markets and /live/markets/thesis are not here any more: neither has a chart in SVG. verify-markets-dom (6) looks at
-// the words in the drawings of the first, the second has none in its own, and verify-stage measures all that stands on a page
 const ROUTES = [
+  '/live/markets',
+  '/live/markets/thesis',
   '/live/network',
   '/monero/tech',
   '/learn/sim?p=decoy',
