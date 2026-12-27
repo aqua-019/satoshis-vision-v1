@@ -286,8 +286,10 @@ section('§3 · the frame — a column from 1,700 px, a panel from 700, a sheet 
   const spots = await page.evaluate(async () => {
     const sheet = document.querySelector('[data-mm-insp]'), at = new Set(), up = new Set();
     for (const y of [0, 300, 600, 900, 1e6]) {
+      const was = scrollY;
       scrollTo(0, y);
-      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      // on a busy machine the browser tells of it frames later, and of several steps in one: the header knows it when this does
+      if (scrollY !== was) await new Promise((r) => document.addEventListener('scroll', (e) => { if (e.target === document) r(); }, { capture: true }));
       up.add(document.documentElement.hasAttribute('data-up'));
       await Promise.all(sheet.getAnimations().map((x) => x.finished));
       const r = sheet.getBoundingClientRect();

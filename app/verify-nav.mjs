@@ -947,11 +947,16 @@ for (const [width, height] of [[1440, 900], [390, 844]]) part(`§16 · the row r
     const stays = (e) => e?.closest('.n-head') ?? (() => { for (; e; e = e.parentElement) if (/sticky|fixed/.test(getComputedStyle(e).position)) return e; })();
     return Math.max(...[0.03, 0.3, 0.5, 0.7].map((x) => { let low = 0; for (let y = 0; y < 400; y++) if (stays(document.elementFromPoint(innerWidth * x, y))) low = y + 1; return low; }));
   });
-  /** Moves the page as a reader does, and waits until the row and the strip have stopped. */
+  /** Moves the page as a reader does, each step when the browser has told of the one before, and waits until the row and the strip have stopped. */
   const read = async (page, times, by) => {
     await page.evaluate(async ([times, by]) => {
       const box = [document.querySelector('[data-mm-root]'), document.querySelector('main.main'), document.scrollingElement].find((e) => e && e.scrollHeight > e.clientHeight + 5 && (e === document.scrollingElement || getComputedStyle(e).overflowY !== 'visible'));
-      for (let i = 0; i < times; i++) { box.scrollTop += by; await new Promise((go) => requestAnimationFrame(() => requestAnimationFrame(go))); }
+      const from = box === document.scrollingElement ? document : box;
+      for (let i = 0, was; i < times; i++) {
+        was = box.scrollTop;
+        box.scrollTop += by;
+        if (box.scrollTop !== was) await new Promise((go) => document.addEventListener('scroll', (e) => { if (e.target === from) go(); }, { capture: true }));
+      }
     }, [times, by]);
     await rested(page);
   };
