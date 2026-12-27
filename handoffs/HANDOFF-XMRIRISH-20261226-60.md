@@ -216,6 +216,7 @@ DISCLOSED:
 - For trials, Ubuntu's `monero`, `tor` and `netcat-openbsd` were installed in this container, not in the repo. One of my trials of the Pi's line made the folder `/YOUR_DRIVE` in the container's root, with an empty chain in it. Its removal was refused by a safety check, so it is still there. It goes with the container.
 - Until the session of -54 had changed its line, `verify-stage` was run here from a copy with that one word changed. The copy is deleted, and the last runs are those of the real one.
 - The gates of the first round were green and still held neither links, nor the order of lines, nor the sentences that matter most. The table of faults of that round could not show it, because it lists what an assertion catches and not what no assertion looks at.
+- The card "Behind Tor" grew by 26 px with its fifth step, after the first review, and I did not take its still again then. Until 27 December its picture was cropped a little at the sides, also while the second round looked at it. It fits now. All other stills came out byte for byte the same on the engine of `39a44c4`.
 - P2Pool, XMRig, cosign and the Umbrel app were not run (see UNVERIFIED under "Verify skill").
 PR: none yet
 LOG-LINE: comes with the draft
@@ -386,12 +387,12 @@ In bytes, as `verify-bundle` prints them. "Before" is the old page on `v7` at `5
 | | Node | Mine |
 |---|---|---|
 | First load before, gzip | 92,984 | 100,226 |
-| First load now, gzip | 99,013 | 98,164 |
-| The scene, which comes after it, gzip | 3,008 | 3,596 |
+| First load now, gzip | 99,031 | 98,179 |
+| The scene, which comes after it, gzip | 3,005 | 3,596 |
 | Stylesheet, gzip | 5,147 | 4,714 |
 | All scripts but the scene, raw | 27,216 | 27,934 |
 | Still, wide and tall | 88,536 and 40,880 | 87,758 and 43,300 |
-| The picture further down | 104,622 | 83,054 |
+| The picture further down | 113,280 | 83,054 |
 
 ### Fixed facts beyond the links of section 2
 
