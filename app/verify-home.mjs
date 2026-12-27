@@ -7,6 +7,7 @@
  * What a reader sees of it is the subject of verify-landing.mjs, the boot's that of verify-coldboot.mjs and verify-boot-picture.mjs.
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { registerHooks } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
@@ -19,6 +20,11 @@ import { SIMULATORS } from './src/nav/simulators.ts';
 import { EVENTS, KINDS } from './src/v7/timeline/facts.ts';
 import { doorFacts } from './scripts/door-facts.ts';
 import { makeReporter } from './verify-reporter.mjs';
+
+// the Timeline page's own modules, as Node reads them
+registerHooks({ resolve: (s, c, next) => next(/^\..*\/[\w-]+$/.test(s) ? `${s}.ts` : s, c) });
+const { riverOf } = await import('./src/v7/timeline/river.ts');
+const { jamtisOf } = await import('./src/v7/timeline/shared/jamtis.ts');
 
 const R = makeReporter('verify-home');
 const APP = dirname(fileURLToPath(import.meta.url));
@@ -165,6 +171,12 @@ const jamtis = (when, tone = 'lean', at = later) => newerDoor(answer({ ...at, pr
 const ties = [jamtis('no date set · leaning for the next fork'), jamtis('no date set · in the next fork', 'done'), jamtis('no date set', 'open'), newerDoor(answer({ ...later, protocols: 'none' }), door)?.jamtis];
 R.ok(is(ties, [1, 2, 0, null]), 'whether Jamtis comes with the next fork follows the facts: leaning that way, on its way, not tied to it, and nothing where they do not say', JSON.stringify(ties));
 R.ok(is([2, 1, 0, null].map((jamtis) => stopsOf(EVENTS.length, { jamtis })), [3, 3, 2, 2].map((n) => EVENTS.length + n)), `and so does the count of the stops: ${stopsOf(EVENTS.length, { jamtis: 1 })} or ${stopsOf(EVENTS.length, { jamtis: 0 })}`);
+/** What both say when the facts have this line on Jamtis, with and without a day for the fork: whether it is there, and how many stops there are. */
+const agreed = [['no date set · leaning for the next fork', 'lean'], ['no date set · in the next fork', 'done'], ['no date set', 'open']].flatMap(([when, tone]) => [facts.fork, { ...facts.fork, set: true, date: '2027-06-12', label: '12 June 2027' }].map((fork) => {
+  const protocols = facts.protocols.map((p) => (p.id === 'jamtis' ? { ...p, when, tone } : p)), here = newerDoor(answer({ ...later, fork, protocols }), door), page = riverOf(Date.parse('2026-12-27'), fork, jamtisOf(protocols));
+  return [`${when}${fork.set ? ', 12 June 2027' : ''}`, [!!here.jamtis, stopsOf(EVENTS.length, here)], [page.at(-1).title === 'Jamtis', page.length]];
+}));
+R.ok(agreed.every(([, home, page]) => is(home, page)) && new Set(agreed.map(([, home]) => home[1])).size === 2, 'and the Timeline page has Jamtis, and as many stops, whenever Home says so', JSON.stringify(agreed.filter(([, home, page]) => !is(home, page))));
 
 /* ══ 5 · the old ones ══════════════════════════════════════════════════════ */
 R.group('── 5 · the boot and the Home before it are gone');

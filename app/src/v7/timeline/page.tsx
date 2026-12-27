@@ -1,5 +1,5 @@
 /**
- * Timeline: a river from 2008 to now, and a lantern on it for each of fifty events. Ported from
+ * Timeline: a river from 2008 to now, and a lantern on it for each event, for today and for what comes next. Ported from
  * #timeline in docs/v7-mockups/pages/src/learn.
  *
  * The slider, the arrows, a name on the water and the list below all choose the same thing: the event
@@ -15,15 +15,21 @@ import type { Place, View } from "@/stage/types";
 import { fork as built } from "@/updates/snapshot/updates.json?fork";
 import { EVENTS, KINDS, type Kind } from "./facts";
 import { ERAS, START, daysOf, pictureOf, riverOf, yearsOf, type Stop } from "./river";
+import type { Jamtis } from "./shared/jamtis";
 import { useToday, written, yearsSince } from "./shared/when";
 
 import.meta.glob("./stills/index.ts", { eager: true });
+
+/** What the build knows of Jamtis, and its line alone: scripts/door-facts.ts. */
+declare const __JAMTIS__: Jamtis;
 
 const useIsoLayoutEffect = typeof window === "undefined" ? React.useEffect : React.useLayoutEffect;
 const nf = (n: number) => n.toLocaleString("en-US");
 const whenOf = (s: Stop) => (s.day ? written(s.day) : s.word);
 /** The years since the paper as a word, for the title. */
 const AGE = ["Eighteen", "Nineteen", "Twenty", "Twenty-one", "Twenty-two", "Twenty-three", "Twenty-four", "Twenty-five"];
+/** How many there are, as a word. */
+const inWords = (n: number) => { const ten = ["forty", "fifty", "sixty", "seventy", "eighty", "ninety"][Math.floor(n / 10) - 4], one = ["", "-one", "-two", "-three", "-four", "-five", "-six", "-seven", "-eight", "-nine"][n % 10]; return ten ? ten + one : `${n}`; };
 const ageNow = () => { const n = yearsSince(EVENTS[0].day, Date.now()); return AGE[n - 18] ?? `${n}`; };
 /** The static page has the word of the day on which it was built. The browser takes its first word from there, so that the two agree. */
 const ageThen = () => (typeof document === "undefined" ? undefined : document.querySelector(".p-timeline h1")?.firstChild?.textContent) ?? ageNow();
@@ -40,20 +46,20 @@ function Links({ of }: { of: Stop }) {
 }
 
 export default function Timeline() {
-  const today = useToday(), age = React.useSyncExternalStore(never, ageNow, ageThen), [fork, setFork] = React.useState(built), river = React.useMemo(() => riverOf(today, fork), [today, fork]);
+  const today = useToday(), age = React.useSyncExternalStore(never, ageNow, ageThen), [{ fork, jamtis }, tell] = React.useState<{ fork: typeof built; jamtis: Jamtis }>({ fork: built, jamtis: __JAMTIS__ });
+  const river = React.useMemo(() => riverOf(today, fork, jamtis), [today, fork, jamtis]);
   const picture = React.useMemo(() => pictureOf(river), [river]);
-  const [i, setI] = React.useState(START), [off, setOff] = React.useState<readonly Kind[]>([]);
+  // the last lantern goes when the facts say so, and then the one before it is the last
+  const [at, setI] = React.useState(START), i = Math.min(at, river.length - 1), [off, setOff] = React.useState<readonly Kind[]>([]);
   const take = useStage(), go = (k: number) => setI(Math.min(river.length - 1, Math.max(0, k)));
   useIsoLayoutEffect(() => take({ i }), [i]);
   const [after, setAfter] = React.useState<typeof import("./after/after")>();
   React.useEffect(() => { import("./after/after").then(setAfter, () => {}); }, []);
 
-  // an address can name an event by its day, or by its word: `next`. The links of the old page have names of their own
-  const { search } = useLocation(), named = new URLSearchParams(search).get("e") ?? "", asked = after?.OLD[named] ?? named;
-  React.useEffect(() => {
-    const k = asked ? river.findIndex((s) => s.day === asked || s.word.toLowerCase() === asked.toLowerCase()) : -1;
-    if (k >= 0) setI(k);
-  }, [asked, today === null]);
+  // an address can name a stop by its day, by its word or by its title: `next`, `jamtis`. The links of the old page have names of their own
+  const { search } = useLocation(), named = new URLSearchParams(search).get("e") ?? "", asked = (after?.OLD[named] ?? named).toLowerCase();
+  const there = asked ? river.findIndex((s) => [s.day, s.word.toLowerCase(), s.title.toLowerCase()].includes(asked)) : -1;
+  React.useEffect(() => { if (there >= 0) setI(there); }, [asked, there]);
 
   const tags = React.useRef<HTMLDivElement>(null), slider = React.useRef<HTMLInputElement>(null);
   const wide = React.useRef(new Map<Element, number>()), seen = React.useRef<[View, Place]>();
@@ -99,7 +105,7 @@ export default function Timeline() {
           </div>
         </div>
       </Stage>
-      {after && <after.Upgrade tell={setFork} />}
+      {after && <after.Upgrade tell={tell} />}
       <div className="wrap">
         <section className="b">
           <div className="sh">
@@ -115,7 +121,7 @@ export default function Timeline() {
         <section className="b">
           <div className="sh">
             <div>
-              <h2 className="t">All fifty, <em>on the bank</em></h2>
+              <h2 className="t">All {inWords(river.length)}, <em>on the bank</em></h2>
               <p>Pick one and the river takes you there.</p>
             </div>
             <div className="fil" role="group" aria-label="Show">

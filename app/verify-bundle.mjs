@@ -2234,8 +2234,8 @@ const LINE = { gz: 100, raw: 250 }, CUT = { gz: 1_000, raw: 800 };
  *  measure (XMRIRISH-20261227-83): 104,871 then, up to 105,151 now (the names of the files change it a little). Measured merge by merge, it is
  *  all in the site's entry, 33,560 then and 33,954 now: the pages on the shared stage brought 2,200, the header of -55 took 1,707 away, the
  *  titles of -78 brought 87 and what -83 repaired 15, and 201 fell away because Home and the header drop some of the same lines.
- *  The river of -84 may add up to 3,000 to that and took 1,336: 106,487 now. */
-const HOME_ADDS = 280 + 1_336;
+ *  The river of -84 may add up to 3,000 to that and took 1,495: 106,646 now. */
+const HOME_ADDS = 280 + 1_495;
 /** What the pages in folders bring into the modules of the stage that all of them load. The simulators had their limits
  *  measured before the pages came. -69 measures every limits.json anew, on the tree with all folders, and takes this out. */
 const STAGE_GZ = 4_000;
