@@ -112,7 +112,7 @@ export default async function check({ R, open, load, mock, until, ready }) {
       return page.evaluate(async () => {
         for (let i = 0; i < 4; i++) await new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); });
         const [, h, took] = document.querySelector('.d-sc')?.textContent.match(/^Hour (\d+) · a block every (\d+:\d\d)$/) ?? [];
-        return { on: !!document.querySelector('.stage canvas.on'), h: +h, took };
+        return { on: !!document.querySelector('.stage canvas.on'), h: +h, took, heard: window.__heard.length };
       });
     };
     await page.clock.runFor(1600);
@@ -132,14 +132,16 @@ export default async function check({ R, open, load, mock, until, ready }) {
       }
       return seen;
     };
-    const first = await follow(0, 60), over = first.findIndex((h, i) => i && h < first[i - 1]), pace = (first[over - 1] - first[0]) / (over - 1);
-    await press(page, names[2]);
-    const next = await follow(2, 10);
-    for (const k of [1, 3]) { await press(page, names[k]); await follow(k, 16); }
-    await press(page, 'From the start');
-    const again = await follow(3, 4), due = (k) => (0.4 * T.MINERS[k].hours) / 22;
+    /** How often something was read out: while the first run goes on and begins anew, and from each of the controls until well after it. */
+    const heard = [], reads = async (f) => { const { heard: n } = await look(0), out = await f(); heard.push(now.heard - n); return out; };
+    const first = await reads(() => follow(0, 60)), over = first.findIndex((h, i) => i && h < first[i - 1]), pace = (first[over - 1] - first[0]) / (over - 1);
+    const after = (name, k, steps) => reads(async () => { await press(page, name); return follow(k, steps); });
+    const next = await after(names[2], 2, 10);
+    for (const k of [1, 3]) await after(names[k], k, 16);
+    const again = await after('From the start', 3, 4), due = (k) => (0.4 * T.MINERS[k].hours) / 22;
     R.ok(!wrong.length && first[0] >= 16 && first[0] < 24 && Math.abs(pace / due(0) - 1) < 0.08 && first[over] < 3 && first.slice(over).every((h, i, a) => !i || h >= a[i - 1]) && next[0] <= 1 && Math.abs(next[9] - 10 * due(2)) <= 1.5 && again[0] <= 1 && again[3] < 7,
       `with motion a run takes 22 seconds: from hour 16 to its end, and anew from the start, as after each control. What the card says of an hour is so in the run, and the words at the needles stand clear of each other`, `${first} | ${next} | ${again} · ${wrong.slice(0, 4).join(' · ')}`);
+    R.ok(heard.join() === '0,1,1,1,1', 'what a control changes is read out once, and nothing is while the hours go by', `read out: ${heard.join(', ')}`);
     await page.context().close();
   }].map((f) => f()));
 }

@@ -28,7 +28,7 @@ const READ = async (places) => {
 };
 
 export default async function check({ R, open, load, mock, until, ready }) {
-  const T = await load('odds.ts'), scene = (await load('scene.ts')).default, EVERY = Array.from({ length: 101 }, (_, i) => i), HOUR = 1 / 24;
+  const T = await load('odds.ts'), { block, speeds } = await load('facts.ts'), scene = (await load('scene.ts')).default, EVERY = Array.from({ length: 101 }, (_, i) => i), HOUR = 1 / 24;
 
   // the mockup: what it says and draws at every place of the slider, and 24 seconds of its scene while the slider is moved twice
   const theirs = await mock.evaluate((EVERY) => {
@@ -69,6 +69,7 @@ export default async function check({ R, open, load, mock, until, ready }) {
   R.ok(apart < 1e-3 && angle < 1e-3 && [100, 700, 1200].every((i, k) => Math.abs(pace[k] - theirs.film[i / 24 | 0][5]) < 0.01) && Math.max(...steps) < 1.27 && Math.min(...steps) > 0.15,
     `while the slider is moved, your light grows as in the mockup and turns as fast (${pace.map((p) => p.toFixed(2)).join(', ')} radians a second), blocks are found at the same moments and places, and it never jumps to another side`, `${apart} · ${angle} · ${Math.max(...steps)}`);
 
+  const DAY = 'Model, with the hashrate of 26 Dec 2026|6.77 GH/s|10 kH/s|Every 2.6 years.|677,000|338|0.23 XMR';
   /** What differs from the mockup's words, and why: "about" stands before the room of servers as well, and a block that comes every few days cannot stay away for ever. */
   const ours = (r) => r.text.replace('That is a whole room full of servers.', 'About what a room full of servers does.').replace('be never', / years\.$/.test(r.title) ? 'be never' : 'take three times as long');
   await Promise.all([async () => {
@@ -78,6 +79,10 @@ export default async function check({ R, open, load, mock, until, ready }) {
     const mine = await page.evaluate(READ, EVERY), other = EVERY.filter((v) => { const m = mine[v], t = theirs.rows[v], n = m.lit.replace(',', ''); return m.says !== t.says || m.you !== t.says || m.net !== '6.77 GH/s' || m.title !== t.title || m.text !== ours(t) || m.score !== t.score || m.lit !== t.lit || m.xmr !== t.xmr || m.more || m.find !== `of 1,000 find${n === '1' ? 's' : ''} at least one` || !m.drawn.includes(`. ${m.lit} of them `) || !m.drawn.includes(`: ${t.alone.length || 'no'} block`); });
     const { title, score, lit, xmr } = mine[40];
     R.ok(!other.length && [title, score, lit, xmr].join(' · ') === 'Every 2.6 years. · 1 guess in 677,000 is yours · 338 · 0.23 XMR', `at each of the 101 places of the slider the page says what the mockup says. At 10 kH/s: ${[title, score, `${lit} of 1,000`, xmr].join(' · ')}`, other.slice(0, 3).map((v) => `${v}: ${JSON.stringify(mine[v])}`).join('\n     '));
+
+    const links = (await page.locator('.src a').allTextContents()).map((t) => t.replace(/\s*↗$/, '')), { laptop, desktop } = speeds;
+    R.ok(block.xmr === 0.6 && block.seconds === 120 && laptop === 1700 && desktop === 5770 && T.like(laptop) === 'a laptop does' && T.like(desktop) === 'a good desktop computer does' && links.join(' | ') === '0.6 XMR a block | 1,700 H/s in a laptop of 2017, 5,770 in a desktop of 2018',
+      `the page has the figures of its sources: ${links.join(' · ')}. And beside the slider these speeds are a laptop's and a good desktop computer's`, `${JSON.stringify([block, speeds])} · ${T.like(laptop)} · ${T.like(desktop)}`);
 
     // the year alone and the year with P2Pool, where nothing comes, one block, five, and one almost every day
     const box = page.locator('.wrap .cv').nth(1), wrong = [];
@@ -117,8 +122,20 @@ export default async function check({ R, open, load, mock, until, ready }) {
       await page.context().close();
       return said;
     }));
-    const DAY = 'Model, with the hashrate of 26 Dec 2026|6.77 GH/s|10 kH/s|Every 2.6 years.|677,000|338|0.23 XMR', WAIT = 'Model, with today’s hashrate|—|10 kH/s|Every —.|—|—|— XMR';
+    const WAIT = 'Model, with today’s hashrate|—|10 kH/s|Every —.|—|—|— XMR';
     R.ok(states.every((s) => s.at(-1)?.join('|') === DAY && s.slice(0, -1).every((x) => x.join('|') === WAIT)) && states[2].length === 2, 'with a silent feed, and with one that knows no hashrate, it runs on with the reading of 26 Dec 2026 and names the day. Until then there is an em-dash and no figure', states.map((s) => s.map((x) => x.join('|')).join(' → ')).join('\n     '));
+  }, async () => {
+    // one answer, and then none any more: it is today's for a day
+    let refused = 0, on = true;
+    const page = await open({ still: true, feeds: (u) => (on ? net(3.18)(u) : (refused++, null)), before: async (p) => { await p.addInitScript(NOTE); await p.clock.install({ time: Date.UTC(2027, 0, 5) }); } });
+    const says = () => page.evaluate(() => window.__said?.at(-1)?.join('|')), NOW = 'Model, with today’s hashrate|3.18 GH/s|10 kH/s|Every 15 months.|318,000|';
+    await until(page.waitForFunction((now) => window.__said?.at(-1)?.join('|').startsWith(now), NOW, { timeout: 15_000 }));
+    on = false;
+    // so many hours later, and when the page has asked again and again
+    const later = async (hours) => { await page.clock.fastForward(hours * 36e5); for (let i = 0, due = refused + 6; i < 60 && refused < due; i++) await page.clock.runFor(5000); return says(); };
+    const [soon, late] = [await later(23), await later(2)];
+    R.ok(soon.startsWith(NOW) && late === DAY, 'when the feed falls silent, its last answer is today’s for a day. After that the page names the day of its own reading', `${soon} → ${late}, refused ${refused} times`);
+    await page.context().close();
   }, async () => {
     // the first answer comes late, and the card changes by itself: nobody asked for it, and it is not read out
     const held = [];
