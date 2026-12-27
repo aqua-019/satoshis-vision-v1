@@ -10,7 +10,7 @@
    They share no code and must not.
 
    CommonJS module (matching api/status.js, api/feeds.js pattern).
-   Single fetch per invocation from https://monero.fail/health.json
+   At most one fetch per invocation, from https://monero.fail/health.json
    with 8s timeout. Returns aggregated data without republishing any
    hostnames.
 
@@ -27,7 +27,7 @@
    cache rule would apply a blanket Cache-Control that overrides the
    handler's setHeader calls. Caching at the source (module scope) and
    deciding cache headers AFTER quality is known is the correct pattern
-   (see api/markets.js:541-560, the warm-lambda grace precedent).
+   (see withCache in api/markets.js, the warm-lambda grace precedent).
    ═══════════════════════════════════════════════════════════════ */
 
 const { boundedJson, MAX_UPSTREAM_BYTES } = require('./_bounded.js');
@@ -281,8 +281,9 @@ function heightClusters(nodes) {
  * The newest checkedAt by time, in monero.fail's own words, or null when none
  * of them is a date. It writes `Sun, 27 Dec 2026 23:50:00 GMT`, and as text
  * that comes after `Mon, 28 Dec 2026 00:10:00 GMT`.
- * A text is a date when a date prints as exactly that, in this form or in
- * ISO 8601. Date.parse alone is no test: it finds a year in `http://a.b:18089`.
+ * A text is a date when a date prints as exactly that, in this form or as
+ * `2026-12-28T00:10:00Z`. Date.parse alone is no test: it finds a year in
+ * `http://a.b:18089`.
  */
 function newestCheck(nodes) {
   let newest = null;
@@ -454,10 +455,10 @@ module.exports = async function handler(req, res) {
     };
 
     /* 45/45, NOT no-store — matching the sibling degraded exit above and
-       this file's own header. `no-store` here would remove the CDN collapse
+       cacheHeadersFor. `no-store` here would remove the CDN collapse
        precisely during an outage, turning every visitor request into a fresh
        upstream fetch: an origin stampede against a third party that is
-       already struggling. DEGRADED_S_MAXAGE exists to retry SOON while still
+       already struggling. The 45 seconds exist to retry SOON while still
        collapsing concurrent visitors; opting out of the second half is not a
        faster retry, it is an amplifier. */
     const { sMaxAge: dm, swr: dw } = cacheHeadersFor('degraded');
