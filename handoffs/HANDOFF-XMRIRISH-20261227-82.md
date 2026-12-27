@@ -4,7 +4,7 @@ project: XMR.IRISH
 task_id: XMRIRISH-20261227-82
 branch: claude/jolly-lamport-lso6t3
 base: main
-status: in_progress
+status: done
 archived: false
 mode: normal
 outcome: "Three figures of the site are right to the last digit: the public nodes, the lowest and highest price of a stretch, and all coins so far."
@@ -81,18 +81,18 @@ L2 read all four at their source on 27 Dec 2026.
 
 ## 5 · DONE-CRITERIA
 
-- [ ] A list with 379 reachable nodes within 108 blocks of the chain, 11 near 2,280,900, 7 near 3,160,000 and 6 far ones that do not answer gives 438 seen and 379 reachable, and none of the 24 in the split, the bars or the heights. Fails when: one of them is counted.
-- [ ] The same when all 11 have the very same height and no other height occurs as often. Fails when: the most frequent height is the measure.
-- [ ] A node 100,000 blocks away counts, one 100,001 away does not, above and below. One without a height counts. With no reachable node at all nobody is left out.
-- [ ] `excluded` counts what it counted before, and no key of the answer is new or gone.
-- [ ] After a good count an answer `{}`, one with an empty `monero` and one with an empty `clear` and `onion` give that count as `stale`. A cold server says `unavailable`, with a reason, and holds no count.
-- [ ] Of 2,160 prices with one lowest and one highest at any place, 400 come back with both, the first and the last, in order, each of them a real one. Tried at every place, the second and the last but one among them. Fails when: the even steps come back, or a group ends one place too early.
-- [ ] A list of equal prices, one with gaps, one of exactly 400 and one of 401 give what C says, without an error.
-- [ ] `handleEmission` gives 18,132,171.27 at block 2,641,623, `2022-06-09`, and 0.6 more for each block after it. The curve still agrees with the rule to a coin at 400,000 and 2,400,000.
-- [ ] The answers have the keys and types that they had. `verify-nodes-dom`, `verify-markets-dom` and `verify-cls` stay green in CI.
-- [ ] Each new assertion was seen to fail once on a broken copy, listed in section 7. The section 6 commands exit 0.
-- [ ] `director-quality` read the diff in a fresh context. No finding of Medium or higher is left.
-- [ ] Section 7 is filled, with a `LOG-LINE:` and `NOTES:`, and `status:` is `done`.
+- [x] A list with 379 reachable nodes within 108 blocks of the chain, 11 near 2,280,900, 7 near 3,160,000 and 6 far ones that do not answer gives 438 seen and 379 reachable, and none of the 24 in the split, the bars or the heights. Fails when: one of them is counted.
+- [x] The same when all 11 have the very same height and no other height occurs as often. Fails when: the most frequent height is the measure.
+- [x] A node 100,000 blocks away counts, one 100,001 away does not, above and below. One without a height counts. With no reachable node at all nobody is left out.
+- [x] `excluded` counts what it counted before, and no key of the answer is new or gone.
+- [x] After a good count an answer `{}`, one with an empty `monero` and one with an empty `clear` and `onion` give that count as `stale`. A cold server says `unavailable`, with a reason, and holds no count.
+- [x] Of 2,160 prices with one lowest and one highest at any place, 400 come back with both, the first and the last, in order, each of them a real one. Tried at every place, the second and the last but one among them. Fails when: the even steps come back, or a group ends one place too early.
+- [x] A list of equal prices, one with gaps, one of exactly 400 and one of 401 give what C says, without an error.
+- [x] `handleEmission` gives 18,132,171.27 at block 2,641,623, `2022-06-09`, and 0.6 more for each block after it. The curve still agrees with the rule to a coin at 400,000 and 2,400,000.
+- [x] The answers have the keys and types that they had. `verify-nodes-dom`, `verify-markets-dom` and `verify-cls` stay green in CI.
+- [x] Each new assertion was seen to fail once on a broken copy, listed in section 7. The section 6 commands exit 0.
+- [x] `director-quality` read the diff in a fresh context. No finding of Medium or higher is left.
+- [x] Section 7 is filled, with a `LOG-LINE:` and `NOTES:`, and `status:` is `done`.
 - [ ] The draft pull request into `main` is open with Known limits in its text, the stamp commit is pushed, and CI is green on it.
 
 ## 6 · VERIFY COMMANDS
@@ -111,23 +111,54 @@ The browser gates are left to CI.
 
 ## 7 · REPORT
 
-STATUS:
-MODEL:
-EFFORT: <per seat, as dispatched, plus the output of `printenv CLAUDE_EFFORT`>
-GATE-TALLY:
-REVIEW:
+STATUS: DONE, but for the last box: it asks for a green CI on the commit that holds this report. The pull request carries that result.
+MODEL: the lead for the code and the tests, `director-quality` as the judge, each on the model pinned for its seat in CLAUDE.md's lineup. No fallback.
+EFFORT: the judge as pinned. For the lead `printenv CLAUDE_EFFORT` prints `xhigh`.
+GATE-TALLY: evaluated 13 boxes, 1 open, the last one.
+REVIEW: one round in a fresh context on `55a58d2`, FAIL on one Medium in a test. The server was right. Fixed in `9ae3952`, which touches tests only, so the judge asked for no second reading.
 SCENARIO-STATUS: none, normal mode
-LOOP LOG:
-DECISIONS:
-LEDGER-LINE:
-INFERRED:
-SCOPE SWEEP:
-DISCLOSED:
-PR:
-LOG-LINE:
-NOTES:
+LOOP LOG: round 1 · 1 Medium in `verify-markets.mjs`: the even steps stayed green for 401 prices, and nothing covered the 721 of 30 days. Reproduced, fixed, the same probe is red now. Its Low ones are fixed too.
 
-Also give: the base commit · each new assertion with the probe that failed it.
+*Base: `a451c2d7b78a58186eb24eef0b3e92ab5046c4f1`. 24 new checks:* `verify-nodes` 127, 120 before · `verify-markets` 131, 120 before · `verify-tx-parse` 508, 502 before. 38 broken copies, each red:
+
+| New | Red when |
+|---|---|
+| 462 nodes give 438 and 379, none of the 24 in any count (2, one with 11 equal heights) | nobody is left out · they go into `excluded` · the silent ones stay · the most frequent height is the measure · `sampledAt` is of the whole list |
+| 100,000 blocks count, 100,001 do not, no height counts | `<` for `<=` · only below · one without a height is left out |
+| no reachable height, two far apart | nobody is left at all · the mean of the two |
+| I2P, alone too | not looked at there · a list with only I2P is no answer |
+| no node: the last count as `stale` · `unavailable` when cold (2) | it is an answer · only a missing `monero` is none · another reason |
+| lowest and highest at every place of 401, 721 and 2,160 (3) | even steps, also only under 800 · a group ends one too early or begins one too late |
+| each group's two · equal prices · gaps · 400 as they are · 2 to 60 (5) | a group's lowest is dropped · one point twice · a missing price is 0 · 400 are cut · groups rounded up |
+| the page draws one line | all places go to groups · nothing is filled up |
+| the 90-day answer: its prices, its keys and types (2) | `null` becomes 0 · times of other prices · prices as text |
+| 18,132,171.27 and 0.6 a block · two decimals · the day (3) | the rounded start · one block off · not rounded · the old day |
+| the curve's tail · its other points · keys and types (3) | it keeps the rounded start · one point is off, at 1,600,000 or 6,000,000 · a key more |
+
+*Measured once:*
+- **The branch preview with real sources,** 27 Dec, 04:39 UTC: 378 of 438 nodes, all from 3,836,749 to 3,836,854. All coins 18,849,314.67 at 3,836,862. Of the 30 price lines 26 lacked their true low or high on production: XMR's 90-day low was 247.08 there and 241.47 on the preview. Block 2,641,623 has the time 9 June 2022, 00:28:57 UTC.
+- **The `verify` skill** on `/live/network` and `/live/markets` before and after, 390, 768 and 1440 px, Network in the three themes: 397 of 462 became 379 of 438, and the lines stay in one piece.
+- **Box 9:** `verify-nodes-dom`, `verify-markets-dom` and `verify-cls` are green here. **Section 6** exits 0, on `9ae3952` and again with the stamp. No size limit had to go up.
+
+DECISIONS: none by Aqua in this session.
+LEDGER-LINE: none.
+INFERRED:
+- **Groups take nine tenths of the 400 places, the rest fills the widest steps.** With all places in groups the page breaks a line where nothing is missing, because its own rule calls a step of more than three usual ones a gap: 7.5 to 96 % of made-up 90-day lines, by their shape. C holds as written: exactly 400, real points, each group's two.
+- `sampledAt` is the newest check of the nodes that are counted. Of two middle heights the higher one is the measure. A height of 0 is no height. A list in which no line can be read is an answer without a node. The reason is `upstream-malformed`.
+SCOPE SWEEP: `api/nodes.js`, `api/markets.js`, `api/xmr.js`, the remark in `api/_queue.js`, the three gates. In `app/` only the version.
+DISCLOSED:
+- **Two older checks of `verify-nodes` got a list with one silent node,** because an empty one is no answer any more, and `{}` and `null` moved to the new check.
+- **A missing price is `null` in a line,** where it was 0.
+- **Two browser gates ran here through a preload** that names the installed Chromium. No gate file was touched for it.
+- **Reading the preview and production** made share links that end after 23 hours. No link or token was printed.
+PR: https://github.com/aqua-019/satoshis-vision-v1/pull/304, a draft into `main`
+LOG-LINE: the last line of `handoffs/LOG.md`, added with the stamp.
+NOTES, for L2:
+- **The corrected coin count reaches no page.** Nothing in `app/src` asks for `/api/xmr/emission`. `MarketsPage.tsx:167` has its own start of 18,132,000, on `v7` too: `/live/markets` stays 171 coins low, and its remark "Same constants as the backend" is no longer true.
+- **Two pages name another start of the tail:** `TechTab.tsx:205` says May 2022 and block 1,978,433, `timeline.ts:121` says August 2022.
+- Low · a real hole of about six hours in the source breaks a line a little more often: `mimblewimblecoin` over 30 days is two pieces, and was one.
+- Low · `numOrNull(null)` is still 0 elsewhere in `api/markets.js`, so a missing 24-hour change reads as 0. Older.
+- Low · if only nodes of another network answered, their height would be the measure.
 
 ## 8 · FEEDBACK (L2 to L3, read first)
 
