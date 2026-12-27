@@ -2203,6 +2203,9 @@ const ENGINE = 'src/stage/engine.ts', ENGINE_GZ = 9_000, FOLDERS_RAW = 600_000;
  *  so that a session that adds a folder has no limit to raise here. Measured with 30 folders: 70 B gzip and
  *  212 raw a line, up to 889 and 505 a cut. */
 const LINE = { gz: 100, raw: 250 }, CUT = { gz: 1_000, raw: 800 };
+/** What the pages in folders bring into the modules of the stage that all of them load. The simulators had their limits
+ *  measured before the pages came. -69 measures every limits.json anew, on the tree with all folders, and takes this out. */
+const STAGE_GZ = 4_000;
 /** All that can be loaded from these files, at once or later, up to the files where `stop` says so. */
 function reach(files, stop) {
   const seen = new Set(), todo = [...files];
@@ -2512,6 +2515,7 @@ for (const p of folders) {
   R.ok(p.page.length === 1 && p.sceneAt.length === (scene ? 1 : 0) && !p.sceneAt.some((f) => p.first.has(f)),
     `${p.id}: the page is one lazy chunk${scene ? ', and its scene is another that comes after it' : ''} (${[...p.page, ...p.sceneAt].join(', ')})`,
     'a page that something imports at once is paid by others, and a scene that its page imports at once stands before the text');
+  limits.firstLoadGz += STAGE_GZ;
   const is = { firstLoadGz: sum([...p.first], 'gz') + INFLATE, scriptsRaw: sum(p.scripts, 'raw') + INFLATE, cssGz: sum(p.css, 'gz') + INFLATE, sceneGz: sum(p.scene, 'gz') + INFLATE };
   const more = p.id === 'sim' || p.within === 'sim' ? SIMULATORS.length : 0; // their lines, in the script of the page
   const max = { ...limits, firstLoadGz: limits.firstLoadGz + room('gz', EAGER) + LINE.gz * more, scriptsRaw: limits.scriptsRaw + (p.within ? 0 : LINE.raw * more) };
