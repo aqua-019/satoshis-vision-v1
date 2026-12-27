@@ -13,7 +13,7 @@
  *
  * Run from app/, with the built site served by scripts/serve-dist.mjs: node verify-p-quotes.mjs
  */
-// ci-seconds: 30
+// ci-seconds: 25
 import { registerHooks } from 'node:module';
 import { BASE, launchChromium, makeReporter } from './verify-lib.mjs';
 
