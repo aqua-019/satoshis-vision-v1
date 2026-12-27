@@ -195,7 +195,7 @@ function nokycFailures(html) {
  * Clause 7 named the wrong number for the clause on the source code, 10 and not 11. That was put right
  * after DAY, and the terms stayed what they were.
  */
-const DAY = '25 December 2026';
+const DAY = '27 December 2026';
 const CLAUSES = [
   ['what', '18e947755156'], ['identity', 'f24a74f40483'], ['custody', '42506fbb1491'], ['data', 'f7eb1c09167f'], ['access', '1ffd463041bd'],
   ['accuracy', 'bc9d317be160'], ['content', '70fad861fb92'], ['funding', '4c001046e008'], ['legal', 'b068f2bd4cfa'], ['use', 'b026bf0861cc'],

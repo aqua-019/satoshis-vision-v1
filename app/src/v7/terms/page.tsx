@@ -11,7 +11,7 @@ import { Stage } from "@/stage";
 import.meta.glob("./stills/index.ts", { eager: true });
 
 /** Clause 13: it changes with the clauses, and with nothing else. */
-const DAY = "25 December 2026";
+const DAY = "27 December 2026";
 
 const ASK = [
   "Name", "Address", "Date of birth", "Nationality", "Passport", "Photo of you", "Proof of address", "Fingerprint", "Phone number",
