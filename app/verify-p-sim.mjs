@@ -454,7 +454,7 @@ const frame = async () => {
   await off.context().close();
   errors[SIM].length = before; // what React says of the script that did not come
 
-  const still = [];
+  const still = [], six = [];
   const cut = (script) => (p) => p.route(script, (r) => r.abort());
   const bare = (p) => p.addInitScript(() => { const { getContext } = HTMLCanvasElement.prototype; HTMLCanvasElement.prototype.getContext = function (kind, ...a) { return kind === 'webgl2' ? null : getContext.call(this, kind, ...a); }; });
   await Promise.all([['1440 px, no scene', cut('**/assets/scene-*.js'), {}], ['390 px, no engine', cut('**/assets/engine-*.js'), { width: 390, height: 844, hasTouch: true, isMobile: true }], ['1440 px, no WebGL2', bare, {}]].map(async ([what, before, o]) => {
@@ -463,10 +463,17 @@ const frame = async () => {
     await page.getByRole('button', { name: 'Show me' }).click();
     const ring = await until(page.waitForFunction(() => { const e = document.querySelector('.spots [data-on]'); return e && getComputedStyle(e).boxShadow !== 'none'; }, null, { timeout: 5000 }));
     if (!says || !ring) still.push(`${what}: says so ${says}, ring ${ring}`);
+    // no simulator with that many places has a folder yet, so this one is given those of Assembly line
+    if (o.width) six.push(...await page.evaluate(() => {
+      const seg = document.querySelector('.dock .seg'), all = ['Whole line', '1 Amount', '2 Ring', '3 Two boxes', '4 Range', '5 Seal'].map((t) => Object.assign(seg.firstElementChild.cloneNode(), { textContent: t }));
+      seg.replaceChildren(...all);
+      return all.filter((b) => b.getBoundingClientRect().right > innerWidth - 16 || b.scrollHeight > b.clientHeight + 1).map((b) => b.textContent);
+    }), ...await badly(page));
     errors[at] = (errors[at] ?? []).filter((e) => !/^stage sim: /.test(e)); // what the ground says of it
     await page.context().close();
   }));
   R.ok(!still.length, 'where the scene or the engine does not come, or there is no WebGL2, the picture stands and says so, and a ring shows what the light would have shown', still.join(' · '));
+  R.ok(!six.length, '390 px: six places to choose from, as Assembly line will have them, go on in a second line and not out to the side', six.join(' · '));
 
   const old = SIMS.filter((s) => !SIMULATORS.some((m) => m.p === s.id)), page = await open(SIM);
   await inView(page);

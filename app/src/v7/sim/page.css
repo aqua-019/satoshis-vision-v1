@@ -34,6 +34,9 @@
 /* the empty part of the dock lies over the picture, on a phone over all of it */
 .p-sim .stage .dock { pointer-events: none; }
 .p-sim .stage .dock > * { pointer-events: auto; }
+/* three places to choose from, or up to six as in Assembly line, go on in a second line where a phone has no room for them */
+.p-sim .dock .seg:has(> :nth-child(3)) { flex-wrap: wrap; }
+.p-sim .dock .seg > button { flex-grow: 1; }
 .p-sim .btn[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--hue); color: var(--hue2); }
 
 /* words that hang on the picture. The dark behind them is for the moments when it is bright there */
