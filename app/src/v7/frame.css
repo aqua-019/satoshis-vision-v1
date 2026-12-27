@@ -11,6 +11,15 @@
 @font-face { font-family: "Newsreader"; font-style: italic; font-weight: 500; font-display: swap; src: url(/fonts/newsreader-italic-500.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 @font-face { font-family: "Newsreader"; font-style: italic; font-weight: 600; font-display: swap; src: url(/fonts/newsreader-italic-600.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+2074, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 
+/*
+ * What stands in for that italic until it is there. Each has the widths and the height of Newsreader's (over the
+ * headlines of the 30 pages), as styles.css has it for the mono, so that a line breaks where it will break.
+ * The width of a headline is given in em, because 1ch is that of whichever font is showing: 1ch of the mockup is .57em.
+ */
+@font-face { font-family: "Newsreader as Georgia"; font-style: italic; font-weight: 500 600; src: local("Georgia Italic"), local("Georgia-Italic"); size-adjust: 88%; ascent-override: 83.52%; descent-override: 30.11%; line-gap-override: 0%; }
+@font-face { font-family: "Newsreader as Times"; font-style: italic; font-weight: 500 600; src: local("Times New Roman Italic"), local("TimesNewRomanPS-ItalicMT"), local("Liberation Serif Italic"), local("LiberationSerif-Italic"), local("Tinos Italic"), local("Tinos-Italic"); size-adjust: 98.5%; ascent-override: 74.62%; descent-override: 26.9%; line-gap-override: 0%; }
+@font-face { font-family: "Newsreader as Noto"; font-style: italic; font-weight: 500 600; src: local("Noto Serif Italic"), local("NotoSerif-Italic"); size-adjust: 85.5%; ascent-override: 85.96%; descent-override: 30.99%; line-gap-override: 0%; }
+
 @layer frame {
 /* the whole width, a ground of its own, and nothing that moves behind it */
 .main--page { padding: 0; gap: 0; background: #050506; }
@@ -23,7 +32,7 @@ body:has(.main--page)::before { animation: none; }
   --bg: #050506; --sf: #0C0C0E; --sf2: #121114; --sf3: #1A181B;
   --d: #FF6600; --ac: #FF8C3B; --trk: #FFD9B8; --g: #2BD673; --g2: #8CFFB8; --v: #B99BFF; --v2: #DCCBFF; --cy: #6FD8FF; --cy2: #C4F0FF; --ye: #FFD25E; --re: #FF6B7F;
   --hue: var(--ac); --hue2: var(--trk);
-  --sans: var(--f-sans); --mono: var(--f-mono); --voice: var(--f-serif); --ease: cubic-bezier(.22, .8, .24, 1);
+  --sans: var(--f-sans); --mono: var(--f-mono); --voice: "Newsreader", "Newsreader as Georgia", "Newsreader as Times", "Newsreader as Noto", Georgia, serif; --ease: cubic-bezier(.22, .8, .24, 1);
   /* what the header and the bar at the foot leave free; both say how high they are, or are as high as today */
   --stage: max(760px, calc(100dvh - var(--head, 61px) - var(--foot, 28.5px)));
   flex: none; background: var(--bg); color: var(--tx); font: 16px/1.55 var(--sans); -webkit-font-smoothing: antialiased; overflow-wrap: normal;
@@ -70,7 +79,8 @@ body:has(.main--page)::before { animation: none; }
 .v7 .lede { font-size: 18px; line-height: 1.5; color: var(--mut); max-width: 46ch; }
 
 .v7 .pin { position: absolute; width: 248px; padding: 12px 14px 13px; border-radius: 12px; border-left: 2px solid var(--pin, var(--hue)); background: rgba(8, 8, 10, .74); backdrop-filter: blur(10px); box-shadow: inset 0 0 0 1px var(--line), 0 18px 50px rgba(0, 0, 0, .45); }
-.v7 .pin[data-off] { opacity: .3; }
+/* its place is not in the picture now: the line goes, and the colour that ties the card to it. The mockup fades the card to .3, where nobody can read it */
+.v7 .pin[data-off] { --pin: var(--low) !important; color: var(--mut); }
 .v7 .pin .m { color: var(--pin, var(--hue)); }
 .v7 .pin b { display: block; margin-top: 4px; font: 500 17px/1.25 var(--sans); }
 .v7 .pin p { margin-top: 4px; font-size: 13.5px; line-height: 1.45; color: var(--mut); }
