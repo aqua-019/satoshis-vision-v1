@@ -139,21 +139,21 @@ Time tide:
 
 ## 5 · DONE-CRITERIA
 
-- [ ] `verify-stage` is green for `simulators`, `sim`, and with scripts blocked every word and every table of the pages is there, at 390 and 1,440 px.
-- [ ] A test answer with other values changes every live figure, and a silent feed leaves an em-dash and no wrong sentence. Fails when: one figure keeps the mockup's value.
-- [ ] Every fixed fact has a link, and a day or at least a year, and the gate counts them. Fails when: one has none.
-- [ ] The 34 files stand in `docs/v7-mockups/pages/`, `node docs/v7-mockups/pages/build.mjs` builds a page from them that opens at `#thermostat`, and `verify-future` finds nothing in them.
-- [ ] **A folder is enough.** A throwaway folder for `metronome` with a form, a scene, its sums and its limits shows up in the page, in `verify-p-sim`, in `verify-bundle` and in the script of the stills, and `git status` names nothing outside it. Without it the old one stands there again.
-- [ ] Each of the 21 opens from the wall and by its address, in the new frame, at 390 and 1,440 px, and the old twenty draw what they drew before.
-- [ ] A thousand casts of Time tide give ages whose median and quarters agree with the wallet's curve, within a twentieth. Guessing the newest one is right about as often as the page says.
-- [ ] With a fixed seed the cast is the mockup's: the real one is the ninth of sixteen.
-- [ ] Leaving a simulator stops it: no frame, no timer, no worker.
-- [ ] Every control works with the keyboard alone and by touch alone, and what it changes is read out. With reduced motion every state can still be reached.
-- [ ] The list of D stands in section 7, and L2 can tick it off without opening the old pages.
+- [x] `verify-stage` is green for `simulators`, `sim`, and with scripts blocked every word and every table of the pages is there, at 390 and 1,440 px.
+- [x] A test answer with other values changes every live figure, and a silent feed leaves an em-dash and no wrong sentence. Fails when: one figure keeps the mockup's value.
+- [x] Every fixed fact has a link, and a day or at least a year, and the gate counts them. Fails when: one has none.
+- [x] The 34 files stand in `docs/v7-mockups/pages/`, `node docs/v7-mockups/pages/build.mjs` builds a page from them that opens at `#thermostat`, and `verify-future` finds nothing in them.
+- [x] **A folder is enough.** A throwaway folder for `metronome` with a form, a scene, its sums and its limits shows up in the page, in `verify-p-sim`, in `verify-bundle` and in the script of the stills, and `git status` names nothing outside it. Without it the old one stands there again.
+- [x] Each of the 21 opens from the wall and by its address, in the new frame, at 390 and 1,440 px, and the old twenty draw what they drew before.
+- [x] A thousand casts of Time tide give ages whose median and quarters agree with the wallet's curve, within a twentieth. Guessing the newest one is right about as often as the page says.
+- [x] With a fixed seed the cast is the mockup's: the real one is the ninth of sixteen.
+- [x] Leaving a simulator stops it: no frame, no timer, no worker.
+- [x] Every control works with the keyboard alone and by touch alone, and what it changes is read out. With reduced motion every state can still be reached.
+- [x] The list of D stands in section 7, and L2 can tick it off without opening the old pages.
 - [ ] `git diff --name-only origin/v7...HEAD`, after the last merge, names nothing outside YOURS.
 - [ ] Each new or changed assertion was seen to fail once on a broken copy, listed in section 7, and each that went is named with its subject. The section 6 commands exit 0.
-- [ ] The `verify` skill was run on `/learn/simulators`, `/learn/sim?p=decoy`, `?p=fcmp`, `?p=skyline`, `?p=stressnet` and `?p=nonsense`, at 1,760, 1,440 and 390 px, with the steps in section 7.
-- [ ] `design-reviewer` compared every section and state with the mockup, still and moving, in Classic, with one look each at Indigo and Phosphor. `director-quality` re-judged the figures, the facts against their sources, and the list of D. Both in a fresh context. No finding of Medium or higher is left.
+- [x] The `verify` skill was run on `/learn/simulators`, `/learn/sim?p=decoy`, `?p=fcmp`, `?p=skyline`, `?p=stressnet` and `?p=nonsense`, at 1,760, 1,440 and 390 px, with the steps in section 7.
+- [x] `design-reviewer` compared every section and state with the mockup, still and moving, in Classic, with one look each at Indigo and Phosphor. `director-quality` re-judged the figures, the facts against their sources, and the list of D. Both in a fresh context. No finding of Medium or higher is left.
 - [ ] Section 7 is filled, with a `LOG-LINE:` and `NOTES:`, and `status:` is `done`.
 - [ ] The draft pull request into `v7` is open with Known limits in its text, the last commit is pushed, and CI is green on it.
 
@@ -173,10 +173,10 @@ Then, with the built site served as `verify-site.mjs` says, these one after the 
 
 ## 7 · REPORT
 
-STATUS: in progress
+STATUS: waits for -54. Everything in section 3 is built, tested and reviewed. -54 (#288) is finished and its CI is green, but it was not in `v7` when the three hours of looking ended, on 27 Dec 2026 at 03:17 UTC. After its merge: `origin/v7` into this branch, section 6, the draft.
 MODEL: the lead for the code, the gates and the pictures; `design-reviewer` and `director-quality` as judges, each on the model pinned for its seat in CLAUDE.md's lineup.
 EFFORT: the two seats as pinned. For the lead `printenv CLAUDE_EFFORT` prints `max`.
-GATE-TALLY: rehearsed in CI's browser on the tree with the whole of -54 in it, while -54 is not in `v7`: section 6 from its first line to its last, all exit 0 in one run of 18 minutes. The 39 browser gates that it leaves to CI exit 0 as well, `verify-mm-cells`, `verify-mm-insp` and `verify-mm-list` only when nothing else runs beside them. What was red on the way stands under REVIEW, and one step of `verify-contrast` that is not of these pages under NOTES. The run that counts comes after the last merge.
+GATE-TALLY: evaluated 17 boxes, 4 open. All four wait for -54 in `v7`: what the branch changes after the last merge, section 6 after it, this section as `done`, and the draft. Section 6 is rehearsed in CI's browser on the tree with the whole of -54 in it, from its first line to its last, all exit 0 in one run of 18 minutes. The 39 browser gates that it leaves to CI exit 0 as well, `verify-mm-cells`, `verify-mm-insp` and `verify-mm-list` only when nothing else runs beside them. What was red on the way stands under REVIEW, and one step of `verify-contrast` that is not of these pages under NOTES. The run that counts comes after the last merge.
 REVIEW: two rounds, both in fresh contexts that did not build it. One re-judgment home for gates, code and figures: `director-quality`. For the look and the use: `design-reviewer`.
 - Round 1, five passes: 23 findings, 1 High, 13 Medium, 9 Low. The High and Medium ones are 11 different faults, all reproduced and repaired.
 - Round 2, two passes, only on the repairs: 6 findings, 5 Medium, 1 Low. The five are reproduced and repaired. The repairs of round 1 held.
@@ -187,7 +187,7 @@ REVIEW: two rounds, both in fresh contexts that did not build it. One re-judgmen
 SCENARIO-STATUS: none, normal mode
 LOOP LOG: round 1: 23 (1 High, 13 Medium, 9 Low) · round 2: 6 (0, 5, 1) · no fingerprint twice
 
-*Base: `2903663fb3df9b7767c784abdd871e84dd9dc36f`, the branch of -54, with its later commits up to `7fd4a3a` merged in. to follow*
+*Base: `2903663fb3df9b7767c784abdd871e84dd9dc36f`, the branch of -54, with its later commits up to its last, `e80761f`, merged in. to follow*
 
 **How a simulator is added, for -71 to -77**
 
