@@ -227,7 +227,7 @@ Attacks, those who are paid to look:
 - [x] The list of D stands in section 7, and L2 can tick it off without opening the old pages.
 - [ ] `git diff --name-only origin/v7...HEAD`, after the last merge, names nothing outside YOURS.
 - [ ] Each new or changed assertion was seen to fail once on a broken copy, listed in section 7, and each that went is named with its subject. The section 6 commands exit 0.
-- [ ] The `verify` skill was run on `/monero/legality` with three places and all five things to do, `/monero/attacks` with all ten, at 1,760, 1,440 and 390 px, with the steps in section 7.
+- [x] The `verify` skill was run on `/monero/legality` with three places and all five things to do, `/monero/attacks` with all ten, at 1,760, 1,440 and 390 px, with the steps in section 7.
 - [x] `design-reviewer` compared every section and state with the mockup, still and moving, in Classic, with one look each at Indigo and Phosphor. `director-quality` re-judged the figures, the facts against their sources, and the list of D. Both in a fresh context. No finding of Medium or higher is left.
 - [ ] Section 7 is filled, with a `LOG-LINE:` and `NOTES:`, and `status:` is `done`.
 - [ ] The draft pull request into `v7` is open with Known limits in its text, the last commit is pushed, and CI is green on it.
@@ -249,6 +249,11 @@ Then, with the built site served as `verify-site.mjs` says, these one after the 
 ## 7 · REPORT
 
 STATUS: in progress. Both pages, their stills and their gates are done, on the ground of -54's branch. Both rounds of review are over, and everything of Medium or higher that they found is repaired. Open are one question to Aqua (DECISION 1) and the merge of -54 into `v7`.
+OPEN BOXES: four of section 5, besides the draft, and none of them can close before -54 is in `v7`. On 27 Dec 2026, 01:31 UTC, `origin/v7` stands at `559c6a8`, has no handoff -54, and -54's own branch says `in_progress`.
+- `verify-stage` is not on this branch, it comes with -54. In the trial merge with `7fd4a3a` it is green for both pages. With scripts blocked every word and every table is there: `verify-legality` and `verify-p-attacks` look at that at 390 and 1,440 px.
+- The files against `v7` can be counted only after the last merge. Against the commit that this branch began on, `2903663f`, there are 28, and none is outside YOURS.
+- The planted faults are done and listed below. The section 6 commands all exited 0 in the trial merge, but they have to on this branch, and `verify-stage` is one of them.
+- This section still lacks what the merge and the draft bring: the tally, the pull request and the LOG line.
 MODEL: the lead on the session's configured model, which wrote both pages and both gates. Seven `researcher` seats in one workflow read the links. In each round of review one `design-reviewer` and one `director-quality` for each page, on the models pinned for their seats. No override and no fallback, no writing worker.
 EFFORT: the lead at `max`; `printenv CLAUDE_EFFORT` printed `max`. All other seats xhigh, as pinned.
 GATE-TALLY: still to come, after the merge. In the trial merge with `7fd4a3a`: `verify-stage` 121, `verify-legality` 50, `verify-p-attacks` 27, `verify-contrast` 163, all green.
@@ -702,28 +707,31 @@ With July and August swapped on the page, eight of the 23 of the first version w
 One word and one shape for each status, 5 answers in each row, a link that leads out, and a day for each stay, in the new form.
 
 **`verify-contrast`:** on this branch only the lines that open the Legality page changed. At the merge v7's version is taken whole, and each folder has the `opens.mjs` that it asks for.
-### The walk (`verify` skill), Legality on `a67d755`, Attacks on `7a73a93`
+### The walk (`verify` skill), both pages as they are in `ab7ab48`
+
+Rows with ° were walked on 27 Dec 2026 in the trial merge with -54's `7fd4a3a`, the others on this branch. After the real merge the rows with ° are walked once more.
 
 The built site, served as Vercel would. The feeds answer 501 here, so the header and the foot show an em-dash, and the site's own yellow line says that they are silent. Nothing on the two pages needs them.
 
 | Page | Width | How | What was seen |
 |---|---|---|---|
 | Legality | 1,440 | opened through the command palette, mouse | opens with the European Union and `Trade on an exchange`. The five things to do give 29/0/1/1, 4/12/1/14, 24/1/2/4, 24/2/3/2 and 19/1/2/9 (allowed, hard, no clear rule, forbidden), and each marks its line on the card |
-| Legality | 1,440 | a click on the name `Turkey` on the globe | the globe turns, the card says Turkey: forbidden on exchanges and for paying |
+| Legality ° | 1,440 | mouse: Turkey by its name on the globe, Dubai in the card, Indonesia in the list, each with all five things to do | 15 looks. Each time the five answers on the card, the marked line, the counts at the left, the marked row of the list and what is read out agree with `facts.ts`, and all links of the row are there. The globe turns to each |
 | Legality | 1,440 | a click on 130 cities that lie in front | 104 give the right row and 10 lie under the card. 16 give another one or nothing: eight towns nearer to a neighbour than one light of the globe, four under a name, two small islands, and Brussels and Luxembourg, over which Switzerland's light stands |
 | Legality | 1,440 | a click in the middle and at the top of each of the 13 lights that can be seen, for `Keep it` and for `Trade on an exchange`, with the reviewer's own script | 46 of 48 pick that place. The other two hit the name `European Union`, which lies over Ukraine's short light, and pick what the name says |
 | Legality | 1,440 | the row of Japan in the list | the picture comes back into sight with Japan on the card. Head and foot of the site stay |
 | Legality | 1,440 | Russia, China, Dubai and Abu Dhabi picked in the list | the changed rows: hard on exchanges in Russia, four times forbidden in China, `No clear rule` for mining in Dubai and Abu Dhabi |
-| Legality | 1,760 | the address typed, keyboard alone | Dubai typed into the card: allowed, forbidden, forbidden, no clear rule, forbidden |
-| Legality | 390 | finger | Nigeria picked on the globe, then `Mine it`: allowed, 24/2/3/2. Of 130 cities 116 give the right row |
+| Legality ° | 1,760 | the address typed, keyboard alone: Turkey and Dubai typed into the card, Indonesia with the enter key in the list, each with all five | the same 15 looks, all right |
+| Legality ° | 390 | finger: Turkey by a tap on Ankara on the globe, Dubai in the card, Indonesia in the list, each with all five | the same 15 looks, all right. A phone has no names on the globe, as in the mockup |
+| Legality | 390 | a finger on 130 cities that lie in front | 116 give the right row and 4 lie under the card. 10 give another one or nothing: towns near a border and two small islands |
 | Legality | 1,440 | reduced motion | the picture stands still, the note says `The arcs of light are payments`, and what the still shows once another place is picked |
 | Legality | 1,440 and 390 | reduced motion, and no WebGL2 at 1,440: a click or a finger on four cities and three masts of the still | each picks its place, the first one too |
 | Legality | 1,440 | the scene blocked on purpose | in the picture the masts and the names answer, and land alone does nothing. The still stays, China picked from the list: no clear rule, then four times forbidden. The note says `The picture stands still. It shows Europe and “Trade on an exchange”` |
-| Attacks | 1,440 | opened through the command palette, mouse, all ten | each time the card with its two days and all its links, the vessel turned, the line to the crack. The tenth is red and `Still open` |
-| Attacks | 1,760 | the address typed, keyboard, all ten | the same |
-| Attacks | 390 | finger, all ten | the same, the card above the list. No line there: the frame hides it on a phone, as the mockup does |
-| Attacks | 1,440 | reduced motion, all ten | the picture stands still, the card stays bright, and the note says which crack is shown |
-| Attacks | 1,440 | the scene blocked on purpose | the still stays, and all ten can be read |
+| Attacks ° | 1,440 | opened through the command palette, mouse, all ten | each time the card with its two days and all its links, the vessel turned, the line to the crack. The tenth is red and `Still open` |
+| Attacks ° | 1,760 | the address typed, keyboard, all ten | the same |
+| Attacks ° | 390 | finger, all ten | the same, the card above the list. No line there: the frame hides it on a phone, as the mockup does |
+| Attacks ° | 1,440 | reduced motion, all ten | the picture stands still, the card stays bright, and the note says which crack is shown |
+| Attacks ° | 1,440 | the scene blocked on purpose | the still stays, and all ten can be read |
 | Both | 1,440 | Indigo and Phosphor | headline, card, buttons and lines take the theme's colours. The picture keeps its own |
 
 No error in the console but the one of the scene that was blocked.
