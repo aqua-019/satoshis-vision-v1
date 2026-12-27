@@ -65,7 +65,7 @@ export const OTHER = protocols.map((p) => ({
 export const otherFacts = answer(OTHER), noFacts = answer([]), emptyFacts = answer(protocols.map(({ id }) => ({ id, state: null, now: null, figures: null, parts: null, tiers: null })));
 /** Those of the mockup, and the same as if they were today's: what is set against it stays as it is when the build's own copy changes. */
 export const MOCK = JSON.parse(readFileSync(new URL('../../../../../docs/v7-mockups/pages/facts.json', import.meta.url), 'utf8')).protocols;
-export const mockFacts = answer(MOCK);
+export const mockFacts = answer(MOCK), feeds = mockFacts;
 /** What the build's own copy says of one protocol: every text of it that is longer than a word. */
 export const oldWords = (id) => { const p = protocols.find((x) => x.id === id), all = (o) => Object.values(o).flatMap((v) => (typeof v === 'object' ? all(v) : [String(v)])); return all(p).filter((s) => / /.test(s) && !s.startsWith('https:')); };
 /** The text of the page, small letters and one space between words, so that a chip in capitals counts as well. */
