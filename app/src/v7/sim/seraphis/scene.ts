@@ -40,8 +40,8 @@ function* wheel(G: Geo, r: () => number, kind: number, aux: number, R: number, n
 export default (): Scene => {
   const g = glide(), cam = Camera({ yaw: 0.5, pitch: 0.2, d: 1080, tx: 0, ty: 14, tz: 0, fov: 40, ox: 0.18, oy: -0.02 }), still = 8;
   let turn = still * 0.1, hold = 0, red = 0, apart = 1;
-  /** Over a wheel, once it stands by itself. */
-  const over = (x: number, y: number) => (): V3 | null => (apart > 0.5 ? [x, y, 0] : null);
+  /** Over a wheel, once it stands by itself. In the mockup the words fade in from 0.5 to 0.92. */
+  const over = (x: number, y: number) => (): V3 | null => (apart > 0.7 ? [x, y, 0] : null);
   return {
     cap: 330000,
     still,
@@ -107,10 +107,6 @@ void scene(float kind,float seed,float aux,inout vec3 p,vec3 q,inout vec3 c,inou
         glow: [[0.62, 0.5, 1.6, 1.7, [0.018, 0.044, 0.034]], [0.44, 0.44, 2.6, 2, [0.03, 0.018, 0.058]], [0.82, 0.52, 2.6, 2, [0.012, 0.036, 0.022]]],
       };
     },
-    places: {
-      chain: over(-252, 208), yours: over(0, 174), sum: over(252, 202),
-      /** How strong the words over the wheels are, as x. */
-      words: () => [clamp((apart - 0.5) * 2.4), 0, 0],
-    },
+    places: { chain: over(-252, 208), yours: over(0, 174), sum: over(252, 202) },
   };
 };

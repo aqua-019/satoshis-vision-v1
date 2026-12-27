@@ -16,14 +16,13 @@ const FIRST = 1;
 
 export default function Carrot() {
   const { facts, keys, at, pick } = useKeys("carrot", FIRST), n = keys.length, lv = n ? sees(at, n, 3) : 1, says = n ? card(keys, at, facts?.state) : null, past = n > 0 && (at !== FIRST || Math.round(lv) !== 1);
-  const set = useStage(), still = useStill(), came = React.useRef<HTMLDivElement>(null), went = React.useRef<HTMLDivElement>(null);
+  const set = useStage(), still = useStill();
   React.useEffect(() => set({ lv, at: n ? at : FIRST }));
 
   return (
     <Frame
       id="carrot" scene={() => import("./scene")} data={{ levels: n }} title={<>What each key <em>can see.</em></>} wide={9} card={360} past={past}
-      onFrame={(_, place) => [came, went].forEach((e, i) => { if (e.current) e.current.style.opacity = String(Math.max(0, Math.min(1, (place("see")?.[0] ?? 1) - i))); })}
-      over={<><div ref={came}><Label at="in" x={-0.5}>came in</Label></div><div ref={went}><Label at="change" x={-0.5}>your change</Label><Label at="spent" x={-0.5}>spent</Label></div></>}
+      over={<><Label at="in" x={-0.5}>came in</Label><Label at="change" x={-0.5}>your change</Label><Label at="spent" x={-0.5}>spent</Label></>}
       say={
         <>
           <b>{says?.head ?? "A key for each pair of eyes."}</b>

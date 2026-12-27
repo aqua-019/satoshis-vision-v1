@@ -109,7 +109,7 @@ export default async function check({ R, open, load, mock, until, ready }) {
   await page.context().close();
 
   // the questions stand over the wheels, and there are none over the one piece
-  const live = await open({ pace: 100 }), over = (n) => until(live.waitForFunction((n) => document.querySelectorAll('.stage .lab[data-on]').length === n && (n === 0 || +document.querySelector('.stage .lab').parentElement.style.opacity === 1), n, { timeout: 20_000 }));
+  const live = await open({ pace: 100 }), over = (n) => until(live.waitForFunction((n) => document.querySelectorAll('.stage .lab[data-on]').length === n, n, { timeout: 20_000 }));
   await live.waitForSelector('.stage canvas.on', { timeout: 60_000 });
   const first = await over(3);
   await live.getByRole('button', { name: 'Today: one piece' }).click();

@@ -10,7 +10,7 @@ import { Figures, State, now, useProtocol } from "./now";
 import.meta.glob("./stills/index.ts", { eager: true });
 
 export default function Seraphis() {
-  const [e, put] = React.useState(FIRST), words = React.useRef<HTMLDivElement>(null);
+  const [e, put] = React.useState(FIRST);
   const set = useStage(), still = useStill(), facts = useProtocol("seraphis");
   const { head, text, score } = card(e, facts?.state), past = e.kind === "one" || e.changed;
   React.useEffect(() => set(picture(e)));
@@ -25,13 +25,12 @@ export default function Seraphis() {
       id="seraphis" scene={() => import("./scene")} title={<>One engine, <em>three parts.</em></>} wide={9} card={352} past={past}
       // that it runs again after a while is not read out, only what follows a control is
       aloud={false}
-      onFrame={(_, place) => { if (words.current) words.current.style.opacity = String(place("words")?.[0] ?? 1); }}
       over={
-        <div ref={words}>
+        <>
           <Over at="chain" asks={QUESTIONS[0]}>{e.changed && !still ? "every one of them" : `one of ${RING}`}</Over>
           <Over at="yours" asks={QUESTIONS[1]}>the key image</Over>
           <Over at="sum" asks={QUESTIONS[2]}>the amounts</Over>
-        </div>
+        </>
       }
       say={
         <>

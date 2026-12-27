@@ -16,7 +16,8 @@ export default (): Scene<{ levels: number }> => {
   const g = glide(), cam = Camera({ yaw: 0.36, pitch: 0.115, d: 880, tx: 10, ty: 70, tz: 0, fov: 44, ox: 0.17, oy: -0.02 });
   /** Before each of the three heaps, on the floor: what came in, change, and what was spent. */
   let heaps: V3[] = [], lk = 0;
-  const by = (i: number) => () => (lk > (i ? 1 : 0) ? heaps[i] ?? null : null);
+  /** Its name is there from the middle of the time on in which it fades in in the mockup. */
+  const by = (i: number) => () => (lk > (i ? 1.5 : 0.5) ? heaps[i] ?? null : null);
   return {
     cap: 330000,
     still: 8,
@@ -118,7 +119,7 @@ void scene(float kind,float seed,float aux,inout vec3 p,vec3 q,inout vec3 c,inou
         glow: [[0.62, 0.42, 2.2, 1.4, [0.012 * k, 0.048 * k, 0.036 * k]], [0.42, 0.62, 2.8, 1.8, [0.04, 0.028, 0.014]]],
       };
     },
-    /** `in`, `change` and `spent`: where the names of the heaps hang, once the key sees them. `see`: how much it sees by now. */
-    places: { in: by(0), change: by(1), spent: by(2), see: () => [lk, 0, 0] },
+    /** Where the names of the heaps hang, once the key sees them. */
+    places: { in: by(0), change: by(1), spent: by(2) },
   };
 };

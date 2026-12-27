@@ -42,8 +42,7 @@ export default async function check(gate) {
 
   // the picture hears of the key, and the names come and go with the coins
   const live = await open({ pace: 60, before: listen }), over = (due, says) => until(live.waitForFunction(([due, lv]) => {
-    const all = [...document.querySelectorAll('.stage .lab')].map((e) => [e.textContent, e.hasAttribute('data-on') ? +getComputedStyle(e.parentElement).opacity : 0]);
-    return all.length === 3 && all.every(([name, o]) => (due.includes(name) ? o > 0.95 : o < 0.05)) && Math.abs(window.__told.at(-1)[1] - lv) < 0.05 && Math.abs(window.__told.at(-1)[3] - lv) < 0.05;
+    return [...document.querySelectorAll('.stage .lab[data-on]')].map((e) => e.textContent).join() === due.join() && Math.abs(window.__told.at(-1)[1] - lv) < 0.05 && Math.abs(window.__told.at(-1)[3] - lv) < 0.05;
   }, [due, says], { timeout: 30_000 }));
   await live.waitForSelector('.stage canvas.on', { timeout: 60_000 });
   const run = [await over(['came in'], 1)];
