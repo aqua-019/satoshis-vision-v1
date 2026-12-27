@@ -6,13 +6,14 @@
  * It opens the built page and has the engine draw one picture, at the second that the scene names as
  * `still`. The pictures go into src/v7/<id>/stills/, and index.ts beside them says where the camera and
  * the places of the scene stood, so that the pins hang right while the still stands. Take them again
- * after a change of the scene, of its data, or of a Photo's height.
+ * after a change of the scene, of its data, or of a Photo's height. A simulator is sim/<p>, and all of
+ * them together are sim.
  */
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { launchChromium } from "../verify-lib.mjs";
-import { FOLDERS } from "./folders.mjs";
+import { FOLDERS, SIMULATORS } from "./folders.mjs";
 import { createDistServer } from "./serve-dist.mjs";
 
 /** The most that a file may weigh, in bytes. */
@@ -114,7 +115,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   await new Promise((r) => server.listen(0, r));
   const { browser } = await launchChromium({ gl: true });
   try {
-    for (const { id, at, dir } of FOLDERS.filter((f) => !only.length || only.includes(f.id))) {
+    for (const { id, at, dir } of [...FOLDERS.filter((f) => f.id !== "sim"), ...SIMULATORS].filter((f) => !only.length || only.some((o) => o === f.id || f.id.startsWith(`${o}/`)))) {
       console.log(`${id}  ${at}`);
       await takeStills(browser, `http://localhost:${server.address().port}${at === "*" ? "/no/such/page" : at}`, dir);
     }
