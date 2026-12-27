@@ -91,7 +91,7 @@ export function stillRiver(): (x: CanvasRenderingContext2D, w: number, h: number
     x.globalCompositeOperation = "lighter";
     for (let i = 0; i < data.length; i += WIDE) {
       const [s, across, , , year, v, seed, wide, r, g, b] = data.subarray(i, i + WIDE), along = from + length * s, wave = RIPPLE * year;
-      if (year && 0.57 + 0.43 * Math.sin(wave + 4.5 * v + 2 * Math.sin(0.149 * wave)) < (seed * 97) % 1) continue; // fewer in the trough of a ripple
+      if (year && 0.64 + 0.23 * Math.sin(wave + 4.5 * v + 2 * Math.sin(0.149 * wave)) + 0.13 * Math.sin(0.43 * wave - 3 * v + 1.3) < (seed * 97) % 1) continue; // fewer in the trough of a ripple
       const [px, py] = down ? [off + across, along] : [along, across], hue = `rgb(${r * 255} ${g * 255} ${b * 255})`;
       if (wide > 12) {
         const soft = x.createRadialGradient(px, py, 0, px, py, wide / 2);

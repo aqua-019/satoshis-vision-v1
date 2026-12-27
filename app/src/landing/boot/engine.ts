@@ -439,10 +439,10 @@ export function drawHome(stage: Stage, first: Live, how: { readonly boots: boole
         h,
         () => {
           card.use(program);
-          card.set(program, { u_way: [...boxOf(wide, water.down), +water.down], u_box: [wide, high], u_time: t, u_mo: mo, u_pr: sharp, u_k: card.light * 2, u_life: LIFE, u_pace: PACE, u_rip: WAVES });
+          card.set(program, { u_way: [...boxOf(wide, water.down), +water.down], u_box: [wide, high], u_time: t, u_mo: mo, u_pr: sharp, u_k: card.light * 1.6, u_life: LIFE, u_pace: PACE, u_rip: WAVES });
           all();
         },
-        { x: 0, y: 0, radius: 1, much: 0, edge: 0, haze: 0.2 },
+        { x: 0, y: 0, radius: 1, much: 0, edge: 0, haze: 0.5, hot: 1.9 },
       );
     else
       card.picture(

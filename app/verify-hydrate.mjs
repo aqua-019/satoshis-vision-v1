@@ -759,6 +759,11 @@ try {
       if (route === RT.FUTURE_TREE) await page.waitForSelector('.t-stage[data-app]', { timeout: 10_000 }).catch(() => {});
       await page.waitForLoadState('networkidle', { timeout: 2_500 }).catch(() => {});
       await page.waitForFunction(() => !document.querySelector('.sk-veil'), { timeout: 3_000 }).catch(() => {});
+      // Until the reader is near, React leaves the river's names on Home as the file has them. So the page is compared once they are React's.
+      if (route === RT.HOME) {
+        await page.locator('.h-river').scrollIntoViewIfNeeded();
+        await page.waitForFunction(() => Object.keys(document.querySelector('.h-river li') ?? {}).some((k) => k.startsWith('__reactFiber')), null, { timeout: 10_000 }).catch(() => {});
+      }
       if (route === RT.LIVE_NETWORK && !folderAt(route)) {
         try {
           await page.waitForFunction(

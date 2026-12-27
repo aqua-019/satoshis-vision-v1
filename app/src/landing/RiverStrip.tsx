@@ -102,7 +102,7 @@ export default React.memo(function River({ door, water }: { door: DoorFacts; wat
       <div aria-hidden="true">
         <div className="h-band">
           {bands.map(([bitcoin, monero], down) => (
-            <svg key={down} className={down ? "h-upright" : "h-lying"} viewBox={down ? "0 0 560 792" : "0 0 1032 596"} preserveAspectRatio="none">
+            <svg key={down} className={down ? "h-upright" : "h-lying"} viewBox={down ? undefined : "0 0 1032 596"} preserveAspectRatio="none">
               <path d={bitcoin} fill="#9a4a14" />
               <path d={monero} fill="#4a31b0" />
             </svg>
@@ -110,7 +110,7 @@ export default React.memo(function River({ door, water }: { door: DoorFacts; wat
         </div>
         <span className="h-side">What it gained</span>
         <span className="h-side h-low">What it withstood</span>
-        <svg className="h-stems" viewBox="0 0 560 1042">
+        <svg className="h-stems">
           {[0, 1].map((narrow) => (
             <g key={narrow} className={narrow ? "h-tight" : "h-roomy"}>
               {lights.map(({ at: key, hue, stems }) => stems[narrow] && <path key={key} d={stems[narrow]} stroke={hue} />)}
