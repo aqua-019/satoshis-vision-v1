@@ -66,17 +66,19 @@ const picture = async (page) => {
   });
 };
 
-/** What the drawing shows: how many blocks have their number under them, and for each word at a line whether it is seen, stands clear of the grains, and is near its line or over the drawing. */
+/** What the drawing shows: how many numbers stand under it, over how many of them a block stands, and for each word at a line whether it is seen, stands clear of the grains, and is near its line or over the drawing. */
 const drawn = async (page) => {
   await picture(page);
   return page.evaluate(() => {
     const cv = document.querySelector('#explorer .blocks canvas'), c = cv.getContext('2d'), k = cv.width / cv.clientWidth, w = cv.clientWidth, h = cv.clientHeight, at = cv.getBoundingClientRect(), card = document.querySelector('#explorer .tunnel').getBoundingClientRect();
     const lit = (x, y, wide, high) => { const { data, width } = c.getImageData(Math.round(x * k), Math.round(y * k), Math.max(1, Math.round(wide * k)), Math.max(1, Math.round(high * k))), out = []; for (let i = 3; i < data.length; i += 4) if (data[i]) out.push([((i >> 2) % width) / k, Math.floor((i >> 2) / width) / k]); return out; };
     // the numbers stand in one row, next to the word for the heap that waits, and there are more than 8 px between two of them
-    const row = [...new Set(lit(0, h - 40, w, 10).map(([x]) => Math.round(x)))].sort((a, b) => a - b), names = row.filter((x, i) => !i || x - row[i - 1] > 8).length;
+    const row = [...new Set(lit(0, h - 40, w, 10).map(([x]) => Math.round(x)))].sort((a, b) => a - b), numbers = row.filter((x, i) => !i || x - row[i - 1] > 8).slice(1);
+    // a block is drawn when the lowest row of its grains stands over its number: a number alone is no block
+    const blocks = numbers.filter((x, i) => lit(x, h - 60, (numbers[i + 1] ?? x + 60) - x - 4, 10).length).length;
     // right of the last block nothing is drawn but the two lines
     const lines = [...new Set(lit(w - 30, 0, 30, h).map(([, y]) => Math.round(y)))].filter((y, i, all) => !i || y - all[i - 1] > 3);
-    return { names, lines, words: [...document.querySelectorAll('#explorer .marks span')].map((e, i) => {
+    return { numbers: numbers.length, blocks, lines, words: [...document.querySelectorAll('#explorer .marks span')].map((e, i) => {
       const r = e.getBoundingClientRect(), over = Math.min(r.bottom, at.bottom) - Math.max(r.top, at.top) > 0;
       const gap = (over ? at.top + lines[i] : at.top) - r.bottom;
       return { says: e.textContent, seen: e.checkVisibility() && r.left >= card.left && r.right <= card.right, clear: !over || !lit(r.left - at.left, r.top - at.top, r.width, r.height).length, near: gap >= 0 && gap < (over ? 12 : 60) };
@@ -164,7 +166,7 @@ try {
     for (const [at, middle] of [[8, null], [96, median]]) {
       await turn(p, at);
       const d = await drawn(p), wants = [`the most a block can hold, ${cap}`, middle && `median, ${middle} kB`];
-      if (d.names !== 13 || d.lines.length !== 2) said.push(`at ${at}: ${d.names - 1} blocks and ${d.lines.length} lines`);
+      if (d.numbers !== 12 || d.blocks !== 12 || d.lines.length !== 2) said.push(`at ${at}: ${d.numbers} numbers, ${d.blocks} blocks over them and ${d.lines.length} lines`);
       if (d.words.length !== 2 || d.words.some((t, i) => !t.seen || !t.clear || !t.near || (wants[i] ? t.says !== wants[i] : !/^median, \d+ kB$/.test(t.says) || t.says === `median, ${median} kB`))) said.push(`at ${at}: ${JSON.stringify(d.words)}`);
     }
     R.ok(!said.length, `${width} px: all twelve blocks are drawn, and the words at the two lines are in sight and clear of the grains, in the smallest storm and in the largest`, said.join('\n'));
