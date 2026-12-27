@@ -17,7 +17,7 @@ import { dmy } from "@/stage/draw";
 import { Candles, InBitcoin, Jars, Side, came, venues, type Venue } from "./drawings";
 import { CLOSED, DOORS, HISTORY, PLACES, READ_ON } from "./facts";
 import { READ } from "./price/line";
-import { STRETCHES, answers, type Answers, type At, type Range } from "./price/reading";
+import { STRETCHES, answers, type Answers, type Range } from "./price/reading";
 import type { Reading } from "./scene";
 import { NONE, big, day, isToday, month, nth, pct, plain, usd, way, yearsSince } from "./price/say";
 import { onStill } from "./price/still";
@@ -44,12 +44,10 @@ function useSpot() {
   return { usd: has ? d.price : null, chg: has && d.change24h ? d.change24h / 100 : null, btc: has ? d.btcRatio : null, phase: s.phase, at: freshAt(s) };
 }
 
-/** The highest and the lowest price ever. CoinGecko's own two can be a day old, so a price beyond them that the page has itself counts, too. */
-function useEver({ meta: { data: m }, ranges: [, , , , all] }: Answers): { hi: At; lo: At } | null {
-  const s = useSpot();
-  if (!m) return null;
-  const at: At[] = [{ t: Date.parse(m.athDate), p: m.ath }, { t: Date.parse(m.atlDate), p: m.atl }, ...(all ? [all.hi, all.lo] : []), ...(s.usd ? [{ t: s.at, p: s.usd }] : [])];
-  return { hi: at.reduce((x, y) => (y.p > x.p ? y : x)), lo: at.reduce((x, y) => (y.p < x.p ? y : x)) };
+/** The two records of the answers, or the price of this minute once it is beyond one of them, and the five stretches: the longest has the same two. */
+function useEver({ ever: { hi, lo }, ranges, meta }: Answers) {
+  const s = useSpot(), now = { t: s.at, p: s.usd ?? 0 }, ever = { hi: now.p > hi.p ? now : hi, lo: now.p && now.p < lo.p ? now : lo };
+  return { ever: meta.data ? ever : null, five: ranges.map((r, i) => (r && i === 4 ? { ...r, ...ever } : r)) };
 }
 
 /** A day, as it stands in the text and as a machine reads it. */
@@ -111,7 +109,7 @@ function Ridges({ a }: { a: Answers }) {
     });
   }, []);
 
-  const k = Math.max(0, sel), ever = useEver(a), drawn = live && a.picture ? a.picture.ath : ATH_OF_STILL;
+  const k = Math.max(0, sel), { ever, five } = useEver(a), drawn = live && a.picture ? a.picture.ath : ATH_OF_STILL;
   // the line of this card goes to the highest summit of the picture, which has to be the one it names
   const Summit = !ever || dmy(ever.hi.t, true) === dmy(drawn, true) ? Pin : Plain;
   return (
@@ -130,7 +128,7 @@ function Ridges({ a }: { a: Answers }) {
       </Summit>
       <div className="pin stretch" role="status">
         <span className="m">{sel < 0 ? "Nearest ridge, 7 days" : STRETCHES[k].name}</span>
-        <Stretch r={a.ranges[k]} asked={a.asked[k]} all={k === 4} />
+        <Stretch r={five[k]} asked={a.asked[k]} all={k === 4} />
       </div>
       <div className="dock">
         <div className="seg" role="group" aria-label="Which ridge to look at">
@@ -163,12 +161,17 @@ function Quote() {
   return <div className="quote"><b>{usd(s.usd)}</b><span><i className={way(s.chg)}>{pct(s.chg)}</i> in 24 hours</span></div>;
 }
 
-/** Whose prices these are, and whether they still come: the ones of the ridges and the one of this minute together. */
+/** Whose prices these are, and whether they still come. The newest speaks for the ridges and for the price of this minute, and what is older beside it is named. */
 function From({ a }: { a: Answers }) {
-  const s = useSpot(), who = <Out to={HISTORY}>CoinGecko</Out>, got = [...(s.usd ? [{ status: s.phase, at: s.at }] : []), ...a.ranges.filter((r) => r !== null)], old = got.filter((g) => g.status === "stale");
+  const s = useSpot(), who = <Out to={HISTORY}>CoinGecko</Out>, ridges = a.ranges.flatMap((r, i) => (r ? [{ is: STRETCHES[i].name.toLowerCase(), old: r.status === "stale", at: r.last.t }] : []));
+  const all = [...ridges, ...(s.usd ? [{ is: "price", old: s.phase === "stale", at: s.at }] : [])], old = all.filter((g) => g.old);
+  const newest = [...all].sort((x, y) => y.at - x.at || +x.old - +y.old)[0], days = [...new Set(old.map((g) => g.at).sort((x, y) => x - y).map((t) => dmy(t)))];
+  const names = ridges.length > 1 && ridges.every((r) => r.old) ? "every ridge" : old.map((g) => g.is).join(", ");
   return (
     <span className="m low prov-from">
-      {old.length ? <>{who} · stale · reconnecting, last {came(Math.min(...old.map((g) => g.at)))}</> : got.length ? <>Prices from {who}, {came(Math.max(...got.map((g) => g.at)))}</> : s.phase === "error" ? <>{who} · unavailable</> : <>Prices from {who}, no answer yet</>}
+      {!newest ? s.phase === "error" ? <>{who} · unavailable</> : <>Prices from {who}, no answer yet</>
+        : newest.old ? <>{who} · stale · reconnecting, last {came(newest.at)}</>
+        : <>Prices from {who}, {came(newest.at)}{days.length ? ` · stale: ${names} (${days.length > 1 ? `${days[0]} to ${days.at(-1)}` : days[0]})` : ""}</>}
     </span>
   );
 }
@@ -178,13 +181,13 @@ function From({ a }: { a: Answers }) {
 const aged = (phase: string, at: number): string => (phase === "stale" ? ` · stale${at ? `, ${dmy(at)}` : ""}` : "");
 
 function Figures({ a, all, tickers }: { a: Answers; all: Venue[]; tickers: ReturnType<typeof useTickers> }) {
-  const s = useSpot(), ever = useEver(a), c = a.coin, old = aged(a.meta.status, a.meta.at);
+  const s = useSpot(), { ever } = useEver(a), c = a.coin, old = aged(a.meta.status, a.meta.at);
   const li = (k: string, v: string, p: React.ReactNode) => <li key={k}><span className="m">{k}</span><b>{v}</b><p>{p}</p></li>;
   return (
     <ul className="now">
       {li("In dollars", usd(s.usd), pct(s.chg) + " in 24 hours" + aged(s.phase, s.at))}
       {li("In bitcoin", plain(s.btc), "XMR / BTC" + aged(s.phase, s.at))}
-      {li("All coins together", big(c?.is.marketCap), (c?.is.rank ? nth(c.is.rank) : NONE) + " of all coins" + aged(c?.status ?? "", c?.at ?? 0))}
+      {li("All coins together", big(c?.is.marketCap), (c?.is.rank ? nth(c.is.rank) : NONE) + " of all coins" + aged(c?.status ?? "", 0))}
       {li("Traded in 24 hours", big(all.reduce((sum, v) => sum + v.usd, 0)), `on ${all.length || NONE} ${all.length === 1 ? "exchange" : "exchanges"}` + aged(tickers.status, tickers.at))}
       {li("Highest ever", usd(ever?.hi.p), (ever ? dmy(ever.hi.t, true) : NONE) + old)}
       {li("Lowest ever", usd(ever?.lo.p), (ever ? dmy(ever.lo.t, true) : NONE) + old)}
@@ -194,14 +197,15 @@ function Figures({ a, all, tickers }: { a: Answers; all: Venue[]; tickers: Retur
 
 /** The picture in figures, for who does not see it. */
 function InFigures({ a }: { a: Answers }) {
+  const { five } = useEver(a);
   return (
     <div className="sr-only">
       <table data-stretches="">
-        <caption>The five stretches in figures, in dollars. Lowest and highest are of the prices drawn above</caption>
+        <caption>The five stretches in figures, in dollars. Lowest and highest are of the prices drawn above, and since 2014 of all prices on this page</caption>
         <thead><tr><th scope="col">Stretch</th><th scope="col">First</th><th scope="col">Lowest</th><th scope="col">Highest</th><th scope="col">Last</th><th scope="col">Change</th></tr></thead>
         <tbody>
           {STRETCHES.map((s, i) => {
-            const r = a.ranges[i];
+            const r = five[i];
             return (
               <tr key={s.key}>
                 <th scope="row">{s.name}</th>

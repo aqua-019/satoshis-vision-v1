@@ -131,8 +131,9 @@ function wanted(F) {
     'the exchanges with less': F === A ? 'And with less: Tiny' : '',
   };
 }
-/** The highest and the lowest price ever, in the picture's card and among the six figures. */
-const records = ([hi, hiAt], [lo, loAt]) => [`The highest summit${money(hi)}${date(hiAt, true)}. The lowest was ${money(lo)}, in ${date(loAt, true).replace(/^\d+ /, '')}.`, `Highest ever${money(hi)}${date(hiAt)}`, `Lowest ever${money(lo)}${date(loAt)}`];
+/** The highest and the lowest price ever, in the picture's card and among the six figures, and then of the stretch since 2014, in its card and in the table. */
+const records = ([hi, hiAt], [lo, loAt]) => [`The highest summit${money(hi)}${date(hiAt, true)}. The lowest was ${money(lo)}, in ${date(loAt, true).replace(/^\d+ /, '')}.`, `Highest ever${money(hi)}${date(hiAt)}`, `Lowest ever${money(lo)}${date(loAt)}`,
+  `Since 2014${money(lo)} to ${money(hi)}Drawn so that each doubling is the same climb.`, `${money(lo)}, ${date(loAt)} to ${money(hi)}, ${date(hiAt)}`];
 
 /* ── the browser ─────────────────────────────────────────────────────── */
 
@@ -248,34 +249,48 @@ const colours = (page) => page.evaluate(() => Object.fromEntries([...document.qu
 
 /* ── the other visits ────────────────────────────────────────────────── */
 
-// an answer of yesterday, kept in the browser
+// answers of yesterday, and of the day before for the week, kept in the browser. One of their coins had no line
 const YESTERDAY = { run: (all) => { for (const [k, v] of all) localStorage.setItem(k, JSON.stringify({ at: v.at, data: v.data })); }, with: [
   ['mh:v1:ohlc|monero|usd|30', { at: A.now - DAY, data: Array.from({ length: 40 }, (_, i) => ({ t: A.now - DAY - (40 - i) * 4 * HOUR, o: 320 + i, h: 324 + i, l: 318 + i, c: 322 + i, v: 1 })) }],
-  ['mh:v1:members|peers|usd|0', { at: A.now - DAY, data: [['monero', 'XMR', 26, 321], ['zcash', 'ZEC', 11, null]].map(([id, symbol, rank, price]) => ({ id, symbol, name: symbol, rank, price, marketCap: 5e9, change24h: 1, charted: true, pinned: id === 'monero' })) }],
+  ['mh:v1:members|peers|usd|0', { at: A.now - DAY, data: [['monero', 'XMR', 26, 321], ['zcash', 'ZEC', 11, null], ['decred', 'DCR', 178, 14.6]].map(([id, symbol, rank, price]) => ({ id, symbol, name: symbol, rank, price, marketCap: 5e9, change24h: 1, charted: true, pinned: id === 'monero' })) }],
   ['mh:v1:chart|zcash|usd|30', { at: A.now - DAY, data: { t: Array.from({ length: 30 }, (_, i) => A.now - (30 - i) * DAY), data: Array.from({ length: 30 }, (_, i) => 400 - 2 * i) } }],
   ['mh:v1:chart|monero|usd|30', { at: A.now - DAY, data: { t: Array.from({ length: 30 }, (_, i) => A.now - (30 - i) * DAY), data: Array.from({ length: 30 }, (_, i) => 300 + i) } }],
+  ['mh:v1:chart|monero|usd|7', { at: A.now - 2 * DAY, data: { t: upTo(40, HOUR, A.now - 2 * DAY), data: Array.from({ length: 40 }, (_, i) => 290 + i) } }],
   ['mh:v1:samples|monero|btc|365', { at: A.now - DAY, data: { t: upTo(366, DAY, A.now - DAY), p: way(366, A.btc), v: [], stepMs: DAY } }],
 ] };
-const [none, part, old, oldPhone, phone, calm, wide, bare, above, below] = await Promise.all([
+const FIVE_DAYS_AGO = { run: YESTERDAY.run, with: [YESTERDAY.with[1], ['mh:v1:chart|monero|usd|90', { at: A.now - 5 * DAY, data: { t: upTo(90, DAY, A.now - 5 * DAY), data: Array.from({ length: 90 }, (_, i) => 240 + i) } }]] };
+const JANUARY = Date.UTC(2027, 0, 5, 14, 41);
+const [none, part, old, oldPhone, phone, calm, wide, bare, above, below, early] = await Promise.all([
   open(api(null), { calm: true }),
-  open(api(A, [90, 'price']), { path: '?range=90D' }),
+  // one of the coins has no line here
+  open(api({ ...A, peers: [A.peers[0], ['DCR', 178, 14.6, 20, 21, 0]] }, [90, 'price']), { path: '?range=90D' }),
   // nothing new
   open(api(null), { calm: true, before: YESTERDAY }),
-  open(api(null), { calm: true, before: YESTERDAY, w: 390, h: 844, touch: true }),
+  // new are here the price of this minute and the exchanges
+  open(api(A, [7, 30, 90, 365]), { calm: true, before: YESTERDAY, w: 390, h: 844, touch: true }),
   open(api(A), { w: 390, h: 844, touch: true, calm: true }),
   open(api(A), { calm: true, w: 1440, h: 900 }),
   open(api(A), { calm: true, w: 1760, h: 990 }),
   open(api(null), { js: false, w: 1440, h: 900 }),
-  // CoinGecko's own two records are up to a day old: here the price of this minute is above them, and there the year went below and above them
-  open(api({ ...A, spot: { ...A.spot, usd: 901.5 } })),
-  open(api({ ...B, xmr: { ...B.xmr, 365: [410.9, 0.1111, 999.9, 102.4] } }), { now: B.now }),
+  // CoinGecko's own two records are up to a day old. Beyond them are here the price of this minute and an hour of the week, there a candle that ends at midnight and a day of the year
+  open(api({ ...A, spot: { ...A.spot, usd: 901.5 }, xmr: { ...A.xmr, 7: [300.1, 0.1512, 345.3, 344.4] } }, [90]), { before: FIVE_DAYS_AGO }),
+  open(api({ ...B, candle: (i) => (i === 177 ? [323, 1200, 316, 318] : B.candle(i)), xmr: { ...B.xmr, 365: [410.9, 0.1111, 999.9, 102.4] } }), { now: B.now }),
+  // no record at all, on a day when January 2026 is still in the year
+  open(api({ ...A, now: JANUARY, at: JANUARY - 26 * 6e4, meta: { ath: null, athDate: null, atl: null, atlDate: null } }), { now: JANUARY }),
 ]);
 
 {
-  const got = async ({ page }) => { await until(page, () => /\$/.test(document.querySelector('.p-markets .ath b').textContent) && /\$/.test(document.querySelector('.p-markets .quote b').textContent)); return [(await text(page, '.ath'))[0], ...(await text(page, '.now li')).slice(-2)]; };
-  const year = upTo(...SPAN[365], B.at), day = (share) => year[Math.round(366 * share)];
-  const [up, down] = [[await got(above), records([901.5, A.now], [A.meta.atl, Date.parse(A.meta.atlDate)])], [await got(below), records([999.9, day(0.9)], [0.1111, day(0.3)])]];
-  R.ok(same(...up) && same(...down), `a price beyond the highest and the lowest ever is the new one, though CoinGecko's record is still the old: "${up[0][1]}", and "${down[0][1]}" and "${down[0][2]}"`, JSON.stringify([up, down], null, 1));
+  const day = (n, F, share) => upTo(...SPAN[n], F.at)[Math.round(SPAN[n][0] * share)], want = [records([901.5, A.now], [0.1512, day(7, A, 0.3)]), records([1200, Date.UTC(2027, 5, 4)], [0.1111, day(365, B, 0.3)])];
+  // the one that stands fixed, with the price of its hour and not of its day
+  want.push(['The highest summit—No answer from CoinGecko yet.', 'Highest ever——', 'Lowest ever——', ...records([797.73, Date.UTC(2026, 0, 14)], [0.216, Date.UTC(2015, 0, 13)]).slice(3)]);
+  const got = await Promise.all([above, below, early].map(async ({ page }, i) => {
+    await until(page, ([s, n]) => document.querySelector('.p-markets .ath').textContent.replace(/\s+/g, ' ').trim() === s && document.querySelectorAll('.p-markets .ktag i').length === n, [want[i][0], 5]);
+    await page.locator('.p-markets .dock .seg button').nth(5).click();
+    await until(page, () => /^Since 2014/.test(document.querySelector('.p-markets .stretch').textContent));
+    return [(await text(page, '.ath'))[0], ...(await text(page, '.now li')).slice(-2), await card(page), (await text(page, '[data-stretches] tbody tr:last-child td')).slice(1, 3).join(' to ')];
+  }));
+  R.ok(same(got.slice(0, 2), want.slice(0, 2)), `a price beyond the highest and the lowest ever is the new one, wherever the page has it and wherever it is named, though CoinGecko's record is still the old: "${want.slice(0, 2).flatMap((w) => w.slice(1, 3)).join('", "')}"`, JSON.stringify(got, null, 1));
+  R.ok(same(got[2], want[2]), `without that record nothing is called the highest or the lowest ever, and since 2014 the summit of January 2026 still counts: "${got[2][3]}"`, JSON.stringify(got[2], null, 1));
 }
 
 R.group('2 · no answer, one stretch without, an old one');
@@ -292,6 +307,11 @@ const under = await none.page.evaluate(() => {
   return [...document.querySelectorAll('.p-markets .stage :is(h1, p, b, .m, .ktag, button)')].filter((e) => !e.closest('.sr-only') && e.getClientRects().length && e.getBoundingClientRect().top < foot).map((e) => e.textContent);
 });
 R.ok(!under.length, 'silent: the notice of the site that its feeds are down lies over no word of the stage', under.join(' · '));
+{
+  await until(calm.page, () => /169 prices/.test(document.querySelector('.p-markets .stretch').textContent));
+  const room = await Promise.all([bare, none, calm].map(({ page }) => page.evaluate(() => Math.round(document.querySelector('.p-markets .stretch').getBoundingClientRect().height))));
+  R.ok(new Set(room).size === 1, `the card of a stretch is as high before an answer and without one as with one, so that nothing in it jumps (${room.join(', ')} px)`);
+}
 
 await until(part.page, () => document.querySelectorAll('.p-markets .ktag i').length === 4);
 const rows = await part.page.evaluate(() => [...document.querySelectorAll('[data-stretches] tbody tr')].map((r) => r.textContent)), tags = await heights(part.page);
@@ -305,9 +325,13 @@ R.ok(rows.filter((s) => s.includes('No answer from CoinGecko')).length === 1 && 
 await until(old.page, () => /older answer/.test(document.querySelector('.p-markets .stretch')?.textContent ?? '') || document.querySelector('.p-markets [role=slider]'));
 await old.page.locator('.p-markets .dock .seg button').nth(2).click();
 await until(old.page, () => /30 days/.test(document.querySelector('.p-markets .stretch .m').textContent));
-const kept = { card: await card(old.page), from: (await text(old.page, '.prov-from'))[0], note: await text(old.page, '.cand .old'), coins: await text(old.page, '.rank li'), race: await text(old.page, '.race .old'), n: await old.page.locator('.p-markets [role=slider]').getAttribute('aria-valuemax') };
+const kept = { card: await card(old.page), from: (await text(old.page, '.prov-from'))[0], note: await text(old.page, '.cand .old'), coins: await text(old.page, '.rank li'), list: (await text(old.page, '.now li'))[2], race: await text(old.page, '.race .old'), n: await old.page.locator('.p-markets [role=slider]').getAttribute('aria-valuemax') };
 R.ok(/^30 days\$300\.00 to \$329\.00.*to 2 March 2027\. Kept from an older answer/.test(kept.card) && kept.n === '40' && [kept.note[0], kept.from].every((s) => s === 'CoinGecko · stale · reconnecting, last 2 Mar, 14:41 UTC'), `answers of the last visit are shown with their day, and as old ones, beside the buttons and above the drawings (${kept.n} candles, "${kept.note[0]}")`, JSON.stringify(kept));
-R.ok(same(kept.coins, ['XMR26th, $321.00+9.7%', 'ZEC11th, —−14.5%']) && /stale · reconnecting/.test(kept.race[0]), `so are its coins, and the one without a price has a dash (${kept.coins.join(' · ')})`, JSON.stringify(kept));
+R.ok(same(kept.coins, ['XMR26th, $321.00+9.7%', 'ZEC11th, —−14.5%', 'DCR178th, $14.60—']) && same(kept.race, kept.note) && kept.list === 'All coins together$5.00 B26th of all coins · stale', `so are its coins, and what one of them does not have is a dash (${kept.coins.join(' · ')})`, JSON.stringify(kept));
+{
+  const said = await Promise.all([above, oldPhone].map(async ({ page }) => { await until(page, () => /stale:/.test(document.querySelector('.p-markets .prov-from').textContent)); return (await text(page, '.prov-from'))[0]; }));
+  R.ok(same(said, ['90 days (26 Feb)', 'every ridge (1 Mar to 2 Mar)'].map((s) => `Prices from CoinGecko, 3 Mar, 14:41 UTC · stale: ${s}`)), `beside a newer price the older answers are named, each with its day: "${said.join('" and "')}"`);
+}
 
 {
   const over = [];

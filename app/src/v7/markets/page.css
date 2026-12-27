@@ -29,6 +29,8 @@
 /* three of the five stretches do not reach the highest summit */
 .p-markets .ath[data-off] { visibility: hidden; }
 .p-markets .stretch { left: 28px; bottom: 104px; }
+/* room for three lines, or two on a phone, which only the text of an old answer needs more of: the card hangs from its lower edge, and must not jump when the font or the answer comes */
+.p-markets .stretch p { min-height: 4.35em; }
 .p-markets .prov-from { text-transform: none; letter-spacing: .02em; }
 .p-markets .prov-from a { text-decoration-color: var(--line2); text-underline-offset: 3px; }
 
@@ -98,6 +100,7 @@
   .p-markets .lede { max-width: none; height: auto; min-height: 3em; }
   .p-markets .ktag { display: none; }
   .p-markets .ath[data-off] { visibility: visible; opacity: 1; }
+  .p-markets .stretch p { min-height: 2.9em; }
   .p-markets .seg { flex-wrap: wrap; }
   .p-markets :is(.two2, .two2.rev, .pg) { grid-template-columns: minmax(0, 1fr); gap: 26px; }
   .p-markets .rev > .cv { order: 2; }

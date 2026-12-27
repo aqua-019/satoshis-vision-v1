@@ -230,7 +230,7 @@ export function Side({ peers, top }: { peers: GroupResult; top: GroupResult }) {
       </div>
       <p className="sr-only" role="status">{said && told}</p>
       <div className="pg">
-        <div ref={box} className="cv race" role="img" aria-label={`Thirty days of ${which === "peers" ? "the privacy coins" : "the largest coins"}, from the same start`}>{drawn.length ? <Old {...group} /> : <Quiet asked={group.attempted} />}</div>
+        <div ref={box} className="cv race" role="img" aria-label={`Thirty days of ${which === "peers" ? "the privacy coins" : "the largest coins"}, from the same start`}>{drawn.length ? <Old status={group.status} at={Math.max(...drawn.map((s) => s.t[s.t.length - 1]))} /> : <Quiet asked={group.attempted} />}</div>
         <ol className="rank">
           {rank.map((s) => (
             <li key={s.name} style={{ "--c": s.col } as React.CSSProperties}>
