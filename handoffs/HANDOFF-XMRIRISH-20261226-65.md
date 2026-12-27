@@ -217,18 +217,18 @@ Attacks, those who are paid to look:
 ## 5 · DONE-CRITERIA
 
 - [ ] `verify-stage` is green for `legality`, `attacks`, and with scripts blocked every word and every table of the pages is there, at 390 and 1,440 px.
-- [ ] A test answer with other values changes every live figure, and a silent feed leaves an em-dash and no wrong sentence. Fails when: one figure keeps the mockup's value.
-- [ ] Every fixed fact has a link, and a day or at least a year, and the gate counts them. Fails when: one has none.
-- [ ] Each of the 31 places can be picked in the picture and in the list, and both show the same row.
-- [ ] All 155 answers (31 by 5) are compared one by one with the newer files and the old data in section 7, with the source for each that changed.
-- [ ] Each of the ten attacks has two days and a link, and the seams of gold in the picture are ten.
-- [ ] No row says `legal` where the source only says nothing.
-- [ ] Every control works with the keyboard alone and by touch alone, and what it changes is read out. With reduced motion every state can still be reached.
-- [ ] The list of D stands in section 7, and L2 can tick it off without opening the old pages.
+- [x] A test answer with other values changes every live figure, and a silent feed leaves an em-dash and no wrong sentence. Fails when: one figure keeps the mockup's value.
+- [x] Every fixed fact has a link, and a day or at least a year, and the gate counts them. Fails when: one has none.
+- [x] Each of the 31 places can be picked in the picture and in the list, and both show the same row.
+- [x] All 155 answers (31 by 5) are compared one by one with the newer files and the old data in section 7, with the source for each that changed.
+- [x] Each of the ten attacks has two days and a link, and the seams of gold in the picture are ten.
+- [x] No row says `legal` where the source only says nothing.
+- [x] Every control works with the keyboard alone and by touch alone, and what it changes is read out. With reduced motion every state can still be reached.
+- [x] The list of D stands in section 7, and L2 can tick it off without opening the old pages.
 - [ ] `git diff --name-only origin/v7...HEAD`, after the last merge, names nothing outside YOURS.
 - [ ] Each new or changed assertion was seen to fail once on a broken copy, listed in section 7, and each that went is named with its subject. The section 6 commands exit 0.
 - [ ] The `verify` skill was run on `/monero/legality` with three places and all five things to do, `/monero/attacks` with all ten, at 1,760, 1,440 and 390 px, with the steps in section 7.
-- [ ] `design-reviewer` compared every section and state with the mockup, still and moving, in Classic, with one look each at Indigo and Phosphor. `director-quality` re-judged the figures, the facts against their sources, and the list of D. Both in a fresh context. No finding of Medium or higher is left.
+- [x] `design-reviewer` compared every section and state with the mockup, still and moving, in Classic, with one look each at Indigo and Phosphor. `director-quality` re-judged the figures, the facts against their sources, and the list of D. Both in a fresh context. No finding of Medium or higher is left.
 - [ ] Section 7 is filled, with a `LOG-LINE:` and `NOTES:`, and `status:` is `done`.
 - [ ] The draft pull request into `v7` is open with Known limits in its text, the last commit is pushed, and CI is green on it.
 
@@ -248,26 +248,29 @@ Then, with the built site served as `verify-site.mjs` says, these one after the 
 
 ## 7 · REPORT
 
-STATUS: in progress. Both pages, their stills and their gates are done, on the ground of -54's branch, and what the first round of review found is repaired. Open are the second round, one question to Aqua (DECISION 1), and the merge of -54 into `v7`.
+STATUS: in progress. Both pages, their stills and their gates are done, on the ground of -54's branch. Both rounds of review are over, and everything of Medium or higher that they found is repaired. Open are one question to Aqua (DECISION 1) and the merge of -54 into `v7`.
 MODEL: the lead on the session's configured model, which wrote both pages and both gates. Seven `researcher` seats in one workflow read the links. In each round of review one `design-reviewer` and one `director-quality` for each page, on the models pinned for their seats. No override and no fallback, no writing worker.
 EFFORT: the lead at `max`; `printenv CLAUDE_EFFORT` printed `max`. All other seats xhigh, as pinned.
-GATE-TALLY: still to come
-REVIEW: fresh context yes, four seats. Round 1: 45 findings, 5 High, 16 Medium, 24 Low. Every High and Medium was reproduced and is repaired. Round 2: still to come.
+GATE-TALLY: still to come, after the merge. In the trial merge with `7fd4a3a`: `verify-stage` 121, `verify-legality` 50, `verify-p-attacks` 27, `verify-contrast` 163, all green.
+REVIEW: fresh context yes, four seats. Round 1: 45 findings, 5 High, 16 Medium, 24 Low. Every High and Medium was reproduced and repaired. Round 2, the last: 19 of those 21 settled, 2 in part, and 15 new findings: no High, 5 Medium, 10 Low. The 5 Medium were reproduced and are repaired. Section 4 allows no third round, so nobody in a fresh context has looked at these last repairs. What shows them: the reviewer's own two scripts, run again on the repaired page, and new assertions, each seen red once. What is Low stands in the notes.
 SCENARIO-STATUS: none, normal mode
 LOOP LOG:
 - Round 1 of 2 · Legality · FAIL and REQUEST CHANGES · 3 High, 8 Medium, 9 Low. High: the list in the card worked half without a script, a click on a country picked its neighbour, Russia's law of 2026 was missing. Medium: a click on a name could pick its neighbour too, names lay over one another, the page spoke of moving lights under a still, China's notice was out of date, `Allowed` said more than its sources, mining in the Emirates, and two gaps in the gate. Repaired in `6e6915f`.
 - Round 1 of 2 · Attacks · FAIL and REQUEST CHANGES · 2 High, 8 Medium, 15 Low. High: two rows said `closed` and `fixed` where their own sources say less. Medium: three sentences that promised too much, what a grey grain is, a card that showed only its first link, two gaps in the gate, and a wrong line in this report. Repaired in `7a73a93`.
+- Round 2 of 2 · Legality · FAIL and REQUEST CHANGES · 0 High, 3 Medium, 4 Low. Medium: a click on the light of a mast could pick the neighbour whose land lies below it, on the still nothing but the names could be picked in the picture, and `every trade` said more than Russia's law. Repaired in `a67d755`.
+- Round 2 of 2 · Attacks · FAIL and APPROVE · 0 High, 2 Medium, 6 Low. Medium: the gate looked at the light in single pictures only, and this report gave a wrong reason for the words on exchanges. Repaired in `ab7ab48` and below.
 DECISIONS:
 1. **WAITING for Aqua: eight of the 155 answers.** The approved file says `Allowed` where the text of a law or of a regulator says no: Turkey and Indonesia for `Trade on an exchange`, Dubai and Abu Dhabi for `Trade in person` and for `Pay with it`. There the branch says `Forbidden`. For `Mine it` in Dubai and Abu Dhabi it says `No clear rule`, because the same law punishes dealing in such coins and no source says whether mining is meant. The sources stand below the table of the 155 answers.
-   - Against it speaks: the law of the Emirates names no coin, and no case against a private person was found. For Indonesia one article by a trader says that there is no direct ban yet.
+   - Against it speaks: the law of the Emirates names no coin, and no case against a private person was found. For Indonesia one article by a trader says that there is no direct ban yet, and its Article 8 was read as it stood before a change of 10 November 2025. Turkey's rule on listing may have applied only from 30 June 2025. The rule on what shops may take leaves out Abu Dhabi's financial centre.
    - Keep them, as recommended: nobody is told that he may do what a law forbids.
    - Or take them back: four rows in `facts.ts` with their sentences, and new stills, because the picture shows `Trade on an exchange`. It can be undone. A no means that the page says `Allowed` there.
 2. **Ruled by L2 on 26 Dec 2026:** two links of section 2 had died since they were checked, and two others take their place: CoinCodex for Australia, Watson Farley & Williams for Vietnam. It holds for these two links alone, and the words on the page stay. Done.
 3. **When something approved was changed.** An answer only where the text of a law or of a regulator says something else, and two searches made apart from each other agree. A sentence only where its source says something else, or nothing, or where a review showed that it promises too much. That makes eight answers and thirteen sentences of Legality, two sentences of its key, and the places of Attacks that the table of differences lists, each with its reason. One word was changed to be clearer: `Fixed before it was announced`. Everything else stayed as approved.
-4. **Links that are not in section 2: twenty-six.** Section 3, E asks for the primary source of each row, and for two days of each attack with who said so. Section 2 has one link for most of them. They are listed below.
+4. **Links that are not in section 2: twenty-seven.** Section 3, E asks for the primary source of each row, and for two days of each attack with who said so. Section 2 has one link for most of them. They are listed below.
 5. **All ten attacks stand in the open,** as a list under the drawing. The mockup shows them one at a time on the card. Section 5 wants every word there without a script, and E wants two days and a link for each.
 6. **Five names stand on the still of the globe too,** without a script, on stages wider than 1,250 px. `verify-stage` counts the lines of text with and without a script. Below that width the card lies over some of them, and on the tall still there is no room.
 7. **The branch was pushed as a backup without a pull request,** as section 4 allows. The draft waits for DECISION 1 and for -54.
+8. **Russia keeps `Allowed, but hard` for `Trade on an exchange`, as approved. L2 may want `Forbidden`.** For it: an ordinary buyer gets Bitcoin, Ether and USDT from a licensed dealer and no Monero. Against it: by the Bank of Russia's release on the law, qualified investors may buy any coin, and until 1 July 2027 two people may still trade. Its proposal of 23 December 2025 did keep `anonymous ones` from qualified investors too, but that was not yet the law. The row's words say what an ordinary buyer gets. To change it: one letter in `facts.ts`, and new stills.
 LEDGER-LINE: none proposed
 INFERRED: the brief leaves these open.
 - `The day it was over` is the day of the release with the repair. Where Monero names only a month, it is the month. For `Payments without cover` it is February 2017, when nearly every payment used RingCT, and `the day it was found` is the paper of September 2014 that described the hole. The list on the stage keeps the mockup's `April 2017`, when the study came. For the one that is open it is the day on which somebody last looked.
@@ -279,10 +282,12 @@ INFERRED: the brief leaves these open.
 SCOPE SWEEP: 28 files, none outside YOURS: the two folders with their stills, `verify-legality`, the new `verify-p-attacks`, the lines of `verify-contrast` that name Legality, the four mockup files of section 2, and this file. Nothing was added to the dependencies.
 DISCLOSED:
 - **Most sources were read as extracts of a search.** This session's network lets through only a few hosts. The reports on `www.getmonero.org` and the pages on `monero.observer` were opened and read. All the others were read as extracts only, those behind a changed answer in two searches made apart from each other. L2 has read what section 2 links.
-- **Both new gates let faults through at first.** The reviewers planted thirteen, and none of them turned a gate red. Ten of them do now. The other three are changed facts: a letter in Algeria's row, the sum of the stolen purse, the day of `Coins from nothing`. No gate holds a second copy of the facts, so only somebody who reads the source can see those (note 13).
+- **Both new gates let faults through at first.** The reviewers planted thirteen, and none of them turned a gate red. Ten of them do now. The other three are changed facts: a letter in Algeria's row, the sum of the stolen purse, the day of `Coins from nothing`. No gate holds a second copy of the facts, so only somebody who reads the source can see those. In the second round they planted seven more, and all seven stayed green. The one that was Medium, a light that stays where it is while the picture moves, is red now. The other six stand in note 13.
+- **This report was wrong in four places,** which the second round found: a reason that Moneropedia does not give, one link too few in a count, Russia's reason, and three points against DECISION 1 that stood in a note only. All four are corrected.
 - **A fault of mine that no gate saw,** found by using the page: after a pick in the list the whole site, its head too, was pushed up by 61 px, because the texts for screen readers hung on the frame. Repaired in `648c94b`, and a new assertion holds it.
 - **Two more, found by -54's `verify-stage`** in a trial merge: without a script the names on the globe were missing, and on a phone the wide list counted as past the edge. Repaired in `be3fe58`.
 - **One assertion of `verify-p-attacks` failed now and then,** because it waited in a way that the site's own security rule forbids. It waits for a state of the page now, and has been green in every run since.
+- **The section 6 commands were rehearsed in a trial merge** with -54's branch, and all passed. `verify-contrast` was red once, on `/live/network` with its panels made to fail: that state took longer than 30 seconds while I measured something else on the same machine. Alone it was green.
 - **The trial merges were made in copies outside the repo** and were never pushed. Every fault was planted in a copy too.
 - **Chromium 148 was downloaded into the scratch folder,** because the container's own browser is another one than CI's. Nothing was installed in the repo.
 PR: not open yet
@@ -294,12 +299,12 @@ LOG-LINE: still to come
 
 **Live figures:** none, on both pages. The one thing that moves is the day until which the rows were checked. No feed has it: it is worked out from the day of each row. When one row is read again on another day, the sentence says `between … and …`. Both gates answer the feeds with other values and with silence, and the pages stay word for word the same.
 
-**Bytes,** gzip unless it says otherwise. Both old pages were tabs of `/monero`, so each cost its whole first load. The new ones were measured by `verify-bundle` in a trial merge with -54's newest ground, `39a44c4`.
+**Bytes,** gzip unless it says otherwise. Both old pages were tabs of `/monero`, so each cost its whole first load. The new ones were measured by `verify-bundle` in a trial merge with -54's newest ground, `7fd4a3a`.
 
 | | Before | Legality | Attacks | Allowed |
 |---|---|---|---|---|
-| First load | 116,294 | 105,842 | 102,562 | 110,000 |
-| Scene, after it | none | 5,389 | 3,104 | 5,500 |
+| First load | 116,294 | 105,889 | 102,584 | 110,000 |
+| Scene, after it | none | 5,390 | 3,108 | 5,500 |
 | Still, wide (WebP) | none | 77,682 | 82,946 | 90,000 |
 | Still, tall (WebP) | none | 39,818 | 43,698 | 45,000 |
 
@@ -357,7 +362,7 @@ LOG-LINE: still to come
 
 The first five are the approved file's own changes against the old page. The last eight are ours (DECISION 1).
 
-**Russia was looked at again, and its answers stay.** Since 17 November 2026 licensed dealers may sell ordinary buyers only Bitcoin, Ether and USDT. By the Bank of Russia, qualified investors may buy any coin. Only the press says that anonymous ones are barred for them too, and no official text for that was found. So `Trade on an exchange` stays `Allowed, but hard`, and the row's words say what ordinary buyers get.
+**Russia was looked at again, and its answers stay (DECISION 8).** Since 17 November 2026 licensed dealers may sell ordinary buyers only [Bitcoin, Ether and USDT](https://www.cbr.ru/eng/press/event/?id=32966). For qualified investors the Bank of Russia first proposed [any coin `except for anonymous ones`](https://cbr.ru/eng/press/event/?id=28215), on 23 December 2025. Its [release on the law](https://www.cbr.ru/eng/press/event/?id=32724) says any coin, without that exception.
 
 **The words that changed against the approved file, thirteen rows:**
 
@@ -367,7 +372,7 @@ The first five are the approved file's own changes against the old page. The las
 | European Union | "Keeping and sending it yourself stays legal." | "The ban does not reach a wallet that you keep yourself." | Section 5: nothing is called legal where the source only says nothing. |
 | United Kingdom | "Exchanges have to register, and those that did dropped it." | "Exchanges have to register. Kraken dropped it in November 2021, and we found no registered one that sells it." | The source speaks of Kraken alone. |
 | Japan | "Licensed exchanges dropped it in 2018, under pressure from the regulator." | "Coincheck dropped it in June 2018, under pressure from the regulator. The exchanges’ own association bars coins that can’t be traced." | The same. The bar for all stands in the association's rule of 30 July 2018. |
-| Russia | "Paying with crypto inside the country is forbidden since 2021. Mining has to be registered since November 2024." | "Paying with crypto inside the country is forbidden since 2021, and companies that mine have to register. Since 17 November 2026 licensed dealers may sell ordinary buyers only Bitcoin, Ether and USDT. From 1 July 2027 every trade has to go through such a dealer." | People who use little power need not register. The rest is the law of 4 August 2026 and what the Bank of Russia made of it. |
+| Russia | "Paying with crypto inside the country is forbidden since 2021. Mining has to be registered since November 2024." | "Paying with crypto inside the country is forbidden since 2021, and companies that mine have to register. Since 17 November 2026 licensed dealers may sell ordinary buyers only Bitcoin, Ether and USDT. From 1 July 2027 two people may trade only through such a dealer." | People who use little power need not register. The rest is the law of 4 August 2026 and what the Bank of Russia made of it. The law knows other exceptions, such as trade with other countries, so the sentence speaks of two people alone. |
 | China | "All business with crypto is forbidden since September 2021, and so is mining." | The same, and "A notice of February 2026 says so again." | The notice of 2021 was replaced by a new one. |
 | Dubai | "Forbidden to licensed companies since 2023, and in the financial centre since 12 January 2026." | "Forbidden to licensed companies since 2023. Since October 2025 a federal law punishes whoever trades coins that can’t be traced, and shops may only take tokens that the central bank has approved." | The two new answers. The ban of the financial centre by name ends on 1 January 2027 ([its regulator, 15 December 2026](https://www.dfsa.ae/news/dfsa-publishes-amendments-crypto-and-investment-token-definitions)). |
 | Abu Dhabi | "The rule stands in writing since June 2025." | "Since October 2025 a federal law punishes whoever trades coins that can’t be traced, and shops may only take tokens that the central bank has approved." | The two new answers. |
@@ -401,6 +406,7 @@ The first five are the approved file's own changes against the old page. The las
 | A wallet that told too much | [release 0.12.0.0](https://www.getmonero.org/2018/03/29/monero-0.12.0.0-released.html), [release 0.18.4.2](https://www.getmonero.org/2025/08/26/monero-0.18.4.2-released.html) | both days |
 | Eighteen blocks rewritten | [Research Lab, 23 December 2026](https://monero.observer/monero-research-lab-meeting-23-december-2026/) | that it is still open |
 | How well a payment can be guessed | [Monero Observer](https://monero.observer/rucknium-publicly-releases-ospead-documents-code/) | the first estimate of 2025 |
+| How long until it held | [Monero’s own reports](https://www.getmonero.org/blog/) | the mockup’s own link |
 | The tax office | [Decrypt](https://decrypt.co/43451/irs-1-million-contracts-data-firms-crack-monero) | who the two companies are |
 
 One link of section 2 is not shown: Simmons & Simmons on Dubai's financial centre, because the row does not speak of that centre any more. The two that had died are replaced (DECISION 2).
@@ -477,7 +483,7 @@ Each sentence of the old pages stands on the left. **Kept** says how it reads no
 | "2023-11-08". "Binance · global delisting", "Binance globally on regulated rails", "Compliance with multiple jurisdictions" | The day is wrong: 20 February 2024. Kept so among the doors. |
 | "2024-12-30". "MiCA enforcement live", "All EU CASPs", "Anti-anonymity provisions of EU Markets in Crypto-Assets" | Kept: "Trading platforms may not list it". Article 76 speaks of trading platforms and not of all companies. |
 | "2025-09-15". "LocalMonero.co shuts down", "P2P platform itself", "Operator citing increasing legal complexity" | The day is wrong: 7 November 2024. Kept so among the doors, without the reason, which the source does not give. |
-| "2026-01-22". "73 delistings YTD", "Various CEXs", "Cumulative MiCA / OFAC / AUSTRAC pressure across 2025" | Wrong as a day of 2026: the 73 are of 2025. Elsewhere: `/monero/thesis` and `/live/markets/thesis`. That TRM Labs only cites reports for it is said in the brief of `/monero/thesis` alone (note 24). |
+| "2026-01-22". "73 delistings YTD", "Various CEXs", "Cumulative MiCA / OFAC / AUSTRAC pressure across 2025" | Wrong as a day of 2026: the 73 are of 2025. Elsewhere: `/monero/thesis` and `/live/markets/thesis`. That TRM Labs only cites reports for it is said in the brief of `/monero/thesis` alone (note 25). |
 
 **Legality, the 21 notes.** Where a sentence only says that something is legal, unregulated or unaffected, it stands in the answers of the row now.
 
@@ -551,7 +557,7 @@ Each sentence of the old pages stands on the left. **Kept** says how it reads no
 | Sources, days and `This is no legal advice.` stand on the card and in every row | section 3, C and E |
 | The name on the card is a list from which one can pick | each place has to be picked by keyboard and by touch |
 | The names on the globe can be clicked. They hide under the card, over the buttons, at the back of the globe and where another one stands already. They have a stronger shadow, and take the colours of the picture that is shown | so that they can be read |
-| A click or a tap on the globe picks the country whose land it is, and nothing where that country has no row. At sea and beside the globe it is the nearest mast | section 5: each place can be picked in the picture. In the mockup a click on the globe does nothing |
+| A click or a tap on the globe picks a place: the name that is pressed, or the light of a mast, or else the country whose land it is, and nothing where that country has no row. At sea and beside the globe it is the nearest mast. The still answers in the same way. The first press there fetches the scene’s file, because only that knows whose land is whose | section 5: each place can be picked in the picture, and with reduced motion too. In the mockup a click on the globe does nothing |
 | Seven names (New York, Germany, Switzerland, Abu Dhabi, Hong Kong, Taiwan, Vietnam) show only while they are picked or pointed at | a neighbour's name lies there |
 | New York State has a light of its own on the globe | it is one of the 31, and could not be picked in the picture before |
 | The list on the card has the height of its text line and a half | easier to hit with a finger |
@@ -582,7 +588,7 @@ Each sentence of the old pages stands on the left. **Kept** says how it reads no
 | A wallet that told too much | `2,700 days unseen` | `there for 2,707 days` | counted; nobody says when it was first seen |
 | How long until it held | `A flaw that is found gets closed quickly. The dangerous time is the one before.` | `Gold are the days from the report of a flaw to its repair, and often they are few. Grey are the days on which a flaw was simply there. That is the dangerous time.` | shared wallets took 225 days, and grey was not explained |
 | Those who are paid to look | `No one has shown in public how to read a payment of today from the chain alone. These try to come close.` | `No one has shown in public a sure way to read a payment of today from the chain alone. But a guess does better than it should: a first estimate of 2025 says that it is right about one time in four, where chance would be one in sixteen. These try to come closer.` | the estimate of 2025, with its link |
-| The shop knows your name | `What you do afterwards, it can’t.` | `What you do afterwards, it can’t, unless the coins come back to it.` | Moneropedia’s own exception |
+| The shop knows your name | `What you do afterwards, it can’t.` | `What you do afterwards, it can’t, unless the coins come back to it.` | A shop that sees both ends can guess again. Monero’s own [post of 27 April 2024](https://www.getmonero.org/2024/04/27/fcmps.html) names this attack, `EAE`, among those that rings do not withstand |
 | The tax office | `Two companies get a contract. What they built was never shown.` | `Two companies get a contract, Chainalysis and Integra FEC.` | no source for the rest |
 | Chainalysis | `and comparing times, fees and slips of the users` | `to match payments with internet addresses` | the two reports |
 | The drawing of the days | one picture with its texts in it | text on the page and one drawing for each, exactly one grain a day, in several lines on a phone | texts can be read, found and scaled |
@@ -594,9 +600,9 @@ On both pages the crumb is the frame's, and the camera and what is lit move by t
 
 ### Planted faults
 
-Each assertion of the two gates was seen to fail once, on a copy that was broken on purpose, in one browser. Those that are new or changed since the first round of review are marked with *.
+Each assertion of the two gates was seen to fail once, on a copy that was broken on purpose, in one browser. Those that are new or changed since the first round of review are marked with *, those since the second with **.
 
-**`verify-legality`, 43 assertions, all new or rewritten**
+**`verify-legality`, 50 assertions, all new or rewritten**
 
 | Assertion | The fault that turned it red |
 |---|---|
@@ -620,9 +626,9 @@ Each assertion of the two gates was seen to fail once, on a copy that was broken
 | it opens with the European Union and exchanges | it opened with `Keep it` |
 | a click on a name picks its place | the names did not react |
 | a click on the last letter of each name does so too * | the name under the pointer did not count |
-| each of the 31 can be picked in the picture | the wrong number of the place was taken |
-| New York State and Abu Dhabi can be picked at their masts, which stand on somebody else's land * | the land always won |
-| a click on each of 31 cities picks the row of its country, and nothing where that has none * | the land did not count |
+| each of the 31 can be picked in the picture, at the light of its mast or by its name ** | the light of New York State could not be caught; before, the wrong number of the place was taken |
+| a click on each of 27 cities picks the row of its country, and nothing where that has none ** | the land did not count |
+| a click on the light of a mast picks its place and not the land below, 25 points ** | the land won over the light |
 | on the whole way no name lies over another * | all of them shown |
 | the page says that its lights move once they do * | it was never told |
 | what was picked is read out | the words were left out |
@@ -635,15 +641,20 @@ Each assertion of the two gates was seen to fail once, on a copy that was broken
 | the tab key goes everywhere, and nowhere else | the links of the doors left out |
 | the space bar and the enter key | the buttons knew the mouse only |
 | reduced motion: all can be reached, and the note says what is shown * | the note was wrong for another place; before, it never came |
+| on the still a click on land is answered the first time ** | the first press fetched the scene's file and was forgotten |
+| on the still a click on each of 27 cities ** | nobody fetched whose land it is |
+| on the still a click on the light of a mast, 25 points ** | the land won over the light |
 | a finger on the globe | the globe did not answer to touch |
-| a finger on each of 32 cities * | the land did not count |
+| a finger on each of 22 cities ** | the land did not count |
+| a finger on the light of a mast, 28 points ** | the land won over the light |
+| on the still a finger on land is answered the first time, on each of 22 cities, and on the light of a mast, 28 points: three assertions ** | the same three faults as for the click |
 | a finger on buttons and rows, and the colours of the names | the buttons did not answer to touch; apart from that, the names in the colours of what was not shown |
 | nothing runs past the edge | the key 130% wide |
 | no feed has a say | the height of a feed shown |
 
 With November and December swapped on the page, fifteen of the 32 of the first version were red: the gate writes each day by itself.
 
-**`verify-p-attacks`, 26 assertions, all new**
+**`verify-p-attacks`, 27 assertions, all new**
 
 | Assertion | The fault that turned it red |
 |---|---|
@@ -653,6 +664,7 @@ With November and December swapped on the page, fifteen of the 32 of the first v
 | ten seams, nine of gold and one open * | the gold drawn red; before, the open one of gold |
 | the shader is told to light up the one that is picked alone, and it comes to the front * | it was told another one |
 | and in the picture that one shines * | the shader read another one |
+| in the moving picture the light leaves the one before and shines on this one, and the vessel turns to it ** | the light stayed where it was; apart from that, the vessel did not turn |
 | all ten, word for word, without a script, and all of it can be seen (390 and 1,440) * | what has become of each hidden; apart from that, the links hidden |
 | those who are paid, with the estimate, and what breaks first (390 and 1,440) * | the day of the estimate not shown |
 | what the page sums up is what its rows say (390 and 1,440) * | `All ten are closed.` |
@@ -690,7 +702,7 @@ With July and August swapped on the page, eight of the 23 of the first version w
 One word and one shape for each status, 5 answers in each row, a link that leads out, and a day for each stay, in the new form.
 
 **`verify-contrast`:** on this branch only the lines that open the Legality page changed. At the merge v7's version is taken whole, and each folder has the `opens.mjs` that it asks for.
-### The walk (`verify` skill), Legality on `6e6915f`, Attacks on `7a73a93`
+### The walk (`verify` skill), Legality on `a67d755`, Attacks on `7a73a93`
 
 The built site, served as Vercel would. The feeds answer 501 here, so the header and the foot show an em-dash, and the site's own yellow line says that they are silent. Nothing on the two pages needs them.
 
@@ -698,13 +710,15 @@ The built site, served as Vercel would. The feeds answer 501 here, so the header
 |---|---|---|---|
 | Legality | 1,440 | opened through the command palette, mouse | opens with the European Union and `Trade on an exchange`. The five things to do give 29/0/1/1, 4/12/1/14, 24/1/2/4, 24/2/3/2 and 19/1/2/9 (allowed, hard, no clear rule, forbidden), and each marks its line on the card |
 | Legality | 1,440 | a click on the name `Turkey` on the globe | the globe turns, the card says Turkey: forbidden on exchanges and for paying |
-| Legality | 1,440 | a click on 130 cities that lie in front | 106 give the right row and 10 lie under the card. 14 give another one or nothing: border towns nearer to the neighbour than one light of the globe, two small islands, four under a name |
+| Legality | 1,440 | a click on 130 cities that lie in front | 104 give the right row and 10 lie under the card. 16 give another one or nothing: eight towns nearer to a neighbour than one light of the globe, four under a name, two small islands, and Brussels and Luxembourg, over which Switzerland's light stands |
+| Legality | 1,440 | a click in the middle and at the top of each of the 13 lights that can be seen, for `Keep it` and for `Trade on an exchange`, with the reviewer's own script | 46 of 48 pick that place. The other two hit the name `European Union`, which lies over Ukraine's short light, and pick what the name says |
 | Legality | 1,440 | the row of Japan in the list | the picture comes back into sight with Japan on the card. Head and foot of the site stay |
 | Legality | 1,440 | Russia, China, Dubai and Abu Dhabi picked in the list | the changed rows: hard on exchanges in Russia, four times forbidden in China, `No clear rule` for mining in Dubai and Abu Dhabi |
 | Legality | 1,760 | the address typed, keyboard alone | Dubai typed into the card: allowed, forbidden, forbidden, no clear rule, forbidden |
-| Legality | 390 | finger | Nigeria picked on the globe, then `Mine it`: allowed, 24/2/3/2. Of 130 cities 119 give the right row |
+| Legality | 390 | finger | Nigeria picked on the globe, then `Mine it`: allowed, 24/2/3/2. Of 130 cities 116 give the right row |
 | Legality | 1,440 | reduced motion | the picture stands still, the note says `The arcs of light are payments`, and what the still shows once another place is picked |
-| Legality | 1,440 | the scene blocked on purpose | the still stays, China picked from the list: no clear rule, then four times forbidden. The note says `The picture stands still. It shows Europe and “Trade on an exchange”` |
+| Legality | 1,440 and 390 | reduced motion, and no WebGL2 at 1,440: a click or a finger on four cities and three masts of the still | each picks its place, the first one too |
+| Legality | 1,440 | the scene blocked on purpose | in the picture the masts and the names answer, and land alone does nothing. The still stays, China picked from the list: no clear rule, then four times forbidden. The note says `The picture stands still. It shows Europe and “Trade on an exchange”` |
 | Attacks | 1,440 | opened through the command palette, mouse, all ten | each time the card with its two days and all its links, the vessel turned, the line to the crack. The tenth is red and `Still open` |
 | Attacks | 1,760 | the address typed, keyboard, all ten | the same |
 | Attacks | 390 | finger, all ten | the same, the card above the list. No line there: the frame hides it on a phone, as the mockup does |
@@ -735,7 +749,7 @@ NOTES:
 10. Canada: Kraken ended Monero for its Canadian customers on [2 September 2025](https://support.kraken.com/articles/notice-of-delisting-xmr-canada). The row could say so. The day of the warning signs, 2 December 2020, comes from a second source.
 11. South Korea: the English page of section 2 does not show the ban in what could be read of it. [The Korean one](https://www.fsc.go.kr/no010101/75591) does.
 12. Indonesia: Regulation 23 of 2025 changed the criteria for coins on 10 November 2025. Whether the words of Article 8 stayed could not be read. Turkey: the rule on listing may have applied only from 30 June 2025. Abu Dhabi: the rule on what shops may take leaves out the financial centres.
-13. No gate holds a second copy of the facts. A letter, a sum or a day that is changed in `facts.ts` alone goes unseen where the row's words do not speak against it.
+13. No gate holds a second copy of the facts. A letter, a sum or a day that is changed in `facts.ts` alone goes unseen where the row's words do not speak against it. The same goes for sentences that stand on the page itself: what gold and grey mean, the colours of the grains, the figures of the estimate of 2025. Of a mark the gate of Legality reads the class and the colour it is given, and not what the stylesheet makes of it. It does not read the little label of a cell in the list, nor the note while the scene is blocked.
 14. Brazil: `Monero is not named` could not be proved from extracts. Hong Kong: neither could paragraph 12.1.8. Kazakhstan: since 1 May 2026 a law (259-VIII, Article 12-1) lets coins be traded only through licensed or registered operators and not be paid with. The row cites the law as it stood in 2023.
 15. Australia: another extract gives 1 October 2024, not 30 September, for the warning signs. Philippines: the memorandum was signed on 5 June 2026. Ukraine: signed on 23 December 2026.
 16. Kraken left Ireland and Belgium on 10 June 2024, before the rest of the area. LocalMonero took no new trades after 14 May 2024. Binance still has a perpetual future on Monero.
@@ -746,23 +760,24 @@ NOTES:
 18. `Coins from nothing`: three days to the release with the repair. By the report the network was safe only with the fork of 14 April 2017.
 19. Nobody has checked the Chainalysis video independently. TRM Labs says that some of the odd nodes may simply be set up wrongly.
 20. `Whoever has the 25 words`: Moneropedia also knows seeds of 16 words, and its entry on remote nodes does not name Tor. `Its first answer` calls itself unofficial. The agenda is for the meeting of 23 December, its page is of 16 December.
+21. A paper of December 2026, [The Tell in the Ring](https://arxiv.org/abs/2612.38402), shows that what P2Pool publishes about its payouts narrows down who spent them. By what could be read of it, it names no coin for certain, so `a sure way` still holds. It could stand beside the estimate of 2025.
 
 *Use and looks, Low, left as they are*
 
-21. Legality: Taiwan's name is away for part of the swing. `Russia` stands above the stage after Singapore and Indonesia. After a pick by keyboard in the list the focus stays in the list. Over bright land some names fall under 4.5 to 1 in parts.
-22. Attacks: on a phone a tap on a lower row changes nothing in sight but the row, as in the mockup. After a pick by keyboard the links of the card lie ten steps back. The list of ten has no heading of its own. Without a script the three drawings are empty room. In the list on the stage colour alone tells the open one, and the card and the rows below say it in words.
+22. Legality: Taiwan's name is away for part of the swing. `Russia` stands above the stage after Singapore and Indonesia. After a pick by keyboard in the list the focus stays in the list. On a window of 1,440 by 700 px the edge of Russia's card goes 5 px under the foot bar, and its text stays clear. Over bright land some names fall under 4.5 to 1 in parts.
+23. Attacks: on a phone a tap on a lower row changes nothing in sight but the row, as in the mockup. After a pick by keyboard the links of the card lie ten steps back. The list of ten has no heading of its own. Without a script the three drawings are empty room. In the list on the stage colour alone tells the open one, and the card and the rows below say it in words. At 390 px one link under `Those who are paid to look` breaks inside its name. On a window of 1,440 by 700 px the days and links of the card lie below the edge. The one gold grain of the third drawing could be taken for a repair one day after a report. The words on exchanges speak of one shop alone, and two that share their records see as much.
 
 *For other pages*
 
-23. The approved Timeline says of 18 June 2018 that Japan's licensed exchanges have to drop such coins. The source shows Coincheck. The rule for all is of 30 July 2018. Its line on Dubai's financial centre (12 January 2026) is right for that day, and the ban ends on 1 January 2027.
-24. `/monero/thesis` and `/live/markets/thesis` state 73 delistings flatly. That TRM Labs only cites reports for them is said in the brief of the first alone.
-25. Of the old pages that stay for now, `/learn` still says `still unfilled` of the tax office's offer, and `/monero/bottomline` counts it among the bounties. Two companies got the contract.
+24. The approved Timeline says of 18 June 2018 that Japan's licensed exchanges have to drop such coins. The source shows Coincheck. The rule for all is of 30 July 2018. Its line on Dubai's financial centre (12 January 2026) is right for that day, and the ban ends on 1 January 2027.
+25. `/monero/thesis` and `/live/markets/thesis` state 73 delistings flatly. That TRM Labs only cites reports for them is said in the brief of the first alone.
+26. Of the old pages that stay for now, `/learn` still says `still unfilled` of the tax office's offer, and `/monero/bottomline` counts it among the bounties. Two companies got the contract.
 
 *The ground*
 
-26. The still knows one state only, so a pick without the scene cannot be seen in the picture. The note under it says so.
-27. Without a script the site's own notice and menu stand above the stage and push it down by 196 px at 1,440. All that is the site's, and nothing is lost.
-28. `verify-origins` asks port 4173 and does not listen to `VERIFY_BASE`, unlike the gates beside it.
+27. The still knows one state only, so a pick without the scene cannot be seen in the picture. The note under it says so.
+28. Without a script the site's own notice and menu stand above the stage and push it down by 196 px at 1,440. All that is the site's, and nothing is lost.
+29. `verify-origins` asks port 4173 and does not listen to `VERIFY_BASE`, unlike the gates beside it.
 
 ## 8 · FEEDBACK (L2 to L3, read first)
 
