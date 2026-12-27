@@ -481,10 +481,14 @@ part('§2 · what only this page loads', async (ok) => {
     }, sheet);
     ok(rules.n > 200 && !rules.loose.length && !rules.frames.length, `each of the sheet's ${rules.n} selectors begins with the page's root (${[...rules.loose, ...rules.frames].slice(0, 3)})`);
   });
-  for (const path of ['/', '/future/protocol?p=fcmp', '/operate/superstress']) await visit({ path }, async (page, seen) => {
+  // the page of FCMP++ asks for its own two parts of the facts. For all of them it asks when a reader comes near what needs the rest
+  for (const [path, parts, there] of [['/', [], 'main'], ['/future/protocol?p=fcmp', ['fork', 'protocols'], 'main .p-fcmp section.b'], ['/operate/superstress', [], 'main']]) await visit({ path }, async (page, seen) => {
+    const asks = (part, a) => a.endsWith(`src=upgrade&part=${part}`);
     await page.waitForLoadState('load');
-    const got = seen.addresses.filter((a) => [sheet, ...scripts].some((f) => a.includes(f)) || a.includes('src=upgrade'));
-    ok(seen.addresses.length > 5 && !got.length, `${path} loads none of it and does not ask for the facts (${got})`);
+    await page.locator(there).first().waitFor();
+    await until(page, (all) => all.every((part) => performance.getEntriesByType('resource').some((r) => r.name.endsWith(`part=${part}`))), parts);
+    const got = seen.addresses.filter((a) => [sheet, ...scripts].some((f) => a.includes(f)) || (a.includes('src=upgrade') && !parts.some((part) => asks(part, a))));
+    ok(seen.addresses.length > 5 && !got.length && parts.every((part) => seen.addresses.some((a) => asks(part, a))), `${path} loads none of it and ${parts.length ? `asks for ${parts.join(' and ')} alone` : 'does not ask for the facts'} (${got})`);
   });
 });
 
@@ -1337,17 +1341,21 @@ const textsOf = ({ path, text }) => {
 };
 const monthsIn = (sources, now) => [...new Set(sources.flatMap((file) => [...linesOf(file), ...textsOf(file)]).flatMap(({ path, line, own }) => toCome(line, own, now).map((time) => `${path}: ${time} in "${line.slice(0, 90)}"`)))];
 
+/** The pages of the protocols are made of these texts of the day's facts, and may say there what somebody said, as the Updates page may. A bare month or quarter is none of them. */
+const TOLD = [...JSON.stringify(['protocols', 'fork', 'phases', 'stages', 'decisions', 'changes'].map((key) => SNAPSHOT[key])).matchAll(/"(?:[^"\\]|\\.)*"/g)].map(([t]) => JSON.parse(t))
+  .filter((t) => [TIME, LOOSE].some((time) => t.search(time) >= 0) && /[a-z]{4}/i.test([DATED, TIME, LOOSE].reduce((left, time) => left.replace(time, ' '), t)));
 /**
- * What a page, or each of some documents, says with a time in it, but for the facts of the Updates page. A short label is told with what it
+ * What a page, or each of some documents, says with a time in it, but for the facts: the Updates page, and `told` on the pages of the protocols. A short label is told with what it
  * stands at. Where a figure is a year, a month in its note is told with that year when the words before it say that something was done in it.
  * All of a note that has another year, or speaks of what is to come, stays as it is.
  */
-const sayings = (page, documents) => page.evaluate(([docs, dated, loose, month, ahead]) => {
+const sayings = (page, documents, told = TOLD) => page.evaluate(([docs, dated, loose, month, ahead, told, at]) => {
+  const facts = new RegExp(`(?<!\\w)(?:${told.sort((a, b) => b.length - a.length).map((t) => t.replace(/[^\w\s]/g, '\\$&')).join('|')})(?!\\w)`, 'gi'), own = (t) => (t.parentElement.closest(at) ? t.data.replace(facts, ' ') : t.data);
   const timed = (text) => /20[2-9]\d/.test(text) || new RegExp(loose, 'i').test(text.replace(new RegExp(dated, 'gi'), ' '));
   const of = (doc) => {
     const texts = (el) => { const out = [], walk = doc.createTreeWalker(el, NodeFilter.SHOW_TEXT); while (walk.nextNode()) if (!walk.currentNode.parentElement.closest('script, style, .u-page')) out.push(walk.currentNode); return out; };
-    const say = (el) => texts(el).map((t) => t.data).join(' ').replace(/\s+/g, ' ').trim();
-    return [...[...doc.head.querySelectorAll('title, meta[content]')].map((el) => el.content ?? el.textContent), ...texts(doc.body).filter((t) => timed(t.data)).map((t) => {
+    const say = (el) => texts(el).map(own).join(' ').replace(/\s+/g, ' ').trim();
+    return [...[...doc.head.querySelectorAll('title, meta[content]')].map((el) => el.content ?? el.textContent), ...texts(doc.body).filter((t) => timed(own(t))).map((t) => {
       let el = t.parentElement;
       const label = say(el).length, year = el.closest('div')?.querySelector(':scope > .fig')?.textContent;
       while (label < 40 && say(el).length < label + 12 && el !== doc.body) el = el.parentElement;
@@ -1356,7 +1364,7 @@ const sayings = (page, documents) => page.evaluate(([docs, dated, loose, month, 
     })];
   };
   return docs ? docs.map((html) => of(new DOMParser().parseFromString(html, 'text/html'))) : of(document);
-}, [documents, DATED.source, LOOSE.source, MONTH, AHEAD.source]);
+}, [documents, DATED.source, LOOSE.source, MONTH, AHEAD.source, told, ['protocols', 'cuprate', ...FOUR.split('|')].map((id) => `.p-${id}`).join()]);
 
 part('§18 · no month for the fork, on any page', async (ok) => {
   /* The old text of each place, as it was on 25 Dec 2026. The first 17 are the ones that were ruled out by name. */
@@ -1419,6 +1427,9 @@ part('§18 · no month for the fork, on any page', async (ok) => {
       figure('2024', 'proposed in March, explained on getmonero.org in April') + figure('2027', 'activated in March') + figure('2024', 'activates on mainnet in June') + figure('2024', 'to be released in October') + figure('2024', 'released in July of 2027') + figure('Jamtis', 'activated in April')]);
     const control = [facts, list, figures].map((of) => of.flatMap((text) => toCome(text, false, THEN)).join());
     ok(same(control, ['', '2026,2028,By May', '2027,March 2027,March 2027,June,June,October,October,2027,July,2027,July,April']), `on a page a date is read with what it stands at, a month below a year is one of that year where the note says what was done in it, and the facts of the Updates page may say what somebody said (${control.join(' | ')})`);
+    const said = '<p>Tech meeting, 21 Dec ·</p>', on = (text) => `<div class="p-jamtis">${text}</div>`, TYPED = [said, ...['<p>Jamtis comes on 21 Dec.</p>', '<p>The hard fork activates in February.</p>', row('Q3', 'FCMP++ on mainnet', 'Every output.'), row('Q4 2027', 'FCMP++ Mainnet Deployment', 'Every output.'), row('Mid-March', 'Carrot in every wallet', 'New addresses.')].map(on)];
+    const [fact, ...typed] = (await sayings(page, [on(said), ...TYPED], [...TOLD, 'Tech meeting, 21 Dec'])).map((of) => of.flatMap((text) => toCome(text, true, THEN)).join());
+    ok(!fact && typed.every(Boolean), `on the pages of the protocols a text of the facts may say it, but no other one there, and not that one anywhere else (${fact} | ${typed.join(' | ')})`);
     const told = await sayings(page, html.map((f) => read(join(APP, 'dist', f))));
     const months = told.flatMap((of, i) => of.flatMap((text) => toCome(text).map((time) => `${html[i]}: ${time} in "${text.slice(0, 90)}"`)));
     ok(html.length > 25 && told.flat().length > 100 && !months.length, `none stands in the ${html.length} static pages (${months.slice(0, 3).join(' · ')})`);
@@ -1430,7 +1441,7 @@ part('§18 · no month for the fork, on any page', async (ok) => {
   // The static page of every simulator is Time tide, which has a title as well. So its stage has to be gone, and nothing may still be on its way.
   const come = 'main:not(:has([data-stage="sim"], .route-loading)) #page-title';
   await Promise.all(script.map((path) => visit({ path, date: AT }, async (page) => {
-    await page.locator(!old.includes(path) ? come : path.startsWith('/learn') ? '.proto-head .kicker' : '[data-protocol-switcher]').first().waitFor({ timeout: 8000 });
+    await page.locator(!old.includes(path) ? (path.startsWith('/learn') ? come : `main .p-${path.split('=')[1]} section.b`) : path.startsWith('/learn') ? '.proto-head .kicker' : '[data-protocol-switcher]').first().waitFor({ timeout: 8000 });
     pages[path] = { text: await page.locator('main').textContent(), months: (await sayings(page)).flatMap((text) => toCome(text, true)) };
   })));
   const say = script.filter((path) => pages[path].months.length || (old.includes(path) && !/no date set|BETA/i.test(pages[path].text)));

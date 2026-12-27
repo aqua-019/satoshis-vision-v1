@@ -30,6 +30,7 @@
  */
 
 import { makeReporter } from './verify-reporter.mjs';
+import { FOLDERS } from './scripts/folders.mjs';
 // REDIRECTS is the canonical old->new map. It lives in scripts/routes.mjs so that
 // App.tsx, ia.ts and this gate all read ONE list; vercel.json restates it as static
 // JSON only because JSON cannot import, and verify-redirects.mjs proves they agree.
@@ -600,7 +601,7 @@ try {
 }
 
 // ============================================================================
-// §7c · ia.ts future protocol ids ↔ data.ts, and the ecosystem ids are ABSENT
+// §7c · ia.ts future protocol ids ↔ the pages in src/v7, and the ecosystem ids are ABSENT
 // ============================================================================
 /* WHY THIS SECTION CHANGED SHAPE IN p4·06, AND WHY THE OLD ONE COULD NOT SURVIVE.
  *
@@ -632,8 +633,12 @@ try {
  *     have agreed on nothing. Both sides move together so they cannot disagree.
  *   · the counts are asserted, so a widening that changed what is found would
  *     itself red.
+ *
+ * SINCE V7 the five are pages in folders of src/v7, and ids.ts says at which ?p= each of them
+ * stands. So the menu is held against those folders. The list in data.ts feeds no page of
+ * its own any more.
  */
-R.group('§7c · ia.ts protocol ids ↔ pages/future/data.ts (both directions) + no hollow anchors');
+R.group('§7c · ia.ts protocol ids ↔ the pages in src/v7 (both directions) + no hollow anchors');
 
 try {
   const dataSrc = stripComments(
@@ -650,22 +655,17 @@ try {
   }
 
   const ID_RX = /\{\s*id:\s*"([a-z0-9-]+)"/g;
-  const futureSrc = extractArrayBody(dataSrc, 'FUTURE_PROTOCOLS');
   const ecosysSrc = extractArrayBody(dataSrc, 'ECOSYSTEM');
-  const futureIds = [...futureSrc.matchAll(ID_RX)].map((m) => m[1]);
+  const futureIds = FOLDERS.filter((f) => f.at.startsWith('/future/protocol?p=')).map((f) => f.at.split('?p=')[1]);
   const ecosysIds = [...ecosysSrc.matchAll(ID_RX)].map((m) => m[1]);
 
   /* NON-VACUITY FLOOR — first, load-bearing. Every comparison below depends on
    * having non-empty arrays. At length 0, set-difference checks are vacuously
    * true and the section would report success for an empty source file. */
-  R.ok(futureSrc.length > 0,
-    futureSrc.length > 0
-      ? 'located FUTURE_PROTOCOLS array in source'
-      : 'could not locate "export const FUTURE_PROTOCOLS" — file structure changed or moved');
   R.ok(futureIds.length > 0,
     futureIds.length > 0
-      ? `FUTURE_PROTOCOLS parses ${futureIds.length} ids: ${futureIds.join(', ')}`
-      : 'parsed NO ids from FUTURE_PROTOCOLS — instrument is pointed at the wrong file or the literals changed shape');
+      ? `${futureIds.length} pages stand at /future/protocol?p=: ${futureIds.join(', ')}`
+      : 'src/v7 has NO page at /future/protocol?p= — the folders are gone or ids.ts changed its shape');
 
   R.ok(ecosysSrc.length > 0,
     ecosysSrc.length > 0
@@ -679,8 +679,8 @@ try {
   const intersection = futureIds.filter((id) => ecosysIds.includes(id));
   R.ok(intersection.length === 0,
     intersection.length === 0
-      ? 'FUTURE_PROTOCOLS and ECOSYSTEM are disjoint (no id in both)'
-      : `${intersection.length} id(s) appear in BOTH arrays (each should appear in exactly one): ${intersection.join(', ')}`);
+      ? 'the protocols and ECOSYSTEM are disjoint (no id in both)'
+      : `${intersection.length} id(s) are BOTH a protocol and in ECOSYSTEM (each should be exactly one of them): ${intersection.join(', ')}`);
 
   const iaModule = await import(pathToFileURL(join(__dirname, 'src', 'nav', 'ia.ts')).href);
   const IA = Array.isArray(iaModule.IA) ? iaModule.IA : [];
@@ -756,14 +756,14 @@ try {
     const missingFromIa = futureIds.filter((id) => !iaIds.includes(id));
     R.ok(missingFromIa.length === 0,
       missingFromIa.length === 0
-        ? `all ${futureIds.length} FUTURE_PROTOCOLS ids appear in the IA column`
+        ? `each of the ${futureIds.length} pages is in the IA column`
         : `${missingFromIa.length} id(s) missing from IA column: ${missingFromIa.join(', ')}`);
 
     const unknownInIa = iaIds.filter((id) => !futureIds.includes(id));
     R.ok(unknownInIa.length === 0,
       unknownInIa.length === 0
-        ? `all ${iaIds.length} IA protocol links name an id in data.ts`
-        : `${unknownInIa.length} IA id(s) not in data.ts: ${unknownInIa.join(', ')} — this is the #174 defect`);
+        ? `all ${iaIds.length} IA protocol links name a page in src/v7`
+        : `${unknownInIa.length} IA id(s) without a page: ${unknownInIa.join(', ')} — this is the #174 defect`);
 
     const dupes = iaIds.filter((id) => iaIds.filter((x) => x === id).length !== 1);
     R.ok(dupes.length === 0,
