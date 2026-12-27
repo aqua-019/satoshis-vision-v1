@@ -258,7 +258,7 @@ DISCLOSED:
 - **The merge of `39a44c4` turned three checks of `verify-stage` red on Market,** all in my page: the title did not come back after a jump to the top, and at one place a card changed just while it was measured. Both are repaired.
 - **After `7fd4a3a` I took a rule of my own out:** the summit's card on Markets was hidden where the ground now greys it. Three lines of `markets/page.css`, judged by nobody but me.
 - **One red run of `verify-hydrate` was my setup.** The gate reads the names of the scripts from the folder that it runs in, and that folder held an older build than the one being served. With one build for both it is green, 44 of 44.
-PR: a draft into `v7`, opened on this commit. Its number comes with the next one, which changes this line alone.
+PR: #298, a draft into `v7`, https://github.com/aqua-019/satoshis-vision-v1/pull/298. After it came this line alone. What CI said stands in its text.
 LOG-LINE:
 - XMRIRISH-20261226-63 · done · v7 — Markets and Market on the V7 engine: one price as five ridges of light with a button for each, and twelve years of it as a wall of fire with eight stops that need no wheel; every figure comes from its feed and says when it is old or missing, every fixed fact has its link and its day, and the long line has no seam until December 2027; `verify-markets-dom` is written anew and `verify-p-thesis` is new, 96 assertions
 NOTES: for L2 and the next handoffs
