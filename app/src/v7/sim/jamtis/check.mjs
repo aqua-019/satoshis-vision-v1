@@ -28,11 +28,13 @@ export async function sameCards({ load }, tiers, state, cards) {
   return tiers.flatMap((_, i) => { const { head, text, score } = K.card(tiers, i, state), ours = [head, text, score.join('')].join(' | '), due = cards[i].join(' | '); return ours === due ? [] : [`${ours} — and there ${due}`]; });
 }
 /** A key can be picked where the table is, too: with the keyboard on its name, and with a finger anywhere in its row. Each time the card says it once. */
-export async function picksInTable({ open, ready, until }, names, from) {
-  const out = [];
+export async function picksInTable({ open, ready, until }, { tiers, state }, from) {
+  const out = [], names = tiers.map((t) => t.name);
   for (const touch of [false, true]) {
     const page = await open({ reducedMotion: 'reduce', ...(touch ? { width: 390, height: 844, hasTouch: true, isMobile: true } : {}) });
     await ready(page);
+    // the facts of the mockup may have another state than the build's own copy, and when they come the card says so by itself
+    await until(page.waitForFunction((state) => document.querySelector('.wrap .chip.on').textContent === state, state, { timeout: 8000 }));
     for (const k of [from + 2, from + 1]) {
       const heard = await page.evaluate(() => window.__heard.length), row = page.locator('.tb5 tbody tr').nth(k);
       if (touch) await row.locator('td').last().tap(); else { await row.getByRole('button').focus(); await page.keyboard.press(k % 2 ? 'Enter' : 'Space'); }
@@ -73,7 +75,7 @@ export default async function check(gate) {
       `parts of ${parts.join(', ')} characters: their widths in the cloth stand in the same ratio, the name of each hangs over its middle, and each has as many dots below`, `the widths are off by ${off.map((o) => o.toFixed(3)).join(', ')} · the names by ${hang.map((o) => o.toFixed(1)).join(', ')}`);
   }
 
-  const bad = await picksInTable(gate, names, 1);
+  const bad = await picksInTable(gate, their, 1);
   R.ok(!bad.length, 'a key can be picked in the table as well, by its name with the keyboard and by touch anywhere in its row, and that is read out once', bad.join('\n     '));
 
   // the picture hears of both controls, in its own time: one that rests between two rows does not while more were asked for

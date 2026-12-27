@@ -37,7 +37,7 @@ export default async function check(gate) {
   });
   R.ok(!wrong.length, 'with one key or with eight, each opens the wall further than the one before it and has one tooth more, and a heap of coins has its name, where the mockup has it, when it is lit', `with ${wrong.join(', ')}: ${JSON.stringify(show(wrong[0] ?? 4))} · there ${JSON.stringify(heaps)}`);
 
-  const bad = await picksInTable(gate, names, 1);
+  const bad = await picksInTable(gate, their, 1);
   R.ok(!bad.length, 'a key can be picked in the table as well, by its name with the keyboard and by touch anywhere in its row, and that is read out once', bad.join('\n     '));
 
   // the picture hears of the key, and the names come and go with the coins

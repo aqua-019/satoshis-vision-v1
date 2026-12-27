@@ -18,7 +18,7 @@ export const Which = ({ keys, at, pick }: Picks) => (keys.length ? <div classNam
 
 /** The table, or for keys that it does not know what the facts say of each. A key can be picked here, too. */
 export function KeyTable({ keys, at, pick, table }: Picks & { table: Table }) {
-  const name = (k: Key, i: number) => <button type="button" aria-pressed={i === at} onClick={(e) => { e.stopPropagation(); pick(i); }}>{k.name}</button>;
+  const name = (k: Key, i: number) => <button type="button" aria-pressed={i === at} onClick={() => pick(i)}>{k.name}</button>;
   if (!knows(table, keys)) return keys.length ? (
     <div className="three">
       {keys.map((k, i) => <div key={i}><b>{name(k, i)}</b><p>Can {k.can}.{k.cannot ? ` Can’t ${k.cannot}.` : ""}</p></div>)}
