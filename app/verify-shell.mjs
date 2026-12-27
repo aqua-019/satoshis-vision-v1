@@ -31,6 +31,7 @@ import {
   assertColdBootBypassed,
 } from './verify-lib.mjs';
 import { R as Routes, REDIRECTS } from './scripts/routes.mjs';
+import { folderAt } from './scripts/folders.mjs';
 import { IA, PAGES, wordOf } from './src/nav/ia.ts';
 import { SITE_VERSION } from './src/data/siteVersion.ts';
 
@@ -38,9 +39,11 @@ const APP_DIR = dirname(fileURLToPath(import.meta.url));
 const DIST_DIR = join(APP_DIR, 'dist');
 const R = makeReporter('verify-shell');
 
-const RAIL_ROUTES = new Set([Routes.LIVE_MARKETS, Routes.LIVE_NETWORK]);
-const FLUID_ROUTES = new Set([Routes.LIVE_MEMPOOL, Routes.LEARN_SIM]);
-const BUSY_ROUTES = new Set([Routes.HOME, Routes.FUTURE]);
+// A page in a folder of src/v7 has none of these: tier 'stage' below says what it has.
+const old = (...paths) => new Set(paths.filter((p) => !folderAt(p)));
+const RAIL_ROUTES = old(Routes.LIVE_MARKETS, Routes.LIVE_NETWORK);
+const FLUID_ROUTES = old(Routes.LIVE_MEMPOOL, Routes.LEARN_SIM);
+const BUSY_ROUTES = old(Routes.HOME, Routes.FUTURE);
 
 const SUSPENDED_RE = (() => {
   const src = readFileSync(join(APP_DIR, 'src', 'entry-ssr.tsx'), 'utf8');
@@ -77,6 +80,8 @@ function auditPrerenderHtml(route, html) {
   const fluid = /<main\b[^>]*\bclass="[^"]*\bmain--fluid\b/.test(html);
   const intensity = (html.match(/<div\b[^>]*\bclass="[^"]*\bart\b[^"]*"[^>]*\bdata-intensity="([^"]+)"/) || [])[1] ?? null;
   const suspended = SUSPENDED_RE.test(rootHtml);
+  const folder = [...html.matchAll(/ data-v7-page="(\w+)"/g)].map((m) => m[1]).join();
+  const wantFolder = folderAt(route === '/404' ? '*' : route)?.id ?? '';
 
   const wantRail = RAIL_ROUTES.has(route) ? 1 : 0;
   const wantFluid = FLUID_ROUTES.has(route);
@@ -93,6 +98,7 @@ function auditPrerenderHtml(route, html) {
   if (fluid !== wantFluid) reasons.push(`main--fluid=${fluid} (want ${wantFluid})`);
   if (intensity !== wantIntensity) reasons.push(`data-intensity=${intensity} (want ${wantIntensity})`);
   if (suspended) reasons.push('SUSPENDED_RE matched');
+  if (folder !== wantFolder) reasons.push(`data-v7-page=${folder || 'none'} (want ${wantFolder || 'none'})`);
   return { ok: reasons.length === 0, reasons, mains, rails, suspended };
 }
 
@@ -142,9 +148,11 @@ R.group('§0 · prerendered HTML chrome parity (static, 27 routes + 404.html)');
   R.ok(!cDupMain.ok && cDupMain.mains === 2 && !cDupMain.suspended,
     `0c CONTROL · duplicated <main id="main"> goes RED (${cDupMain.reasons.join(', ')})`);
 
-  const cDropRail = auditPrerenderHtml(Routes.LIVE_MARKETS, marketsHtml.replace(/<aside\b[^>]*\bclass="[^"]*\brail\b/, '<div class="nope"'));
-  R.ok(!cDropRail.ok && cDropRail.rails === 0 && !cDropRail.suspended,
-    `0d CONTROL · missing rail on ${Routes.LIVE_MARKETS} goes RED (${cDropRail.reasons.join(', ')})`);
+  if (RAIL_ROUTES.has(Routes.LIVE_MARKETS)) {
+    const cDropRail = auditPrerenderHtml(Routes.LIVE_MARKETS, marketsHtml.replace(/<aside\b[^>]*\bclass="[^"]*\brail\b/, '<div class="nope"'));
+    R.ok(!cDropRail.ok && cDropRail.rails === 0 && !cDropRail.suspended,
+      `0d CONTROL · missing rail on ${Routes.LIVE_MARKETS} goes RED (${cDropRail.reasons.join(', ')})`);
+  }
 
   const cSusp = auditPrerenderHtml(Routes.LEARN, learnHtml.replace('</main>', '<div>loading…</div></main>'));
   R.ok(!cSusp.ok && cSusp.suspended,
@@ -214,7 +222,10 @@ const HOPS = [
   { path: '/monero/bottomline', rail: false, fluid: false, tier: 'reading',  intensity: 'calm' },
   { path: Routes.FUTURE,        rail: false, fluid: false, tier: 'wide',     intensity: 'busy' },
   { path: '/__nope__',          rail: false, fluid: false, tier: 'standard', intensity: 'calm' },
-];
+].map((h) => {
+  const folder = folderAt(h.path === '/__nope__' ? '*' : h.path);
+  return folder ? { path: h.path, rail: false, fluid: false, tier: 'stage', intensity: 'calm', folder: folder.id } : h;
+});
 
 /** What the foot says after the time and the state of the feeds, on every page. */
 const FOOT = [SITE_VERSION, ...IA.find((s) => s.nav === 'footer').cols.flatMap((c) => c.items).map((x) => x.l), '© 2026 xmr.irish'].join(' | ');
@@ -288,6 +299,11 @@ for (const vp of VIEWPORTS) {
         // the end of what scrolls: the door, and after it the foot
         end: foot && [[main, document.querySelector('[data-mm-root]')].includes(foot.parentElement) && foot === foot.parentElement.lastElementChild, !!foot.previousElementSibling?.matches('.n-door')].join(),
         foot: [...(foot?.children ?? [])].filter((e) => e.localName !== 'noscript').map((e) => e.textContent),
+        folder: [...document.querySelectorAll('[data-v7-page]')].map((e) => e.dataset.v7Page).join(),
+        behind: document.querySelectorAll('.art-canvas, #bg-plates, #bg-fx, #bg-grain').length,
+        wide: Math.abs((main?.getBoundingClientRect().width ?? 0) - (shell?.getBoundingClientRect().width ?? -9)) <= 1,
+        // its picture goes from the words of the header down to the foot of the window, and the row lies over it
+        fills: (() => { const p = document.querySelector('.v7 .live')?.getBoundingClientRect(); return !p || [p.top - document.querySelector('.n-top').getBoundingClientRect().bottom, p.bottom - innerHeight].every((d) => Math.abs(d) <= 1); })(),
       };
     });
 
@@ -297,14 +313,15 @@ for (const vp of VIEWPORTS) {
 
     const wantRailCount = hop.rail ? 1 : 0;
     const wantGtc = hop.rail ? '' : '1fr';
-    const tierOk = hop.tier === 'fluid' ? state.psCount === 0 : (state.psCount === 1 && state.psTier === hop.tier);
+    const tierOk = hop.folder ? state.psCount === 0 && state.folder === hop.folder && state.behind === 0 && state.wide && state.fills
+      : state.folder === '' && state.behind > 0 && (hop.tier === 'fluid' ? state.psCount === 0 : (state.psCount === 1 && state.psTier === hop.tier));
     R.ok(
       state.railCount === wantRailCount &&
       state.shellGtcInline === wantGtc &&
       state.fluid === hop.fluid &&
       tierOk &&
       state.intensity === hop.intensity,
-      `2b [${vp.tag} → ${hop.path}] · client parity matches table (rail=${state.railCount}, gtc=${JSON.stringify(state.shellGtcInline)}, fluid=${state.fluid}, ps=${state.psCount}/${state.psTier}, intensity=${state.intensity})`,
+      `2b [${vp.tag} → ${hop.path}] · client parity matches table (rail=${state.railCount}, gtc=${JSON.stringify(state.shellGtcInline)}, fluid=${state.fluid}, ps=${state.psCount}/${state.psTier}, intensity=${state.intensity}, folder=${state.folder || 'none'}${hop.folder ? `, its picture fills the window under the header=${state.fills}` : ''}, layers of the old background=${state.behind})`,
     );
     const [time, , ...rest] = state.foot;
     R.ok(state.end === `true,${hop.path !== '/__nope__'}` && /^UTC \d\d:\d\d$/.test(time) && rest.join(' | ') === FOOT,
@@ -357,13 +374,16 @@ const readChromeCounts = () => {
   };
 };
 
+/** The script of the page that stands at an address: its folder's, or the old page's. */
+const scriptOf = (path, name) => `**/assets/${folderAt(path) ? `${folderAt(path).id}-page` : name}-*.js`;
+
 for (const vp of VIEWPORTS) {
   const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height } });
   const page = await ctx.newPage();
 
-  // Delay SitePage chunk by 2,000 ms before navigating
+  // Delay the page's own script by 2,000 ms before navigating
   let delayedHits = 0;
-  await page.route('**/assets/SitePage-*.js', async (route) => {
+  await page.route(scriptOf(Routes.ABOUT_SITE, 'SitePage'), async (route) => {
     delayedHits++;
     await new Promise((r) => setTimeout(r, 2000));
     await route.continue();
@@ -425,7 +445,7 @@ for (const vp of VIEWPORTS) {
   const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height } });
   const page = await ctx.newPage();
 
-  await page.route('**/assets/TermsPage-*.js', async (route) => {
+  await page.route(scriptOf(Routes.ABOUT_TERMS, 'TermsPage'), async (route) => {
     await new Promise((r) => setTimeout(r, 2000));
     await route.continue();
   });

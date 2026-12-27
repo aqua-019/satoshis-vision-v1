@@ -107,7 +107,7 @@ if (!root) {
     // D1911: start fetching the current route's lazy page (+ nested tab) chunks
     // immediately on BOTH boot paths before hydrateRoot/createRoot so React 18
     // selective hydration of eager chrome never delays chunk fetch on Slow-4G.
-    preloadCurrentRoute(pathname);
+    const page = preloadCurrentRoute(pathname + search);
 
     if (canHydrate) {
       hydrateRoot(root, tree, {
@@ -123,8 +123,15 @@ if (!root) {
         },
       });
     } else {
-      root.textContent = "";
-      createRoot(root).render(tree);
+      const show = () => createRoot(root).render(tree);
+      // The static page of a folder stands until the script of the address has come:
+      // the 404 page, and a page at its other address or with a query. React takes it
+      // away in the same step in which it puts its own there, so nothing flashes.
+      if (page && root.querySelector("[data-v7-page]")) void page.then(show);
+      else {
+        root.textContent = "";
+        show();
+      }
     }
 
     // Proof that the MODULE bundle executed, which is a different claim from

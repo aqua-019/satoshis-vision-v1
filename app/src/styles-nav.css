@@ -25,6 +25,7 @@
     --head: calc(54px + env(safe-area-inset-top, 0px) + var(--row));
     --stick: 0px;
     --bar: 0px; /* and how high the phone's bar is, which covers the foot of the window */
+    --foot: var(--bar); /* the pages with a picture as high as the window ask for it by this name (v7/frame.css) */
   }
   :root[data-theme="indigo"] {
     --n-ink: 236 234 246;
@@ -226,6 +227,17 @@
     transition:
       translate var(--d-2) var(--n-ease),
       visibility 0s var(--d-2);
+  }
+  /* A page in a folder of src/v7 begins under the words, at every width, and the row lies over its picture. So for such a page the
+     header is as high as the words are. */
+  :root:has(.main--page) .n-head {
+    margin-bottom: calc(-1 * var(--row));
+  }
+  .shell:has(> .main--page) {
+    --over: var(--row);
+  }
+  .main--page {
+    --head: calc(54px + env(safe-area-inset-top, 0px));
   }
   @media (min-width: 769px) {
     /* these pages scroll under the row, which rolls up there */
@@ -432,9 +444,12 @@
   .main--fluid > .n-door {
     --above: 104px;
   }
-  [data-mm-root] > .n-door {
+  :is([data-mm-root], .main--page) > .n-door {
     --above: 120px;
     margin-bottom: 51px;
+  }
+  .main--page > .n-door {
+    width: calc(100% - 46px); /* such a page goes up to the edges, and the door keeps its distance by itself */
   }
   [data-mm-root] > :is(.n-door, .n-foot) {
     grid-column: 1 / -1; /* under the inspector's column too */
@@ -568,8 +583,11 @@
     .main--fluid > .n-door {
       --above: 64px;
     }
-    [data-mm-root] > .n-door {
+    :is([data-mm-root], .main--page) > .n-door {
       --above: 80px;
+    }
+    .main--page > .n-door {
+      width: calc(100% - 22px);
     }
     .n-next {
       height: 236px;

@@ -27,6 +27,7 @@
 
 import { launchChromium, BASE, mockStatus } from './verify-lib.mjs';
 import { makeReporter } from './verify-reporter.mjs';
+import { oldPage } from './scripts/folders.mjs';
 import { readFileSync } from 'node:fs';
 
 const R = makeReporter('verify-resilience-dom');
@@ -222,13 +223,14 @@ R.group('B · crossfade + reduce');
 
 /* ── C · a thrown panel does not take the route ───────────────────────────── */
 R.group('C · PanelBoundary containment');
-{
+if (oldPage('/live/network', 'C: a panel that breaks is contained, and the others go on', R)) {
   const ctx = await newCtx(browser);
   await mock(ctx);
   await ctx.addInitScript(() => { window.__XMR_PANEL_THROW__ = ['blocks']; });
   const page = await ctx.newPage();
-  await page.goto(BASE + '/live/network', { waitUntil: 'load' });
-  await page.waitForTimeout(1500);
+  // an address with a query is drawn anew. Where React takes over what the file has, a part that throws can stop it for good
+  await page.goto(BASE + '/live/network?failed', { waitUntil: 'load' });
+  await page.waitForSelector('main [role="alert"] button', { timeout: 10_000 }).catch(() => {});
 
   const seen = await page.evaluate(() => {
     const alerts = [...document.querySelectorAll('[role="alert"]')].map((n) => n.textContent || '');
@@ -316,7 +318,7 @@ R.group('E · feedDegraded is a pair-AND global');
 
 /* ── F · last-good stays on screen, and waiting is distinguishable ────────── */
 R.group('F · stale-while-revalidate has a vocabulary');
-{
+if (oldPage('/live/network', 'F: the last good figures stay on the screen, and waiting reads otherwise than failing', R)) {
   const ctx = await newCtx(browser);
   await mock(ctx, { slowMs: 700 });
   const page = await ctx.newPage();

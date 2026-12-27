@@ -42,6 +42,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { coldBootOffBrowser } from './verify-lib.mjs';
 import { makeReporter } from './verify-reporter.mjs';
 import { ROUTES } from './scripts/routes.mjs';
+import { oldPage } from './scripts/folders.mjs';
 import { HOME, NAV_IA, PAGES } from './src/nav/ia.ts';
 
 const BASE = process.env.VERIFY_BASE || 'http://localhost:4173';
@@ -486,7 +487,7 @@ R.group(`§8 · ${NARROW.width}×${NARROW.height} — the narrowest phone`);
  * button carries the floor. Its measured box is PRINTED below so a reader can
  * see the decision instead of inferring it. */
 R.group(`§9 · /operate/peers — the "our brief" control is a real ${TAP_MIN}×${TAP_MIN} target`);
-{
+if (oldPage('/operate/peers', '§9: each card has one control for its brief, 44 px or more each way, that does not cut off its label', R)) {
   const { ctx, page: pp } = await phone(PHONE);
   await pp.goto(BASE + '/operate/peers', { waitUntil: 'networkidle' });
   await pp.waitForTimeout(200);

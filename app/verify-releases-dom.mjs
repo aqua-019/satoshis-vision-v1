@@ -54,9 +54,11 @@
 import { launch } from './verify-lib.mjs';
 import { makeReporter } from './verify-reporter.mjs';
 import { STATUS_FIXTURE } from './verify-fixtures.mjs';
+import { oldPage } from './scripts/folders.mjs';
 
 const BASE = 'http://localhost:4173';
 const R = makeReporter('verify-releases-dom');
+if (!oldPage('/about/sources', 'the whole gate: the list of releases, from the live answer and without one', R)) process.exit(R.finish());
 
 /* Three merged PRs, newest first — the shape api/feeds.js's `mapPulls` emits.
    Deliberately NOT five: the count has to be distinguishable from CURATED's

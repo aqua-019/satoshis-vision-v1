@@ -7,6 +7,7 @@
 
 import { readdirSync, readFileSync } from 'node:fs';
 import { BASE, PHONE, launchChromium, makeReporter, coldBootOffBrowser } from './verify-lib.mjs';
+import { oldPage } from './scripts/folders.mjs';
 import { IA, PAGES } from './src/nav/ia.ts';
 import { SIMULATORS } from './src/nav/simulators.ts';
 
@@ -117,7 +118,7 @@ const parts = [
     await arrived('/about/terms').catch(() => {});
     same([shut, await where()], [true, ['/about/terms', 'main']], 'Back closes it, and the page before is there with the focus');
   }),
-  part('§1 · it leaves another dialog and another field alone', DESK, '/operate/peers', async (page, { same }) => {
+  ...(oldPage('/operate/peers', '§1: Ctrl K does not open the map over a dialog that this page has open', R) ? [part('§1 · it leaves another dialog and another field alone', DESK, '/operate/peers', async (page, { same }) => {
     await page.locator('button', { hasText: 'our brief' }).first().click();
     await page.locator('[role="dialog"]').waitFor();
     await page.keyboard.press('Control+k');
@@ -134,7 +135,16 @@ const parts = [
     await page.keyboard.press('Control+k');
     await map(page).waitFor({ timeout: 3000 }).catch(() => {});
     same([over, typing, await map(page).count()], [1, 0, 1], 'Ctrl K opens nothing over an open dialog, and nothing while another field has the focus, but does once that is gone');
-  }),
+  })] : []),
+  // its button sends Ctrl K, because the page does not know who opens the list
+  ...[['the mouse', DESK, (b) => b.click()], ['a key', DESK, (b) => b.press('Enter')], ['a finger', HAND, (b) => b.tap()]].map(([by, on, press]) => part(`§1 · the 404 page has a button of its own for it, pressed with ${by}`, on, '/no/such/page', async (page, { same }) => {
+    const own = page.locator('[data-route-404] button'), label = () => page.evaluate(() => document.activeElement.getAttribute('aria-label'));
+    await press(own);
+    await map(page).waitFor();
+    const open = await label();
+    await page.keyboard.press('Escape');
+    same([open, await gone(page), await own.evaluate((e) => e === document.activeElement)], ['Where to?', true, true], 'it opens the map, with the focus in "Where to?", and has the focus again when that is closed');
+  })),
   part('§2 · all pages, and the one that is open', DESK, '/monero/attacks', async (page, { same, ok }) => {
     await opened(page);
     const shown = () => map(page).evaluate((e) => [...e.querySelectorAll('section')].map((s) => [s.querySelector('h3').textContent, s.querySelector('p').textContent, [...s.querySelectorAll('a')].map((a) => [a.querySelector('b').textContent, a.querySelector('small').textContent, a.getAttribute('href'), a.querySelector('img').getAttribute('src')])]));
