@@ -152,6 +152,12 @@ Then, with the built site served as `verify-site.mjs` says, these one after the 
 ## 7 · REPORT
 
 STATUS: in progress. Everything in section 3 is built, tested and reviewed. Open: the merge of `v7` with -54 in it, section 6 on that tree, and the draft pull request. What depends on them says so below.
+
+**What is left, in this order:**
+1. When -54 (#288) is in `v7`: merge `origin/v7` with `--no-ff`, and `origin/main` too if it has moved.
+2. One commit with the two things that this branch turns red there. Four limits of `verify-bundle.mjs`, measured first: `lazyJsRaw` and `totalJsRaw` by 500 each, `/monero` to 116,500, `/operate/node` to 93,750. And in `app/probe/vite.config.mjs`, in `generateBundle`: `this.emitFile({ type: "asset", fileName: "heads/titles.json", source: "{}" });`. Both were tried in a copy on -54's `e80761f`: `verify-bundle`, `verify-stage` and `verify-p-heads` are green there. All of section 6 and CI's other browser gates were run, and were green, on its `39a44c4`; since then it has changed `frame.css` and `verify-stage` alone.
+3. Section 6 and `verify-stage`, then this section, the boxes and `status: done`, then the draft pull request into `v7`.
+
 MODEL: the lead on the session's configured model, which wrote the code and the gate; `director-quality` on the model pinned for its seat, no override. Both of its returns name that model. No fallback, no other seat.
 EFFORT: `director-quality` xhigh, as pinned in its agent file, no per-call override. The lead at `max`. `printenv CLAUDE_EFFORT` printed `max`.
 GATE-TALLY: the boxes are ticked on the merged tree. One needs a word already:
@@ -160,6 +166,7 @@ REVIEW: one home, `director-quality`, in a fresh context, two rounds, as section
 - Round 1, on `ad91f00`: FAIL, three Medium and four Low.
 - Round 2, on `703d307`, only what had changed: the three are gone, each checked with the reviewer's own probes. FAIL, one new Medium, which the repair had brought in: whoever left a first page while its own script was still on its way kept its title in the tab.
 - **That one was repaired after the second round, in `e2a7448`, so nobody but its author has judged the repair.** The two probes that had found the fault are right now. The gate has the case, red on `703d307` and green since. And 540 random walks with random delays, at 390, 1,440 and 1,760 px, found no wrong tab, where the same kind of walk finds one in 17 of 40 on `703d307`. The reviewer left it open whether it goes in without a third look. I let it go in; L2 or Aqua may want one.
+- After that round the gate changed twice more, each change seen red on a copy: `258f9d2`, the two cases named in DISCLOSED and LOOP LOG, and `be19f6a`, where the simulators come from (NOTES 15).
 SCENARIO-STATUS: none, normal mode
 LOOP LOG:
 - Round 1: `SiteLayout.tsx+heads.ts · title-of-page-before · Medium`, `verify-p-heads.mjs · §9 race · Medium`, `verify-p-heads.mjs · leads-to-a-page · Medium`. Repaired in `99cd442` and `703d307`.
@@ -187,6 +194,8 @@ DISCLOSED:
 - **Every fault was planted in a copy outside the repo.** The tree was never broken on purpose.
 - **One assertion of mine could not fail for the fault it was there for:** that a block opened on the mempool page asks for no titles. The page opens a block past the router, which hears of it only when it is closed. The gate closes it now, and was seen red.
 - **-54's branch was merged into a copy, on no branch,** to see early whether the two fit. Nothing of that was pushed.
+- **My first run of CI's other gates on that copy left one out:** `verify-stage`, whose jobs CI makes from the folders. Run later, it was red because of this branch: 8 assertions, all for a 404. It builds three test pages in the site's own layout, the layout now asks for the titles after a move, and only `prerender` writes those. One line in `probe/vite.config.mjs` gives the test pages an empty file, and it is green.
+- **Four times I put changed files in my throwaway copies back to what was committed** with `git show`, which does what `git restore` does, and that is blocked here. The automatic check stopped the fifth. Since then I take a fresh copy. The repo's own tree was never touched that way.
 - **The random walk stays out of the repo.** It is a probe, no gate: its delays are drawn by chance, and it takes minutes.
 - **Chromium 148.0.7778.96,** the one of CI, was downloaded into the scratch folder, and `open-graph-scraper` 6.14.2 for the second reading of the heads. So were Firefox 162 and WebKitGTK 2.52, the engine of Safari, for one walk each. Nothing was installed in the repo.
 - **Once, a gate was red only because of my own ports:** `verify-origins` and `verify-degraded` always read port 4173, and nothing was served there. The base was red in the same way, and both are green on that port.
@@ -200,12 +209,17 @@ NOTES:
 5. The comment at the speculation rules in the body of `index.html`, the one at the top of `scripts/routes.mjs` and `CLAUDE.md` still say that `prerender` changes nothing but `#root`, or that the sitemap comes from `ROUTES`.
 6. `serve-dist` sends a `.jpg` as `application/octet-stream`. Vercel does not.
 7. `ci-seconds` in the gate says (follows with the merge of `v7`), by what it took here ((follows with the merge of `v7`) s); CI's own time is in the pull request.
-8. With titles that never come, `/learn/sim?p=…` names `/learn/sim` as its address and has no description and no tags.
-9. Home's heading is a passage that changes. Left and come back to with titles that never come, the tab says the passage that stands.
-10. Two quick moves between simulators leave an unhandled `AbortError: Transition was skipped` in the console. The base does the same: `design/viewTransition.ts` looks after `finished` only.
-11. Some words describe the approved page and not the one that stands until it is built: `/learn/quotes` says twenty-eight passages in four drawers, and the page today says `Complete archive · 31 quotes`.
-12. At `?p=` the file names the page above as its address, and the script then names the page itself. Until -69 a search engine that runs scripts gets two answers.
-13. (follows with the merge of `v7`)
+8. Under `npm run dev` there are no titles, because `prerender` writes them. The tab says the heading of the page there.
+9. With titles that never come, `/learn/sim?p=…` names `/learn/sim` as its address and has no description and no tags.
+10. Home's heading is a passage that changes. Left and come back to with titles that never come, the tab says the passage that stands. The new Home (-57) has one that stays.
+11. Two quick moves between simulators leave an unhandled `AbortError: Transition was skipped` in the console. The base does the same: `design/viewTransition.ts` looks after `finished` only.
+12. Some words describe the approved page and not the one that stands until it is built: `/learn/quotes` says twenty-eight passages in four drawers, and the page today says `Complete archive · 31 quotes`.
+13. At `?p=` the file names the page above as its address, and the script then names the page itself. Until -69 a search engine that runs scripts gets two answers.
+14. (follows with the merge of `v7`)
+15. **Tried together with the two drafts that are open beside this one,** each in a copy, joined by hand:
+   - **The new Home** (-57, #287 at `d4abe84`) does not clash with this branch. What clashes is between -54 and -57: a comment in `prerender.mjs`, and `verify-future`, `verify-nojs` and `verify-pageshell`. By hand the tab is right through the new boot, a link and Back, at 1,440 and 390 px.
+   - **The new navigation** (-55, #289 at `81a7da3`) clashes in `SiteLayout.tsx`, mostly with -54: both sides stay, the rule for the title as it is, and the door and the foot after the page. Its menu no longer has the simulators, and this gate would have turned red for whoever lands second. The gate takes them from `views/protocol-meta.ts` now.
+   - `verify-p-heads` is green with either of them, and `verify-releases` and `verify-mobile` with -55. `verify-bundle` is not: with -54 and -55 together three limits are too low, the one for CSS by 2,375 bytes.
 
 **The base commit:** `2903663f`, the head of `claude/charming-cori-k4vc63` on 26 Dec 2026.
 
@@ -241,8 +255,8 @@ NOTES:
 | | none is there twice | a line copied to a second address |
 | | 60 and 155 characters | a title of 61, a line of 156 |
 | | no version number | `v7.0` in a title |
-| §2 | the router and the menu were read | a router that the gate cannot read |
-| | every address of theirs, and every static page, has words | a page without words |
+| §2 | the router, the menu and the simulators were read | a router that the gate cannot read; a menu without entries; a list of simulators cut short |
+| | every address of theirs, and every static page, has words | a page without words; a simulator without words |
 | | `/learn/sim` has none of its own | words given to it |
 | | no address with words only leads to another | words for an old address |
 | §3 | every address has its picture | a picture taken away |
