@@ -1,6 +1,7 @@
 /**
  * Address loom: each address is a row in one cloth, and each part of it is as wide as it is long.
- * Ported from docs/v7-mockups/pages/src/sims/50-jamtis.js. The data are the lengths of the parts. From the
+ * Ported from docs/v7-mockups/pages/src/sims/50-jamtis.js. The data are the lengths of the parts, and `mark`, one
+ * number for all of them (nothing here comes from loom.ts, or the scene would wait for every file of the page). From the
  * page come `set.lv` (what the key sees: 0 nothing, 1 what is likely his, 2 what came in, 3 all of it, 4 and he
  * can spend it) and `set.weave` (how often another row was asked for).
  */
@@ -9,7 +10,6 @@ import { mul, rng } from "@/stage/geo";
 import type { Scene, V3 } from "@/stage/types";
 import { GX, glide, onb, stars } from "../gx";
 import { lcg } from "../random";
-import { mark, partOf, total } from "./loom";
 
 /** The cloth: its left edge, and how wide it is. */
 const LEFT = -330, WIDTH = 660;
@@ -25,12 +25,12 @@ const MOST = 1000, PLAIN = 240;
 function nameAt(i: number, x: number): V3 {
   if (!i) x -= 14;
   const v = !i ? 5 : i % 2 ? 8.6 : 7, s = v / 30;
-  return [x * (1 + 0.1 * s), 74 - 150 * s * s - 36 * s + 30 * s * Math.sin(x * 0.0115 + v * 0.42) + 8, -150 + v * 22];
+  return [Math.round(x * (1 + 0.1 * s)), Math.round(82 - 150 * s * s - 36 * s + 30 * s * Math.sin(x * 0.0115 + v * 0.42)), -150 + v * 22];
 }
 
-export default (): Scene<{ parts: readonly number[] }> => {
+export default (): Scene<{ parts: readonly number[]; mark?: number }> => {
   const g = glide(), cam = Camera({ yaw: -0.4, pitch: 0.4, d: 860, tx: 34, ty: 6, tz: 40, fov: 44, ox: 0.17, oy: -0.03 });
-  /** `of`: which address it is. `p0`, `p1` and so on: where the name of each part hangs. */
+  /** `of`: the mark of the address that it is. `p0`, `p1` and so on: where the name of each part hangs. */
   const places: Record<string, () => V3 | null> = {};
   let sc = ROW, go = ROW + 1, rest = 0, asked = 0;
   return {
@@ -50,10 +50,10 @@ void scene(float kind,float seed,float aux,inout vec3 p,vec3 q,inout vec3 c,inou
   else if(kind<6.5){ p+=vec3(sin(u_t*.10+seed*40.),cos(u_t*.08+seed*31.),sin(u_t*.09+seed*17.))*16.; c*=tw; }
   else { c*=.4+.6*tw; }
 }`,
-    *build(G, { parts }) {
+    *build(G, { parts, mark = 0 }) {
       const r = rng(0x17f); // 383, the seed of the mockup
-      const long = total(parts), n = Math.min(long, MOST) || PLAIN, X = (i: number) => LEFT + ((i + 0.5) / n) * WIDTH;
-      const light = (i: number, b: number) => mul(LIGHT[(long ? partOf(parts, Math.floor(((i + 0.5) / n) * long)) : 1) % LIGHT.length], b);
+      const of = parts.flatMap((len, k) => Array<number>(len).fill(k)), long = of.length, n = Math.min(long, MOST) || PLAIN, X = (i: number) => LEFT + ((i + 0.5) / n) * WIDTH;
+      const light = (i: number, b: number) => mul(LIGHT[(long ? of[Math.floor(((i + 0.5) / n) * long)] : 1) % LIGHT.length], b);
       // where they are long, a character has fewer grains, so that a row and the warp keep theirs
       const warp = Math.min(190, Math.round(47000 / n)), weft = Math.max(1, Math.round(3211 / n));
       for (let i = 0; i < n; i++) {
@@ -100,7 +100,7 @@ void scene(float kind,float seed,float aux,inout vec3 p,vec3 q,inout vec3 c,inou
       for (let i = 0; i < 2800; i++) G.pt((r() * 2 - 1) * 1000, (r() * 2 - 1) * 420, (r() * 2 - 1) * 560, mul([1, 0.86, 0.62], 0.08 + 0.42 * Math.pow(r(), 4)), 1.4 + r() * 1.6, 6, r(), 0);
       stars(G, r, 7, 2600, { z: 3000, y: -400, h: 2700 });
       for (const k in places) delete places[k];
-      places.of = () => [mark(parts), 0, 0];
+      places.of = () => [mark, 0, 0];
       parts.reduce((from, len, i) => { const at = nameAt(i, LEFT + ((from + len / 2) / long) * WIDTH); places[`p${i}`] = () => at; return from + len; }, 0);
     },
     state(v, a, set) {

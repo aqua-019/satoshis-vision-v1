@@ -7,14 +7,9 @@ import type { Table } from "./keys";
 /** The colour of each part. The first three are the mockup's, and today there are three. In the cloth they are the light of scene.ts. */
 export const COLOURS = ["#FFC98A", "#B99BFF", "#8CFFB8", "#7FC4FF", "#FF9DB0", "#F1E38A", "#7FE3E6", "#DDD6E8"];
 
-export const total = (lengths: readonly number[]): number => lengths.reduce((a, b) => a + b, 0);
-/** The number of the part that character `i` belongs to. */
-export function partOf(lengths: readonly number[], i: number): number {
-  let k = 0;
-  while (k < lengths.length - 1 && i >= lengths[k]) i -= lengths[k++];
-  return k;
-}
-/** One number for all the lengths, by which the page knows whether the picture shows the same address. */
+/** For each character of an address the number of the part that it belongs to. */
+export const characters = (lengths: readonly number[]): number[] => lengths.flatMap((n, k) => Array<number>(n).fill(k));
+/** One number for all the lengths. The scene hands it back, and so the page knows whether the picture shows this address. */
 export const mark = (lengths: readonly number[]): number => lengths.reduce((a, n) => (a * 1009 + n) % 999983, 7);
 
 /** The drawing: so many characters in a line, from 700 px on and below that. */

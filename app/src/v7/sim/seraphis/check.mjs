@@ -55,7 +55,8 @@ export const OTHER = protocols.map((p) => ({
   parts: [12, 40, 7, 90].map((length, i) => ({ name: `Piece ${i}`, length, text: `text of piece ${i}` })),
   tiers: Array.from({ length: 6 }, (_, i) => ({ name: `Level ${i}`, can: `do thing ${i}`, cannot: i < 5 ? `do thing ${i + 1}` : '' })),
 }));
-export const otherFacts = answer(OTHER), noFacts = answer([]);
+/** And the facts without any protocol, and with all of them, but nothing in them. */
+export const otherFacts = answer(OTHER), noFacts = answer([]), emptyFacts = answer(protocols.map(({ id }) => ({ id, state: null, now: null, figures: null, parts: null, tiers: null })));
 /** Those of the mockup, and the same as if they were today's: what is set against it stays as it is when the build's own copy changes. */
 export const MOCK = JSON.parse(readFileSync(new URL('../../../../../docs/v7-mockups/pages/facts.json', import.meta.url), 'utf8')).protocols;
 export const mockFacts = answer(MOCK);
@@ -119,8 +120,8 @@ export default async function check({ R, open, load, mock, until, ready }) {
 
   // other facts, and none
   const words = oldWords('seraphis'), at = async (feeds, says) => { const p = await open({ reducedMotion: 'reduce', feeds }); await ready(p); await until(p.waitForFunction((says) => document.querySelector('.wrap .chip.on').textContent.includes(says), says, { timeout: 8000 })); const text = await textOf(p); await p.context().close(); return text; };
-  const [copy, other, bare] = await Promise.all([at(null, words[0]), at(otherFacts, 'Another'), at(noFacts, '—')]);
+  const [copy, other, bare, empty] = await Promise.all([at(null, words[0]), at(otherFacts, 'Another'), at(noFacts, '—'), at(emptyFacts, '—')]);
   const shown = holds(copy, words), left = holds(other, shown), new3 = holds(other, ['1 of 16 · another state of seraphis', 'Another sentence on seraphis.', 'value 0', 'Name 0: note 0.', 'value 1', 'Name 1.', 'value 2', 'Name 2: note 2.']);
   R.ok(shown.length >= 7 && !left.length && new3.length === 8, `with other facts its state, its sentence and its three figures are the new ones, and none of the ${shown.length} old texts is left`, `left: ${left.join(' · ')} · new: ${new3.join(' · ')}`);
-  R.ok(!holds(bare, [...shown, 'undefined', 'null', 'NaN', '·']).length && holds(bare, ['Three parts on one shaft.', '1 of 16', 'The daily facts say nothing about it right now.', 'Is the coin on the chain?', 'As much goes in as comes out']).length === 5, 'without facts its state is a dash, and all that does not change stands', bare);
+  R.ok(!holds(bare, [...shown, 'undefined', 'null', 'NaN', '·']).length && holds(bare, ['Three parts on one shaft.', '1 of 16', 'The daily facts say nothing about it right now.', 'Is the coin on the chain?', 'As much goes in as comes out']).length === 5 && empty === bare, 'without facts its state is a dash, and all that does not change stands, and also when the facts have nothing in them', `${bare}\n     ${empty}`);
 }

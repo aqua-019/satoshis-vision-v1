@@ -3,7 +3,7 @@
  * The keyhole takes from here what the keys and their table are asked for.
  */
 import { readFileSync } from 'node:fs';
-import { MOCK, OTHER, holds, listen, noFacts, oldWords, otherFacts, sameScene, textOf } from '../seraphis/check.mjs';
+import { MOCK, OTHER, emptyFacts, holds, listen, noFacts, oldWords, otherFacts, sameScene, textOf } from '../seraphis/check.mjs';
 
 export { mockFacts as feeds } from '../seraphis/check.mjs';
 
@@ -64,10 +64,10 @@ export default async function check(gate) {
     const s = make(), G = Geo(s.cap), of = new Map();
     for (const _ of s.build(G, { parts }));
     for (let i = 0; i < G.n; i++) if (G.K[i * 4] === 1) { const c = G.C.subarray(i * 3, i * 3 + 3), x = G.P[i * 3], hue = c.map((v) => v / (c[0] + c[1] + c[2])).join(' ').replace(/\d\.\d+/g, (v) => (+v).toFixed(3)), e = of.get(hue) ?? [x, x]; of.set(hue, [Math.min(e[0], x), Math.max(e[1], x)]); }
-    return { edges: [...of.values()].sort((a, b) => a[0] - b[0]), names: Object.entries(s.places).flatMap(([k, at]) => (/^p/.test(k) ? [at(8)] : [])), dots: Array.from({ length: L.total(parts) }, (_, i) => L.partOf(parts, i)) };
+    return { edges: [...of.values()].sort((a, b) => a[0] - b[0]), names: Object.entries(s.places).flatMap(([k, at]) => (/^p/.test(k) ? [at(8)] : [])), dots: L.characters(parts) };
   };
   for (const parts of [lengths, others]) {
-    const { edges, names, dots } = wide(parts), sum = L.total(parts), all = edges.at(-1)[1] - edges[0][0], off = edges.map(([a, b], i) => ((b - a) / all) * (sum / parts[i]) - 1);
+    const { edges, names, dots } = wide(parts), sum = dots.length, all = edges.at(-1)[1] - edges[0][0], off = edges.map(([a, b], i) => ((b - a) / all) * (sum / parts[i]) - 1);
     const hang = names.map(([x, , z], i) => x / (1 + (z + 150) / 6600) - (edges[i][0] + edges[i][1]) / 2 + (i ? 0 : 14));
     R.ok(edges.length === parts.length && off.every((o) => Math.abs(o) < 0.05) && hang.length === parts.length && hang.every((o) => Math.abs(o) < 1) && parts.every((n, k) => dots.filter((d) => d === k).length === n),
       `parts of ${parts.join(', ')} characters: their widths in the cloth stand in the same ratio, the name of each hangs over its middle, and each has as many dots below`, `the widths are off by ${off.map((o) => o.toFixed(3)).join(', ')} · the names by ${hang.map((o) => o.toFixed(1)).join(', ')}`);
@@ -88,13 +88,13 @@ export default async function check(gate) {
 
   // facts of another day: with motion the cloth is that of the new address, and a still says that it is not
   const words = oldWords('jamtis'), at = async (feeds, says, o = {}) => { const p = await open({ reducedMotion: 'reduce', feeds, ...o }); await ready(p); await until(p.waitForFunction((says) => document.querySelector('.wrap .chip.on').textContent.includes(says), says, { timeout: 8000 })); return p; }, read = async (p) => { const text = await textOf(p), more = await p.evaluate(() => ({ table: document.querySelectorAll('table').length, dock: [...document.querySelectorAll('.dock button')].map((b) => b.textContent), names: getComputedStyle(document.querySelector('.stage .lab')?.parentElement ?? document.body).opacity, dots: document.querySelector('.chars')?.getAttribute('aria-label') ?? '', shape: document.querySelector('.chars')?.getBoundingClientRect().toJSON(), to: [...document.querySelectorAll('.wrap a[href*="/future/protocol"]')].map((a) => a.getAttribute('href')).join() })); await p.context().close(); return { text, ...more }; };
-  const [today, other, bare, moving] = await Promise.all([at(null, words[0]).then(read), at(otherFacts, 'Another').then(read), at(noFacts, '—').then(read), at(otherFacts, 'Another', { reducedMotion: 'no-preference', pace: 100 })]);
+  const [today, other, bare, empty, moving] = await Promise.all([at(null, words[0]).then(read), at(otherFacts, 'Another').then(read), at(noFacts, '—').then(read), at(emptyFacts, '—').then(read), at(otherFacts, 'Another', { reducedMotion: 'no-preference', pace: 100 })]);
   const hung = await until(moving.waitForFunction(() => { const on = [...document.querySelectorAll('.stage .lab[data-on]')]; return on.map((e) => e.textContent).join() === 'Piece 012,Piece 140,Piece 27,Piece 390' && +getComputedStyle(on[0].parentElement).opacity === 1; }, null, { timeout: 30_000 }));
   await moving.context().close();
-  const shown = holds(today.text, words), left = holds(other.text, [...shown, 'five', `${L.total(lengths)}`]), sum = L.total(others);
-  const due = ['Six keys, one cloth.', 'Six keys, one wallet', 'Whoever has this key can do thing 0. He can’t do thing 1.', 'Key 1 of 6 · another state of jamtis', ...OTHER[2].tiers.map((t) => `${t.name}Can ${t.can}.${t.cannot ? ` Can’t ${t.cannot}.` : ''}`), `${sum} characters`, 'Another sentence on jamtis.', ...OTHER[2].parts.map((p) => `${p.length}${p.name}: ${p.text}.`), 'The parts of that address had other lengths.'], lacks = due.filter((w) => !holds(other.text, [w]).length);
+  const shown = holds(today.text, words), left = holds(other.text, [...shown, 'five', `${L.characters(lengths).length}`]), sum = L.characters(others).length;
+  const due = ['Six keys, one cloth.', 'Six keys, one wallet', 'Whoever has this key can do thing 0. He can’t do thing 1.', 'Key 1 of 6 · another state of jamtis', ...OTHER[2].tiers.map((t) => `${t.name}Can ${t.can}.${t.cannot ? ` Can’t ${t.cannot}.` : ''}`), `${sum} characters`, 'Another sentence on jamtis.', ...OTHER[2].parts.map((p) => `${p.length}${p.name}: ${p.text}.`), 'Its parts had other lengths.'], lacks = due.filter((w) => !holds(other.text, [w]).length);
   R.ok(shown.length >= 10 && today.table === 1 && today.names === '1' && !left.length && !lacks.length && !other.table && other.names === '0' && other.dock.join() === [...OTHER[2].tiers.map((t) => t.name), 'Weave another'].join() && other.dots.includes('four colours') && Math.abs(other.shape.width / other.shape.height / (124 / (1.5 * Math.ceil(sum / 124))) - 1) < 0.01 && hung,
     `with other facts: six keys and what each can do instead of the table, four parts, ${sum} dots, their names over a new cloth, and none of the ${shown.length} old texts is left`, `left: ${left.join(' · ')} · lacks: ${lacks.join(' · ')} · ${JSON.stringify({ ...other, text: '' })} · names over the cloth: ${hung}`);
-  const still = ['Many addresses, one cloth.', 'Each row is an address.', 'More than one key, one wallet', 'What an address is made of', 'The daily facts say nothing about it right now.'];
-  R.ok(holds(bare.text, still).length === still.length && !holds(bare.text, [...shown, 'undefined', 'null', 'NaN', '·']).length && !bare.table && !bare.dots && bare.dock.join() === 'Weave another' && [today, other, bare].every((p) => p.to === '/future/protocol?p=jamtis'), 'without facts all that does not change stands, and rows can still be woven. In each case it leads to the page where a character can be changed', JSON.stringify(bare));
+  const still = ['More than one key, one cloth.', 'Each row is an address.', 'More than one key, one wallet', 'What an address is made of', 'The daily facts say nothing about it right now.'];
+  R.ok(holds(bare.text, still).length === still.length && !holds(bare.text, [...shown, 'undefined', 'null', 'NaN', '·']).length && !bare.table && !bare.dots && bare.dock.join() === 'Weave another' && empty.text === bare.text && [today, other, bare, empty].every((p) => p.to === '/future/protocol?p=jamtis'), 'without facts all that does not change stands, and also when the facts have nothing in them, and rows can still be woven. In each case it leads to the page where a character can be changed', JSON.stringify([bare, empty]));
 }

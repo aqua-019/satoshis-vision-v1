@@ -4,6 +4,8 @@
 @layer page {
 /* the cloth is brightest where the shuttle has just been, so the names on it have more ground under them than the frame gives */
 .p-sim .names .lab { background: rgba(5, 5, 6, .66); box-shadow: 0 0 0 5px rgba(5, 5, 6, .66); }
+.p-sim .names b { display: block; font: inherit; text-align: center; }
+.p-sim .names :first-child b { text-align: right; }
 /* the names of the keys come from the facts: there may be more of them, and longer ones, than fit into one line */
 .p-sim .keys .seg { flex-wrap: wrap; }
 /* the key that is picked, in the table and in what stands in its place */
@@ -12,6 +14,11 @@
 .p-sim .tb5 tbody th { padding: 15px 14px 15px 0; border-top: 1px solid var(--line); font: italic 500 22px/1.1 var(--voice); letter-spacing: 0; text-transform: none; white-space: nowrap; color: var(--tx); }
 .p-sim .tb5 tbody tr:hover th { color: var(--hue2); }
 
+/* the parts of an address, each in the colour that it has in the cloth */
+.p-sim .parts { margin-top: 30px; }
+.p-sim .parts > * { border-color: var(--part); }
+.p-sim .parts .fig { color: var(--part); }
+.p-sim .parts span { color: var(--tx); }
 /* one dot for each character: 124 in a line, and 50 where it is narrow. loom.ts says how high that makes it */
 .p-sim .chars { aspect-ratio: var(--wide); }
 @media (max-width: 699px) { .p-sim .chars { aspect-ratio: var(--slim); } }
