@@ -208,7 +208,8 @@ LOOP LOG: round 1: 23 (1 High, 13 Medium, 9 Low) · round 2: 6 (0, 5, 1) · no f
 - `ospead` passed all 16 lines of `verify-p-sim` at its first run, with 100.0 of 100 of the light in the same place. It showed one gap, that a `Label` took no `style`, and that is closed. Its first load is 107,553 bytes with its form, its scene 2,983.
 - `skyline` has 100.0 of 100, too, and with a silent feed an empty town and an em-dash. It showed a fault of the gate: that held the still, which is taken while no feed answers, against the picture of a feed that does. It is repaired, as is what the frame did with data that come later, and `skyline` passes all 16 lines.
 - `ringct` has 100.0 of 100 as well. It showed that six places to choose from stand out to the side of a phone, as in the mockup. Such a choice goes on in a second line now, and `ringct` passes all 16 lines.
-- I then went through the mockups of all twenty for what they take from its frame and its kit. The frame, the parts and `src/stage` have all of it.
+- I then went through the mockups of all twenty for what they take from its frame, its kit and its stylesheet for simulators. The frame, the parts, `src/stage` and `sim/page.css` have all of it, so no folder needs a stylesheet of its own. Only `.vh` is called `sr-only` here.
+- What the gate holds a picture against is steady for all 21: drawn three times, in two orders and alone, each mockup gives the same picture to 100.0 of 100, and 2.7 to 25.5 of 100 points are lit, where the gate allows 2 to 60.
 - With all 21 in folders, 18 of them copies of `metronome` and `ospead`, every limit holds. The second folder moves Time tide's first load by 900 bytes, because the shared parts get a file of their own, and each one after it by 40. The gate takes four minutes then.
 
 **Live figures:** none. Time tide is a model, and so is the wall.
