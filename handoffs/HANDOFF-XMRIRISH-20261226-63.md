@@ -189,10 +189,10 @@ Then, with the built site served as `verify-site.mjs` says, these one after the 
 
 ## 7 · REPORT
 
-STATUS: IN PROGRESS. Both pages are built, tested and reviewed, on the ground of -54 as it stood at `39a44c4`. What is missing waits for -54 in `v7`: the last merge, the stills and the limits on the finished engine, section 6 and the draft. L2 may want to look first at DECISIONS 3, 4 and 6 and at NOTES 3, 7, 11 and 12.
+STATUS: IN PROGRESS. Both pages are built, tested and reviewed, on the ground of -54 as it stood at `7fd4a3a`. What is missing waits for -54 in `v7`: the last merge, the stills and the limits on the finished engine, section 6 and the draft. L2 may want to look first at DECISIONS 3, 4 and 6 and at NOTES 3, 7, 11 and 12.
 MODEL: the lead on the session's configured model, which wrote the code and the gates; `design-reviewer` and `director-quality` on the models pinned for their seats, with no override. The MODEL line of each return agreed with its pin. No fallback, no other seat, no writing worker.
 EFFORT: `design-reviewer` and `director-quality` xhigh, as pinned in their agent files, no per-call override. The lead at `max`. `printenv CLAUDE_EFFORT` printed `max`.
-GATE-TALLY: evaluated 15 boxes, 4 open, each because -54 is not in `v7` yet: 10 (the files after the last merge), 11 (section 6 runs once, after it), 14 (this report is finished after it) and 15 (the draft). The other eleven were closed on `4e39b94` and are looked at again after the merge. Box 13 needs a word: nobody but me has judged the repairs of the second review.
+GATE-TALLY: evaluated 15 boxes, 4 open, each because -54 is not in `v7` yet: 10 (the files after the last merge), 11 (section 6 runs once, after it), 14 (this report is finished after it) and 15 (the draft). The other eleven were closed on `4e39b94`, and the gates of both pages ran again on the last commit. They are looked at once more after the merge. Box 13 needs a word: nobody but me has judged the repairs of the second review.
 REVIEW: both seats in a fresh context, neither wrote any of it. The home of the re-judgment is `director-quality`.
 
 | Round | Commit | Seat | Verdict | Findings |
@@ -243,8 +243,8 @@ INFERRED: 0 of 5 corrected by L2 so far; the brief leaves these open.
 - `Said elsewhere` in the list of D means the new pages of the mockups, unless it says "today's".
 SCOPE SWEEP: the two folders `app/src/v7/markets` and `app/src/v7/thesis` with their stills; `verify-markets-dom` (written anew) and `verify-p-thesis` (new); one place each in `verify-vitals`, `verify-charts` and `verify-chart-legibility` that named one of these pages and turned red; and this file. Not touched: `src/stage`, `frame.css`, `ids.ts`, `standing.ts`, `src/nav`, `src/layout`, the site's style sheets, `api/`, the old pages.
 DISCLOSED:
-- **The branch holds merges that are not my work:** `main` at `e6a3999` (#285), as L2 allowed, and the branch of -54 while it was not finished (`a414522`, `9fe8a4e`, `39a44c4`), as section 3 orders. None had a conflict.
-- **The branch was pushed four times before all gates were through,** as a backup (DECISION 2).
+- **The branch holds merges that are not my work:** `main` at `e6a3999` (#285), as L2 allowed, and the branch of -54 while it was not finished (`a414522`, `9fe8a4e`, `39a44c4`, `7fd4a3a`), as section 3 orders. None had a conflict.
+- **The branch was pushed five times before all gates were through,** as a backup (DECISION 2).
 - **The preview's own answers were read once,** on 26 Dec 2026, to see the pages with real data. The preview is behind a login. The Vercel connector made a link for it that ends after 23 hours. No token was read or printed.
 - **Every fault was planted in a copy outside the repo.** The tree was never broken on purpose.
 - **Chromium 148.0.7778.96, CI's version,** was downloaded into the scratch folder, because the container has another one (159). Nothing was installed in the repo beside its own packages.
@@ -253,6 +253,8 @@ DISCLOSED:
 - **Faults of mine that the reviews found, and that are repaired:** see REVIEW. One came back in the second round, because my first repair had left out some of its cases.
 - **A fault of mine that `verify-stage` found after the second review, and that is repaired:** a card on Markets jumped by a line when the font came, 0.0053 where 0.005 is allowed. Nobody but me has judged the repair: the card has a least height now.
 - **The merge of `39a44c4` turned three checks of `verify-stage` red on Market,** all in my page: the title did not come back after a jump to the top, and at one place a card changed just while it was measured. Both are repaired.
+- **After `7fd4a3a` I took a rule of my own out:** the summit's card on Markets was hidden where the ground now greys it. Three lines of `markets/page.css`, judged by nobody but me.
+- **One red run of `verify-hydrate` was my setup.** The gate reads the names of the scripts from the folder that it runs in, and that folder held an older build than the one being served. With one build for both it is green, 44 of 44.
 PR: none yet. The draft comes once -54 is in `v7`.
 LOG-LINE:
 - XMRIRISH-20261226-63 · done · v7 — Markets and Market on the V7 engine: one price as five ridges of light with a button for each, and twelve years of it as a wall of fire with eight stops that need no wheel; every figure comes from its feed and says when it is old or missing, every fixed fact has its link and its day, and the long line has no seam until December 2027; `verify-markets-dom` is written anew and `verify-p-thesis` is new, 95 assertions
@@ -278,17 +280,17 @@ NOTES: for L2 and the next handoffs
 19. **What the gates do not see:** whether the summit's card on Markets still has its line when it names a new record, which it must not · a sentence with advice in the states with an old answer or none, which only the gate of Market reads in all of its states · a step link on a phone without a script that is 40 to 43 px wide. They are 44.
 20. **eigenwallet's README does not say "atomic", "BTC" or "Monero"** any more. The sentence on it follows section 2.
 
-**The base commit:** `2903663f`, the head of -54's branch when the work began. Since then came in, each with `--no-ff` and without a conflict: `main` at `e6a3999` (#285), and the branch of -54 at `a414522`, `9fe8a4e` and `39a44c4`.
+**The base commit:** `2903663f`, the head of -54's branch when the work began. Since then came in, each with `--no-ff` and without a conflict: `main` at `e6a3999` (#285), and the branch of -54 at `a414522`, `9fe8a4e`, `39a44c4` and `7fd4a3a`.
 
 **First load, scenes and stills,** in bytes.
 
 | | Markets | Market |
 |---|---|---|
 | First load before, gzip (the old page) | 121,346 | 97,958 |
-| First load now, gzip | 111,526 | 96,488 |
+| First load now, gzip | 111,524 | 96,466 |
 | Allowed | 120,400 | 97,300, and 100,200 by L2's word (DECISION 1) |
 | Scripts of the page, as they are | 25,053 | 28,924 |
-| Style sheet, gzip | 4,725 | 4,722 |
+| Style sheet, gzip | 4,713 | 4,733 |
 | Scene, gzip, 5,500 allowed | 4,047 | 2,846 |
 | Still, wide, 90,000 allowed | 89,672 | 87,944 |
 | Still, tall, 45,000 allowed | 42,456 | 38,926 |
@@ -328,7 +330,7 @@ Markets
 - "Since 2014" says $797.73 as its highest, not $709.98: the feed's highest ever, not the highest of the 120 points. "On 11 exchanges", not 9, because the feed says so.
 - A stretch says of how many prices its lowest and highest are. The site's server thins a long answer out to 400 prices, so 90 days can miss the lowest hour of 30 days, and it did on 26 December.
 - The highest and the lowest price ever are those of all prices on the page, on the summit's card, among the six figures and for "Since 2014". CoinGecko's own two can be a day old.
-- The summit's card is gone while a stretch stands in front that does not reach it, or when the year has no answer. The mockup fades it, and faded words are under 4.5 to 1. The same facts stand among the six figures.
+- While a stretch stands in front that does not reach the summit, or when the year has no answer, its card stays and loses its colour and its line. That is the ground's rule since `7fd4a3a`. The mockup fades the card to .3, where nobody can read it.
 - What is read out of the candles begins with "four hours to", because CoinGecko stamps a candle with its end.
 - "The largest coins" have their rank and price, as the privacy coins have.
 - Beside Monero in "Side by side" stands the same change as at the ridge of 30 days. In the mockup the two series begin an hour apart, across a jump of 7%, and say −10.8% and −17.5%.
@@ -430,6 +432,11 @@ The whole set once more on `4e39b94`, 27 December 2026: both pages in Classic at
 - Market, by the wheel and on the phone by a finger: from the top to the end and back. The seven steps and the four lows come in their order both ways, and at the top the title is back. Without a feed "And this month" has the em-dash and its reason, and the others are as with one.
 - Nothing passes the edge. The console is silent, and without a feed it names the failed requests only. I looked at the pictures of the ranges and of the way down.
 - With scripts blocked, at 390 and 1,440 px: both tables of Markets stand there with all rows and cells, and both pages have the same headings as with a script.
+
+The summit's card with the ground's new rule, 27 December 2026
+- 1,440 px, Classic, through the menu: with 7 and 90 days it is grey and has no line, with 1 year and "All five" it has both again. 390 px, Indigo, by touch: the same with 30 days and Since 2014.
+- 1,440 px, Phosphor, less motion, keys alone: the stored picture stays, and the card keeps its colour and its line. 1,760 px, no feed: an em-dash and its reason, grey with 7 days.
+- Over the ridges its words have 5.34 to 1 or more: 216 lines measured, in three themes and three windows.
 
 UNVERIFIED: a real graphics card, a real phone, Safari and Firefox, a screen reader; the title in the tab and the picture of a shared link, which come with -78.
 
