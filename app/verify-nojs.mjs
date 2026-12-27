@@ -22,7 +22,7 @@ import { fileURLToPath } from 'node:url';
 // Hardcoding it made this the ONE gate that ignores VERIFY_BASE, which costs
 // a rebuild the moment anyone runs the suite against a second port.
 import { BASE as base } from './verify-lib.mjs';
-import { FOLDERS } from './scripts/folders.mjs';
+import { FOLDERS, oldPage } from './scripts/folders.mjs';
 
 function findChrome() {
   const root = process.env.PLAYWRIGHT_BROWSERS_PATH || '/opt/pw-browsers';
@@ -186,7 +186,7 @@ for (const r of ['/learn', '/live/network', '/about/sources', '/monero', '/futur
   if (r === '/future') {
     ok(snap.hasOutlook, 'no-JS: /future prerenders the folded #outlook section');
   }
-  if (r === '/operate/superstress') {
+  if (r === '/operate/superstress' && oldPage(r, 'no-JS: the static page has the #explorer section and a link to it')) {
     ok(snap.hasExplorer && snap.hasExplorerLink,
       'no-JS: /operate/superstress prerenders the folded #explorer section and its in-page anchor');
   }
