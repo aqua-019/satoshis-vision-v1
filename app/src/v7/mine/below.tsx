@@ -122,7 +122,7 @@ export default function Below() {
             <li>If P2Pool’s newest release has a file for your Mac, take that instead, compare its SHA-256 too, and go on with step 5.</li>
             <li>{F.unsigned.says}. What you can compare is the commit: step 3 has to print the newest one on its own list.</li>
             <li>Before you unpack a file, compare its SHA-256 with the one on the page you got it from. <code>shasum -a 256</code> shows yours.</li>
-            <li>macOS may block a program from the internet. If it does, go to System Settings, Privacy & Security, and choose Open Anyway.</li>
+            <li>macOS may still block a program from the internet. If its SHA-256 was right, go to System Settings, Privacy & Security, and choose Open Anyway.</li>
             <li>A laptop gets hot and loud. Give XMRig fewer threads if the fans bother you.</li>
             <Works /><Paid /><Ports />
           </ul>

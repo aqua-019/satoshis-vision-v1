@@ -297,7 +297,7 @@ Monero and XMRig come ready-made. P2Pool is built from source here, in a few com
 If P2Pool’s newest release has a file for your Mac, take that instead, compare its SHA-256 too, and go on with step 5.
 P2Pool doesn’t sign its source. What you can compare is the commit: step 3 has to print the newest one on its own list.
 Before you unpack a file, compare its SHA-256 with the one on the page you got it from. shasum -a 256 shows yours.
-macOS may block a program from the internet. If it does, go to System Settings, Privacy & Security, and choose Open Anyway.
+macOS may still block a program from the internet. If its SHA-256 was right, go to System Settings, Privacy & Security, and choose Open Anyway.
 A laptop gets hot and loud. Give XMRig fewer threads if the fans bother you.
 XMRig shows its own speed, and P2Pool logs each share it takes from you. Both together mean that it works.
 The address in the P2Pool line is the one that gets paid.

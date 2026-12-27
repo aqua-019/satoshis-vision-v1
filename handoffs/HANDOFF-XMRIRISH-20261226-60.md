@@ -204,6 +204,7 @@ DECISIONS:
 9. **The pane "Newest block"** goes to the other side of the tower where it would lie on the figures of the last years. The mockup has it on the right at any width.
 10. **Ruled by L2 on 26 December 2026:** Node's first load may take 100,200 bytes gzip, the same as Mine's. It replaces the 93,000 of section 4, which came from the old page. For this page alone.
 11. **Ruled by L2 on 26 December 2026:** the line of `verify-stage` that wanted as many lines without a script as with one is not changed here. The session of -54 changes it, for every page with tabs. It has done so in `f937c9e`, which is in this branch.
+12. **Allowed by Aqua on 27 December 2026 (UTC):** this environment may reach `guides.monero.com` and `support.apple.com`, so that two statements could be read at their source. Both hold. The sentence on macOS was then tied to the comparison of the SHA-256, because Apple warns against the step without it.
 LEDGER-LINE: none proposed
 INFERRED:
 - "A fact that has none there, and none on the old page, does not ship": a fact ships, too, if the approved mockup has it and an official page says it. Each is in the table below.
@@ -216,7 +217,6 @@ DISCLOSED:
 - Until the session of -54 had changed its line, `verify-stage` was run here from a copy with that one word changed. The copy is deleted, and the last runs are those of the real one.
 - The gates of the first round were green and still held neither links, nor the order of lines, nor the sentences that matter most. The table of faults of that round could not show it, because it lists what an assertion catches and not what no assertion looks at.
 - P2Pool, XMRig, cosign and the Umbrel app were not run (see UNVERIFIED under "Verify skill").
-- The sentence on macOS ("Open Anyway") rests on Apple's own guide as a search result shows it. The page itself is closed from here.
 PR: none yet
 LOG-LINE: comes with the draft
 NOTES:
@@ -224,7 +224,7 @@ For L2 to act on or to know:
 1. **No red line of `verify-stage` is left.** Line 284 wanted as many lines without a script as with one, and a page with tabs has more: Node 176 against 119 at 1,440 px, Mine 188 against 105. The session of -54 has changed it (`f937c9e`).
 2. **Node's first load** is 99,032 bytes, within the 100,200 of DECISIONS 10. The site's own entry takes 91,043 of them, so 93,000 had left less than 2,000 for the page.
 3. **P2Pool for macOS:** open the newest release at `github.com/SChernykh/p2pool/releases`. If it has a file for the Mac, that way should come first. The page answers 403 from here, so the text holds either way.
-4. **The memory a node wants (2 GB, 4 GB is better)** was not read again. `guides.monero.com` is closed from here. L2 read it on 26 December 2026.
+4. **A source for the traffic.** Section 2 took it out, because nobody had measured it. The guide that gives the memory ("at least 2 GB of RAM, ideally 4 GB", read again on 27 December 2026) also says "at least 100 GB of monthly data", on a line of at least 10 Mbps. If the page is to say something about it, this is one.
 5. **After New Year:** the first block of 2027 goes into `STARTS` in `node/chain.ts` (expected near 3,840,676), and Node's stills are taken again. Then 2027 has its floor and its label in the resting picture. Until then 2026 and 2027 say "about", because their ends are worked out. The line of sources under the stage still says "read from the chain" for them.
 
 On the ground of -54:
@@ -261,7 +261,7 @@ Low, from the two seats, not repaired:
 
 Not verified, or outside:
 
-32. **Not tried:** a start on a full chain, a build from source to its end, Windows, macOS and Android, `cosign`, P2Pool and XMRig. The page says what to do when macOS blocks a program from the internet, in the words of Apple's guide.
+32. **Not tried:** a start on a full chain, a build from source to its end, Windows, macOS and Android, `cosign`, P2Pool and XMRig.
 
 Also give: the base commit · the list of D · every live figure with its feed · the first load before and after, and the size of each scene and still · where it differs from the mockup, and why.
 
@@ -386,10 +386,10 @@ In bytes, as `verify-bundle` prints them. "Before" is the old page on `v7` at `5
 | | Node | Mine |
 |---|---|---|
 | First load before, gzip | 92,984 | 100,226 |
-| First load now, gzip | 99,032 | 98,181 |
-| The scene, which comes after it, gzip | 3,011 | 3,596 |
+| First load now, gzip | 99,013 | 98,164 |
+| The scene, which comes after it, gzip | 3,008 | 3,596 |
 | Stylesheet, gzip | 5,147 | 4,714 |
-| All scripts but the scene, raw | 27,216 | 27,914 |
+| All scripts but the scene, raw | 27,216 | 27,934 |
 | Still, wide and tall | 88,536 and 40,880 | 87,758 and 43,300 |
 | The picture further down | 104,622 | 83,054 |
 
@@ -457,7 +457,7 @@ What section 2 orders is not listed again.
 - "Start mining" leads to the warning, and the four systems follow right below it. In the mockup it led past the warning.
 - "Your node comes first", with what the chain takes today and how long the first sync can last. Before, one learned only after the start that it needs a drive and days. The way out stands there, too: `--prune-blockchain`, with which P2Pool works as well. P2Pool's own page says so.
 - Windows: in which folder to open the command prompt, what to answer the firewall, and P2Pool's own steps for Windows as a link. "Windows may still block files …, and close it again": opening each program once is only for that.
-- macOS: if P2Pool's newest release has a file for the Mac, that comes before the build. Its release page could not be opened from here. And what to do when the system blocks a program from the internet: the mockup has such a sentence for Windows alone.
+- macOS: if P2Pool's newest release has a file for the Mac, that comes before the build. Its release page could not be opened from here. And what to do when the system blocks a program from the internet, once its SHA-256 was right: the mockup has such a sentence for Windows alone. Apple warns that overriding this check is the most common way to infect a Mac, so the sentence hangs on the comparison.
 - The links under a system lead to the programs' newest releases and to P2Pool's steps. The phone's lead to Termux and to XMRig's key.
 - "Always something to mine for": the link to RandomX leads to its four reviews, and two more name the sources of the day and of the 0.6 XMR.
 - `--no-igd` for the node and `--no-upnp` for P2Pool, so that neither asks the router for an open port. A sentence says which two ports to open on purpose, and which one never.
@@ -567,7 +567,7 @@ Each was planted in a copy outside the repo, which was built, served and judged 
 | 20 lines of four systems, each from the list, in its terminal and its place | the miner of Linux on Windows · Linux starts the miner before P2Pool |
 | and what the reader puts his own word for is marked in it | no word of a command is marked |
 | 18 links leave the site, and each goes where its name says | the XMRig download leads to a foreign host |
-| every word is the one this gate knows, in 124 lines: without a script, with the figures of a test answer, and when nobody answers | the Docker sentence publishes a port to the world · no word on the week · the first sync of P2Pool takes an hour · cmd is not said · "open port 18081", the node’s RPC, instead of 18080 · the address in XMRig is said to be paid · Android builds without waiting for a good signature · Windows: nothing about comparing the hash · an address that starts with 8, which P2Pool refuses · the pool is free of charge · no word on an account with few rights, nor on Tor · all three as administrator, always · the pool is said to keep the coins safe · the two options for Docker change places · "Nothing here opens your router" is gone · the fees of the pool and of P2Pool change places · no word that a pruned node will do · macOS: allow it before the hash is compared · the first sync of the node takes a few hours · macOS: a ready-made file without its hash · Windows: choose Cancel at the firewall · a sentence that only the live page says |
+| every word is the one this gate knows, in 124 lines: without a script, with the figures of a test answer, and when nobody answers | the Docker sentence publishes a port to the world · no word on the week · the first sync of P2Pool takes an hour · cmd is not said · "open port 18081", the node’s RPC, instead of 18080 · the address in XMRig is said to be paid · Android builds without waiting for a good signature · Windows: nothing about comparing the hash · an address that starts with 8, which P2Pool refuses · the pool is free of charge · no word on an account with few rights, nor on Tor · all three as administrator, always · the pool is said to keep the coins safe · the two options for Docker change places · "Nothing here opens your router" is gone · the fees of the pool and of P2Pool change places · no word that a pruned node will do · macOS: open a blocked program whatever its hash says · the first sync of the node takes a few hours · macOS: a ready-made file without its hash · Windows: choose Cancel at the firewall · a sentence that only the live page says |
 | 20 facts, and each links its source | the donation loses its source |
 | the warning that an address is public stands before the first line that asks for one | the warning goes from its place … · … to the end of the page |
 | and the page has no field to put one in | a field for the address |
@@ -625,7 +625,7 @@ By hand in a browser, in Classic, with the live answers of 26 December 2026 and 
 - 390 px, silent, by touch: Light mode and Android answer. The console says nothing in any of these.
 - After the second review, at 1,440 px live, at 1,760 and 390 px silent: "Your node comes first" says what to add for a pruned node, with the size of the chain only where one has come, and macOS what to do with a blocked program. Nothing stands past the edge.
 
-UNVERIFIED: P2Pool and XMRig were not run here. Their options were read in their own notes and in P2Pool's source. The check of the Docker image was not run, because its host is closed here; its form was read in the notes of cosign. The Umbrel app was not installed. That P2Pool works with a pruned node was read on its own page. Apple's page on blocked programs is closed here, and its words come from a search result. What did run here: `monerod` with the lines of the Pi and of P2Pool, its configuration file, Tor with the two lines, i2pd's port, `get_info` through `jq`, the check of the hashes with a right file, a foreign file and a line added below the signature, and the signature of Monero 0.18.5.5.
+UNVERIFIED: P2Pool and XMRig were not run here. Their options were read in their own notes and in P2Pool's source. The check of the Docker image was not run, because its host is closed here; its form was read in the notes of cosign. The Umbrel app was not installed. That P2Pool works with a pruned node was read on its own page. The steps for a program that macOS blocks were read in Apple's guide, and nobody tried them on a Mac. What did run here: `monerod` with the lines of the Pi and of P2Pool, its configuration file, Tor with the two lines, i2pd's port, `get_info` through `jq`, the check of the hashes with a right file, a foreign file and a line added below the signature, and the signature of Monero 0.18.5.5.
 
 ## 8 · FEEDBACK (L2 to L3, read first)
 
