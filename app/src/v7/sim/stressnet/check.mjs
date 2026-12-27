@@ -129,6 +129,7 @@ export default async function check({ R, open, load, mock, until, ready }) {
     await page.context().close();
     return is;
   };
-  const [read, unread] = await Promise.all(['8.2 kB', 'about 4 to 5 times today’s'].map(kind)), larger = sum(storm(rate(46), 8.2, 1), '');
-  R.ok(read[0] === 6 && read[1].startsWith('140 payments a minute of 8.2 kB, at the fee Normal.') && read[2].startsWith(`${bytes(larger.largest)},${waits(larger.longest)},`) && unread[0] === 4 && unread[2].startsWith('585 kB,3.4 hours,'), 'another size of a payment with FCMP++ changes the storm, and where none can be read, its button is not there', `${read.join(' · ')} · ${unread.join(' · ')}`);
+  // 4.2 kB, because the figures of 8.2 kB are those of the 7.6 kB that are built in
+  const [read, unread] = await Promise.all(['4.2 kB', 'about 4 to 5 times today’s'].map(kind)), larger = sum(storm(rate(46), 4.2, 1), '');
+  R.ok(read[0] === 6 && read[1].startsWith('140 payments a minute of 4.2 kB, at the fee Normal.') && read[2].startsWith(`${bytes(larger.largest)},${waits(larger.longest)},`) && unread[0] === 4 && unread[2].startsWith('585 kB,3.4 hours,'), 'another size of a payment with FCMP++ changes the storm, and where none can be read, its button is not there', `${read.join(' · ')} · ${unread.join(' · ')}`);
 }
