@@ -12,7 +12,7 @@ import { useLocation } from "react-router-dom";
 import { readReducedMotion } from "@/design/useReducedMotion";
 import { Pin, Stage, useStage } from "@/stage";
 import type { Place, View } from "@/stage/types";
-import { useStanding } from "../journey/standing";
+import { fork as built } from "@/updates/snapshot/updates.json?fork";
 import { EVENTS, KINDS, type Kind } from "./facts";
 import { ERAS, START, daysOf, pictureOf, riverOf, yearsOf, type Stop } from "./river";
 import { useToday, written, yearsSince } from "./shared/when";
@@ -37,7 +37,7 @@ function Links({ of }: { of: Stop }) {
 }
 
 export default function Timeline() {
-  const today = useToday(), fork = useStanding("fork"), river = React.useMemo(() => riverOf(today, fork), [today, fork]);
+  const today = useToday(), [fork, setFork] = React.useState(built), river = React.useMemo(() => riverOf(today, fork), [today, fork]);
   const picture = React.useMemo(() => pictureOf(river), [river]);
   const [i, setI] = React.useState(START), [off, setOff] = React.useState<readonly Kind[]>([]);
   const take = useStage(), go = (k: number) => setI(Math.min(river.length - 1, Math.max(0, k)));
@@ -96,6 +96,7 @@ export default function Timeline() {
           </div>
         </div>
       </Stage>
+      {after && <after.Upgrade tell={setFork} />}
       <div className="wrap">
         <section className="b">
           <div className="sh">
