@@ -1,0 +1,4 @@
+/* On a phone the four choices stand two by two. Beside each other their names would not fit into the buttons. */
+@media (max-width: 760px) {
+  .p-sim .seg[aria-label="What the miners do"] { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
+}
