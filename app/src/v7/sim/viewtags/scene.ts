@@ -5,13 +5,26 @@
  * and `set.no` (1: without the byte, so every boat has to be opened).
  */
 import { Camera } from "@/stage/camera";
-import { mix3, mul, noise3, rng } from "@/stage/geo";
+import { mix3, mul, rng } from "@/stage/geo";
 import type { Scene, V3 } from "@/stage/types";
 import { GX, dsc, glide, inb, stars } from "../gx";
 import { night } from "./night";
 
 /** So far to the side, in half heights. It is the mockup's 0.10 of half the width at 1,440 px, and the still lies under the picture at every width. */
 const SIDE = (0.1 * 1440) / 846;
+
+/** The stage's noise3(4) where z is a whole number. Taken from there, it would be in the first load of every simulator. */
+function rough(): (x: number, y: number, z: number) => number {
+  const r = rng(4), p = new Uint8Array(512), v = new Float32Array(256);
+  for (let i = 0; i < 256; i++) { p[i] = i; v[i] = r(); }
+  for (let i = 255; i > 0; i--) { const j = (r() * (i + 1)) | 0, t = p[i]; p[i] = p[j]; p[j] = t; }
+  p.copyWithin(256, 0);
+  const f = (t: number) => t * t * (3 - 2 * t), l = (m: number, n: number, t: number) => m + (n - m) * t;
+  return (x, y, z) => {
+    const X = Math.floor(x), Y = Math.floor(y), u = f(x - X), h = (i: number, j: number) => v[p[p[p[(X + i) & 255] + ((Y + j) & 255)] + z]];
+    return l(l(h(0, 0), h(1, 0), u), l(h(0, 1), h(1, 1), u), f(y - Y));
+  };
+}
 
 export default (): Scene<{ seed: number }> => {
   const g = glide();
@@ -54,7 +67,7 @@ void scene(float kind,float seed,float aux,inout vec3 p,vec3 q,inout vec3 c,inou
         if (b % 128 === 0) yield;
       }
       // a rock, a tower with a band, a gallery, a lantern
-      const n3 = noise3(4);
+      const n3 = rough();
       for (let i = 0; i < 9000; i++) {
         const [a, b] = dsc(r, 1), R = 74 * (0.75 + 0.5 * n3(a * 2 + 5, b * 2 + 5, 1)), h = Math.max(0, 1 - Math.hypot(a, b)), x = 196 + a * R * 1.25, z = 150 + b * R;
         G.pt(x, -4 + Math.pow(h, 0.6) * 34 * (0.7 + 0.6 * n3(a * 5, b * 5, 3)), z, mul([0.4, 0.36, 0.5], 0.25 + 0.35 * r()), 1.5, 2, r(), 0.25 * h, a, 0, 0);
