@@ -262,7 +262,7 @@ DISCLOSED:
 - **All branches of the repo were fetched once** and not by name, to see whether another session's page leans on what NOTE 18 describes. They were only read.
 - **The merge was rehearsed** in copies outside the repo while -54 was still being written, once with all commands of section 6.
 - **`v7` and `main` were merged in as they moved,** as section 4 asks: `v7` at #288, `main` at #286, and `v7` again at #292. Section 6 ran after the first two and once more after the last.
-PR: a draft into `v7`, opened right after this commit. Its number comes with the next one.
+PR: #305, a draft into `v7`, https://github.com/aqua-019/satoshis-vision-v1/pull/305. It was opened on `72f7ac6`, and after it came this line alone. What CI said stands in its text.
 LOG-LINE:
 - XMRIRISH-20261226-66 · done · v7 — Bitcoin, Demand and Bottom line as approved: two houses at night, seven forces on one core, and one payment followed back through 65,536 lights; 39 fixed facts, each with its day and its link; `verify-thesis` asks the new page, `verify-p-bitcoin` and `verify-p-bottom` are new.
 NOTES: for L2 and the next handoffs
