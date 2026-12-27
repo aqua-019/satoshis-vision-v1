@@ -1295,6 +1295,8 @@ const MONTH = '(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|jul
 const DATED = new RegExp(`\\b(?:${MONTH}(?:\\s*[–-]\\s*${MONTH})?(?:\\s+\\d{1,2}(?:st|nd|rd|th)?,?)?|q\\s?[1-4])\\s+20\\d\\d`, 'gi');
 /** A month, a quarter or a season by itself, and a year that is told from today. May only where a word or a day beside it says that it is the month. */
 const LOOSE = new RegExp(`\\b(?!may)${MONTH}(?![\\w-])|\\b(?:in|by|for|of|to|on|until|since|from|before|after|mid|early|late|\\d{1,2})[\\s-]+may\\b|\\bmay\\s+\\d{1,2}\\b|\\bq\\s?[1-4]\\b|\\b(?:spring|summer|autumn|winter)\\b|\\b(?:this|next|coming|following|last|first|second|third|fourth)\\s+(?:year|month|quarter|half|fall)\\b`, 'gi');
+/** What says of a time that it is still to come. */
+const AHEAD = /tentative|expected|\btarget|\beta\b|scheduled|planned/i;
 /**
  * The times in a text that say when FCMP++, Carrot, Seraphis or Jamtis will come. A time is one to come when it begins after `now`, or
  * when a word beside it makes it one, and also when it does not say its year. A text says it of one of the four when it names it,
@@ -1303,7 +1305,7 @@ const LOOSE = new RegExp(`\\b(?!may)${MONTH}(?![\\w-])|\\b(?:in|by|for|of|to|on|
  */
 const toCome = (text, own = false, now = CHECKED) => !own && !NAMED.test(text) ? [] : [...text.matchAll(TIME)].filter(([, month, quarter, year, end]) => {
   const at = month ? 'janfebmaraprmayjunjulaugsepoctnovdec'.indexOf(month.toLowerCase()) / 3 : quarter ? (quarter - 1) * 3 : 0;
-  return Date.UTC(+year, at) > now || (end && Date.UTC(2000 + +end) > now) || (+year >= new Date(now).getUTCFullYear() && /tentative|expected|\btarget|\beta\b|scheduled|planned/i.test(text));
+  return Date.UTC(+year, at) > now || (end && Date.UTC(2000 + +end) > now) || (+year >= new Date(now).getUTCFullYear() && AHEAD.test(text));
 }).concat([...text.replace(DATED, ' ').matchAll(LOOSE)].filter((m) => !/\b(?:may|mar(?:ch)?)\b/.test(m[0]))).map((m) => m[0].trim()); // these two in small letters are other words
 
 /** The lines of a source file, each with whether it is about one of the four: in its simulator, and in a record of its own. */
@@ -1337,9 +1339,10 @@ const monthsIn = (sources, now) => [...new Set(sources.flatMap((file) => [...lin
 
 /**
  * What a page, or each of some documents, says with a time in it, but for the facts of the Updates page. A short label is told with what it
- * stands at, and where a figure is a year, each month in its note with that year.
+ * stands at. Where a figure is a year, a month in its note is told with that year when the words before it say that something was done in it.
+ * All of a note that has another year, or speaks of what is to come, stays as it is.
  */
-const sayings = (page, documents) => page.evaluate(([docs, dated, loose, month]) => {
+const sayings = (page, documents) => page.evaluate(([docs, dated, loose, month, ahead]) => {
   const timed = (text) => /20[2-9]\d/.test(text) || new RegExp(loose, 'i').test(text.replace(new RegExp(dated, 'gi'), ' '));
   const of = (doc) => {
     const texts = (el) => { const out = [], walk = doc.createTreeWalker(el, NodeFilter.SHOW_TEXT); while (walk.nextNode()) if (!walk.currentNode.parentElement.closest('script, style, .u-page')) out.push(walk.currentNode); return out; };
@@ -1348,11 +1351,12 @@ const sayings = (page, documents) => page.evaluate(([docs, dated, loose, month])
       let el = t.parentElement;
       const label = say(el).length, year = el.closest('div')?.querySelector(':scope > .fig')?.textContent;
       while (label < 40 && say(el).length < label + 12 && el !== doc.body) el = el.parentElement;
-      return /^20\d\d$/.test(year) ? say(el).replace(new RegExp(`\\b${month}(?![\\w-]|\\.?\\s+20\\d\\d)`, 'gi'), `$& ${year}`) : say(el);
+      const text = say(el), done = /^20\d\d$/.test(year) && !text.replaceAll(year, '').match(/20\d\d/) && !new RegExp(`${ahead}|\\b(?:will|be|comes?|coming)\\b`, 'i').test(text);
+      return done ? text.replace(new RegExp(`(?<=\\b(?:proposed|explained|published|released|finished|activated)\\s(?:on\\s[^\\s,;]+\\s)?in\\s)${month}(?![\\w-]|\\.?\\s+${year})`, 'gi'), `$& ${year}`) : text;
     })];
   };
   return docs ? docs.map((html) => of(new DOMParser().parseFromString(html, 'text/html'))) : of(document);
-}, [documents, DATED.source, LOOSE.source, MONTH]);
+}, [documents, DATED.source, LOOSE.source, MONTH, AHEAD.source]);
 
 part('§18 · no month for the fork, on any page', async (ok) => {
   /* The old text of each place, as it was on 25 Dec 2026. The first 17 are the ones that were ruled out by name. */
@@ -1411,9 +1415,9 @@ part('§18 · no month for the fork, on any page', async (ok) => {
   await visit({ path: '/about/sources' }, async (page) => {
     const [facts, list, figures] = await sayings(page, ['<div class="u-page"><p>Activation of the fork in March 2027, says somebody.</p></div>',
       row('July 2027 (expected)', 'EU AMLR Full Enforcement', 'It bans privacy coins.') + row('Mid-2026 (tentative)', 'FCMP++ Mainnet Deployment', 'Every output.') + row('April 2028 (expected)', 'Fifth Bitcoin Halving', 'The reward drops.') + row('2026 – 2028', 'Seraphis & Jamtis', 'The most ambitious.') + row('By May', 'Carrot in every wallet', 'New addresses.'),
-      figure('2024', 'proposed in March, explained in April') + figure('2027', 'planned for March') + figure('Jamtis', 'it comes in April')]);
+      figure('2024', 'proposed in March, explained on getmonero.org in April') + figure('2027', 'activated in March') + figure('2024', 'activates on mainnet in June') + figure('2024', 'to be released in October') + figure('2024', 'released in July of 2027') + figure('Jamtis', 'activated in April')]);
     const control = [facts, list, figures].map((of) => of.flatMap((text) => toCome(text, false, THEN)).join());
-    ok(same(control, ['', '2026,2028,By May', '2027,March 2027,March 2027,April']), `on a page a date is read with what it stands at, a month below a year is one of that year, and the facts of the Updates page may say what somebody said (${control.join(' | ')})`);
+    ok(same(control, ['', '2026,2028,By May', '2027,March 2027,March 2027,June,June,October,October,2027,July,2027,July,April']), `on a page a date is read with what it stands at, a month below a year is one of that year where the note says what was done in it, and the facts of the Updates page may say what somebody said (${control.join(' | ')})`);
     const told = await sayings(page, html.map((f) => read(join(APP, 'dist', f))));
     const months = told.flatMap((of, i) => of.flatMap((text) => toCome(text).map((time) => `${html[i]}: ${time} in "${text.slice(0, 90)}"`)));
     ok(html.length > 25 && told.flat().length > 100 && !months.length, `none stands in the ${html.length} static pages (${months.slice(0, 3).join(' · ')})`);
