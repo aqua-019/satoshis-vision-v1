@@ -4,7 +4,7 @@ project: XMR.IRISH
 task_id: XMRIRISH-20261226-64
 branch: claude/upbeat-clarke-8vkdlh
 base: v7
-status: in_progress
+status: done
 archived: false
 mode: normal
 outcome: "Overview, Origin and Tech stand as approved: one payment and what the world sees of it, an iceberg with seven lanterns, and 1,533 bytes one by one."
@@ -152,20 +152,20 @@ Tech:
 
 ## 5 · DONE-CRITERIA
 
-- [ ] `verify-stage` is green for `overview`, `origin`, `tech`, and with scripts blocked every word and every table of the pages is there, at 390 and 1,440 px.
-- [ ] A test answer with other values changes every live figure, and a silent feed leaves an em-dash and no wrong sentence. Fails when: one figure keeps the mockup's value.
-- [ ] Every fixed fact has a link, and a day or at least a year, and the gate counts them. Fails when: one has none.
-- [ ] Every address in `HASH_REDIRECTS` lands where it did.
-- [ ] The coins on Overview agree with Monero's own formula at three heights, the tail among them.
-- [ ] The four parts of the payment on Tech add up to 1,533 bytes, and each byte shows to which part it belongs, by pointer, touch and keyboard.
-- [ ] In the picture of Origin the grains above and below the water stand 18 to 82, counted.
-- [ ] Every control works with the keyboard alone and by touch alone, and what it changes is read out. With reduced motion every state can still be reached.
-- [ ] The list of D stands in section 7, and L2 can tick it off without opening the old pages.
-- [ ] `git diff --name-only origin/v7...HEAD`, after the last merge, names nothing outside YOURS.
-- [ ] Each new or changed assertion was seen to fail once on a broken copy, listed in section 7, and each that went is named with its subject. The section 6 commands exit 0.
-- [ ] The `verify` skill was run on `/monero`, `/monero#attacks`, `/monero/origin`, `/monero/tech` and `/monero/thesis`, at 1,760, 1,440 and 390 px, with the steps in section 7.
-- [ ] `design-reviewer` compared every section and state with the mockup, still and moving, in Classic, with one look each at Indigo and Phosphor. `director-quality` re-judged the figures, the facts against their sources, and the list of D. Both in a fresh context. No finding of Medium or higher is left.
-- [ ] Section 7 is filled, with a `LOG-LINE:` and `NOTES:`, and `status:` is `done`.
+- [x] `verify-stage` is green for `overview`, `origin`, `tech`, and with scripts blocked every word and every table of the pages is there, at 390 and 1,440 px.
+- [x] A test answer with other values changes every live figure, and a silent feed leaves an em-dash and no wrong sentence. Fails when: one figure keeps the mockup's value.
+- [x] Every fixed fact has a link, and a day or at least a year, and the gate counts them. Fails when: one has none.
+- [x] Every address in `HASH_REDIRECTS` lands where it did.
+- [x] The coins on Overview agree with Monero's own formula at three heights, the tail among them.
+- [x] The four parts of the payment on Tech add up to 1,533 bytes, and each byte shows to which part it belongs, by pointer, touch and keyboard.
+- [x] In the picture of Origin the grains above and below the water stand 18 to 82, counted.
+- [x] Every control works with the keyboard alone and by touch alone, and what it changes is read out. With reduced motion every state can still be reached.
+- [x] The list of D stands in section 7, and L2 can tick it off without opening the old pages.
+- [x] `git diff --name-only origin/v7...HEAD`, after the last merge, names nothing outside YOURS.
+- [x] Each new or changed assertion was seen to fail once on a broken copy, listed in section 7, and each that went is named with its subject. The section 6 commands exit 0.
+- [x] The `verify` skill was run on `/monero`, `/monero#attacks`, `/monero/origin`, `/monero/tech` and `/monero/thesis`, at 1,760, 1,440 and 390 px, with the steps in section 7.
+- [x] `design-reviewer` compared every section and state with the mockup, still and moving, in Classic, with one look each at Indigo and Phosphor. `director-quality` re-judged the figures, the facts against their sources, and the list of D. Both in a fresh context. No finding of Medium or higher is left.
+- [x] Section 7 is filled, with a `LOG-LINE:` and `NOTES:`, and `status:` is `done`.
 - [ ] The draft pull request into `v7` is open with Known limits in its text, the last commit is pushed, and CI is green on it.
 
 ## 6 · VERIFY COMMANDS
@@ -184,16 +184,13 @@ Then, with the built site served as `verify-site.mjs` says, these one after the 
 
 ## 7 · REPORT
 
-STATUS: BLOCKED. It waits for Aqua to merge the draft of -54, #288, into `v7`. That draft has been green since 27 Dec 2026, 02:10 UTC. I looked from 00:29 to 03:30 UTC, the three hours that this file allows. The pages, their gates, both reviews and this report are done and pushed.
-WHAT IS LEFT once -54 is in `v7`, tried in a private copy on #288 as it stands (`e80761f`), about 45 minutes:
-1. `git merge --no-ff origin/v7`. In files of -54 its side counts.
-2. The stand-in goes: `tech/late/standing.ts` and `tech/files.d.ts` out, and `tech/late/Next.tsx` takes `useStanding` from `../../standing`. The two rules for `.pin[data-off]` in `origin/page.css` and `tech/page.css` go too, with their comment, because the frame has its own now. NOTES 2, point 7 of Origin against the mockup, two rows of the faults and the last line of DISCLOSED follow.
-3. A `limits.json` for each folder: what `verify-bundle` prints, plus 2,000 for the first two and 500 for the others.
-4. Build, the stills of all three, build. In the copy the pictures came out byte for byte the same.
-5. Section 6, the steps of `verify`, the sizes, the boxes, `status: done`, one more fetch, and the draft into `v7`. Its text stands under PR.
+STATUS: DONE-WITH-ASSUMPTIONS. Everything in section 3 is built, tested and reviewed, and `v7` at `430d9ee` (#288, with -54) and `main` at `a451c2d` (#286) are in the branch. The assumptions stand under INFERRED. Three sources could not be opened from here (part C), so what rests on them stands on section 2's word. L2 may want to look first at DECISIONS 4 to 6, at DISCLOSED, and at NOTES 10 and 12, which concern the pages that come next.
 MODEL: the lead on the session's configured model, which wrote the pages and the gates; `design-reviewer` and `director-quality` on the models pinned for their seats, with no override. No writing worker.
 EFFORT: `design-reviewer` and `director-quality` xhigh, as pinned in their agent files, no per-call override. For the lead `printenv CLAUDE_EFFORT` prints `max`.
-GATE-TALLY: not final, from the private copy on #288, 27 Dec 2026: typecheck, build, `verify:static`, `verify:bundle` and the 19 gates of `api/_tests` exit 0 · `verify-stage` 30, 29 and 29 passed · `verify-p-overview` 58 · `verify-p-origin` 45 · `verify-p-tech` 72 · `verify-nav` 146, 2 skipped · `verify-cls` 35 · `verify-hydrate` 44 · `verify-contrast` 163, 1 skipped · `verify-mobile` 80, 1 skipped · `verify-nojs` and `verify-origins` pass · 0 failed. From `verify-nav` on they ran before the two headlines got their new width. `verify-stage` and the three page gates pass in the browser of CI as well.
+GATE-TALLY: evaluated 15 boxes, 1 open: it asks for a green CI on the commit that holds this report, so it cannot be ticked here. The pull request carries the result. On the merged tree (`4b8c83f`, 27 Dec 2026) every command of section 6 exits 0, and nothing is red that is green on `v7`: typecheck, build, `verify:static`, `verify:bundle` 65 passed, the 19 gates of `api/_tests` · `verify-stage` engine 40, gap 29, overview 30, origin 29, tech 29 · `verify-p-overview` 58 · `verify-p-origin` 45 · `verify-p-tech` 72 · `verify-nav` 146, 2 skipped · `verify-nojs` passes · `verify-hydrate` 44 · `verify-origins` passes · `verify-cls` 35 · `verify-contrast` 163, 1 skipped · `verify-mobile` 80, 1 skipped. Besides, `verify-coldboot-live`, which reads the source of every other gate: 21. Two ran at a time, each against a server of its own. Three boxes need a word:
+- **Box 1, the pages without scripts.** Every line and every table is there. What a control would bring stands there as one sentence for each state, and a sentence for each of the 1,533 bytes does not (INFERRED).
+- **Box 10, the list of files.** The command names five files that came with `main` (SCOPE SWEEP).
+- **Box 13, the reviews.** The last five Medium were repaired after the second round, and section 4 allows no third. So my own checks are all that confirms them. Whether that is enough is for L2.
 REVIEW:
 - First round, 26 Dec 2026, each in a fresh context: three `design-reviewer`, one for a page, and two `director-quality`, one for the figures and the gates, one for the facts and the list of D. 153 things looked at, 69 findings: 2 High, 22 Medium, 45 Low. All 24 of Medium or higher are repaired. The Low ones are repaired or stand in NOTES 4 to 7.
 - Second round, 27 Dec 2026, only what changed since, four others in fresh contexts: two `design-reviewer` (Overview and Origin; Tech), two `director-quality` (figures and gates; facts, sources, words and the list of D). 80 things looked at. Of the 24 repairs of the first round they found 22 whole and 2 half done. 26 findings: 5 Medium, 21 Low. The five, all repaired: the sentence under 23 April on Origin still gave that day to the falling-out; two assertions in each of the three gates, that the drawings are drawn and that they lie in their box, held on a page where it was not so; a sentence of the old Origin was missing in the list of D; and of the Low ones of the first round not all stood in the notes, as this report said. One of the Low ones I weighed as Medium and repaired: on a phone the Tab key led to controls behind the bar at the foot. What the Low ones say about this report is mended, the others stand in NOTES 4 and 7 to 9.
@@ -220,6 +217,7 @@ INFERRED: the brief leaves these open.
 - `The old addresses with a hash` are the two rows of `HASH_REDIRECTS`, behind `/monero`. Any other hash stays there, as before. `/monero/overview`, the page's other address, shows Overview as well: that came with the ground.
 - `A sentence round a live figure has to hold for every value`: the figures stand in sentences without a comparison ("so far", "at block", "more in a year"), so none can turn wrong.
 SCOPE SWEEP: the folders `app/src/v7/overview`, `origin` and `tech` with their pictures, three new gates, this file, and lines of three shared gates: `verify-ia.mjs` §8 reads the page that runs at `/monero` now; `verify-chart-legibility.mjs` loses one row; `verify-contrast-page.mjs` gets four lines, an answer for `/api/xmr/emission`, because that gate turns red at a request that it has no answer for and Overview and Tech are the first pages that ask for it. Nothing in `src/stage`, `src/nav`, `src/layout`, `api/` or any sheet of the site.
+After the last merge `git diff --name-only origin/v7...HEAD` names five more files, and none of them is my work. They came with `main` (#286, -80), which section 4 wants merged: `api/nodes.js`, `api/_tests/verify-nodes.mjs`, the handoff of -80, its line in `LOG.md`, and `SITE_PR = 286` in `siteVersion.ts`. The first four are what `main` has, byte for byte. In the fifth only that one line changed. As soon as `v7` has #286, the command names mine alone.
 What went from the shared gates, with its subject:
 - `verify-chart-legibility`, `/monero/tech`: the size of the words in the old drawing of the emission. That drawing is gone; the words of the new ones are measured by `verify-stage` §4, `verify-contrast` and `verify-p-tech` §2.
 - `verify-ia` §8, three rows: they read `MoneroPage.tsx`, which no longer runs at `/monero`. The same three are asked of `v7/overview/page.tsx`. No row went.
@@ -237,41 +235,13 @@ DISCLOSED:
 - **A wrong number in a commit message:** `2be68ff` says 27 more assertions. In the code they are 29, and 37 more ran than before it, 169 in place of 132. Now it is 175.
 - **A jump on Overview that both reviews and all my runs until then had missed.** A headline uses two font files. When the second came a moment after the first, Overview's went from four lines to three and back, and the page under it jumped by 43 px on a phone. `verify-stage` was red for it once, after many green runs. In 24 slow visits it came 4 times, after the repair in none of 48. Origin's headline stood less than 0.04 em away from the same, and has its room now, too. All three gates try the headline with both fonts, with either one and with none.
 - **The repairs of the second review began while two of its four reviewers still read.** They judged the last commit and the site as it was served, and saw none of it. In one of those repairs the first distance to the bar at the foot, 76 px, moved the page by 3 px at the first tap. I found that by tapping, before the commit. It is 68 px.
-- **Changed after the second review, and seen by no reviewer:** the repairs of that round, one line of `verify-contrast-page.mjs` that moved up, the import of NOTES 10, the line of the chapters, NOTES 12, and the width of two headlines. The generator gives the same numbers as the stage's, compared over 340,000 of them, and the stills came out byte for byte the same. All gates of the three pages ran again after each.
-PR: none yet. Its text, until it is open:
-
-<details><summary>What this is, and Known limits</summary>
-
-Overview, Origin and Tech of V7, as approved on 26 Dec 2026, each a folder on the ground of -54: `/monero`, `/monero/origin`, `/monero/tech`. Into `v7`, never `main`.
-
-- **Overview** shows one payment twice: what the world sees of it, and what the two who made it see. Under it: the record line by line, all coins so far, and the eight chapters.
-- **Origin** shows Bytecoin as it was announced and as it was, an iceberg with 18 of 100 above the water and 82 below, and the seven who took over. Under it: six days in April 2014, the papers, every upgrade, and who owns nothing.
-- **Tech** takes a real payment of 26 Dec 2026 apart, 1,533 bytes in four layers. Under it: every byte, one tool for each question, and the 0.6 XMR a block that stay for good.
-
-Every live figure comes from the feeds that are there and is an em-dash when they are silent. Every fixed fact has its day and its link. Without scripts every word and every table can be read.
-
-The report with everything that changed against the old pages, sentence by sentence, stands in section 7 of `handoffs/HANDOFF-XMRIRISH-20261226-64.md`.
-
-Known limits:
-
-- **Drawn in software only.** The moving pictures were seen in Chromium without a graphics card, in versions 148 and 159. No real phone, no Firefox or Safari, no screen reader.
-- **Three sources could not be opened from the session:** bitcointalk.org, web.archive.org and ccs.getmonero.org. What rests on them stands as section 2 of the handoff gives it, where L2 read them on 26 Dec 2026.
-- **The feeds were played by the gates.** The real answers were read by hand once, on 26 Dec 2026, and the pages show them rightly. `/api/xmr/emission` gives 1,438 XMR less than Monero's own formula in the tail (0.0076 %); the page shows the feed.
-- **1,328 of the 1,533 bytes on Tech are random numbers,** marked `MODEL`. The other 205 are the payment's own.
-- **"Open it in the mempool" in a new tab** (Ctrl, Shift or the middle button) opens the mempool without the payment. Its id stands in no address, as the handoff asks, so a new tab cannot know it. A plain click, a tap and the keyboard open it.
-- **The layout for phones is not finished.** That comes with 7.1. At 390 px no text overlaps or is cut off, both buttons of each stage stand on the first screen, and the Tab key reaches every control.
-- **The title in the tab, the description and the picture of a shared link** are still the old ones. They come with -78.
-- **All page folders together will pass the limit of `verify-bundle`.** Put together in a private copy on 27 Dec, 27 folders weigh 714,112 bytes raw, and the gate allows 600,000. No branch alone sees it; the one that is merged when the sum gets there turns red (NOTES 10).
-- **Tech is close to its own limit:** its first load is about 107,200 of 110,000 bytes, and it grows by about 90 with each page folder that comes.
-- **Three rows of shared gates are skipped now,** because the old Tech page no longer runs at its address. They are named in section 7.
-
-</details>
-
+- **Changed after the second review, and seen by no reviewer:** the repairs of that round, one line of `verify-contrast-page.mjs` that moved up, the import of NOTES 10, the line of the chapters, NOTES 12, the width of two headlines, and two rules on Origin and Tech that went with the merge: they kept a pin readable when it steps back, and the frame of -54 does that for every page now. I compared both looks in pictures. The generator gives the same numbers as the stage's, compared over 340,000 of them, and the stills came out byte for byte the same. All gates of the three pages ran again after each.
+PR: none yet
 LOG-LINE:
 - XMRIRISH-20261226-64 · done · v7 — Overview, Origin and Tech stand on the new ground: one payment and what the world sees of it, an iceberg with seven lanterns, and 1,533 bytes one by one; every live figure comes from its feed, every fact has its link, and 175 assertions hold them
 NOTES: for L2 and the next handoffs
 1. **The emission feed names 15 May 2022 as the start of the tail** (`tail_emission_started_date`), against June in section 2, and gives 1,438 XMR less than Monero's formula in the tail (0.0076 %), because it counts from 18,132,000 at block 2,641,623. The page shows neither the date nor the difference. `api/` was out of scope.
-2. **For the frame (-54's ground), solved in the folders here:** a pin whose place is not in the picture goes to 30 % opacity, which is under 4.5 to 1. `useDrawing` hangs its canvas into the flow, so a page that forgets `position: absolute` grows without end, and it begins with an empty box at every change of its data. The sans face has no stand-in of the same width, so a headline can break differently until its font is there. `useStanding` brings about 4 kB of all protocols into the first load of a page. On a phone the buttons of the stage stand half under the bar at the foot.
+2. **For the frame (-54's ground), solved in the folders here:** `useDrawing` hangs its canvas into the flow, so a page that forgets `position: absolute` grows without end, and it begins with an empty box at every change of its data. The sans face has no stand-in of the same width, so a headline in it can break differently until its font is there (the big ones have one). `useStanding` brings about 4 kB of all protocols into the first load of a page. On a phone the buttons of the stage stand half under the bar at the foot.
 3. **For whoever builds the next pages:** a late part of a page may take in only shared chunks and its own files, or Vite no longer names the page's chunk and `verify-bundle` cannot find it. A part that loads late stands behind `React.memo`, or a change of the page throws the static file's rows away. Many small texts for screen readers turn `verify-contrast` red. Look at every canvas at two device pixels too: one without a width and a height of its own is twice as large there.
 4. **Where a source says a little less than the page or section 2:** that a proposal names its price is not said outright on getmonero.org; "or not" in Origin's upgrades leaves out that a node that stays behind can no longer take part; "Change to" in Overview's record is a guess, because every payment has two outputs, also when nothing comes back; the notice linked beside the view tags gives their day and that a wallet gets 30 to 40 % faster, and neither the one byte nor the 255 of 256; the amber grains begin at about 3:50 on 23 April, as in the mockup, and no source gives the hour.
 5. **The timeline under Learn gives other days than the three pages,** and theirs have the sources: tail emission August 2022 (9 June 2022), view tags July 2023 (13 August 2022), Bulletproofs March 2018 (October 2018), CryptoNote v2 March 2013 (17 October 2013), the takeover September 2014 (end of April 2014). That page is -67's.
@@ -453,7 +423,7 @@ Every sentence of the mockup was compared with every sentence of the pages, both
 4. "Two of them used their own name", as section 2 rules. Beside it both reports with their days: 5 January 2015, which all seven signed, and 10 February 2016, in which two of them leave.
 5. The six days are the planned ones, a block a minute, with `MODEL`, and the page says what the amber grains are: those since the coin has its new name. New in front of it: "thankful_for_today took Bytecoin’s open code and started a new coin with it, BitMonero.", because the page speaks of the founder further down. Under 23 April the mockup had the seven take over on that day. Their own report says "from the end of April", so now: "BitMonero becomes Monero. By the end of the month the community has rejected the founder’s changes, and seven others have taken over."
 6. The upgrades follow Monero's table. "the whole network moved to it on one day" is now "took effect at a block that was set beforehand": four of them came in two steps, a day apart. "The dots are the ring" is now "the smallest ring it allowed", and "A ring of 5" and "of 7" have "or more": until October 2018 a larger one was possible. "Blocks grow more slowly" is now "new rules for how blocks grow": the table says no more.
-7. The pin of the state that is not shown keeps an ink that can be read, in place of 30 % opacity.
+7. The pin of the state that is not shown stays readable, in place of 30 % opacity. The frame of -54 has that for every page.
 8. "and nobody has found out who that is" went, and "no token sale" is now "nothing was mined in advance": the first has no source, and no linked page speaks of a sale.
 
 **Tech**
@@ -477,9 +447,9 @@ First load is gzip, as `verify-bundle` adds it up: what every page takes in, and
 | | Overview | Origin | Tech | Limit |
 |---|---|---|---|---|
 | First load before | 116,294 | 116,294 | 116,294 | |
-| First load after | 103,938 | 101,852 | 107,193 | 110,000 |
-| The page's scripts, raw | 12,719 | 12,239 | 33,929 | |
-| Its stylesheet, gzip | 4,655 | 4,232 | 4,841 | |
+| First load after | 103,963 | 101,866 | 107,204 | 110,000 |
+| The page's scripts, raw | 12,754 | 12,239 | 33,929 | |
+| Its stylesheet, gzip | 4,665 | 4,167 | 4,799 | |
 | Its scene, gzip | 2,776 | 2,776 | 1,944 | 5,500 |
 | Still, wide | 78,346 | 84,540 | 89,048 | 90,000 |
 | Still, tall | 38,554 | 40,218 | 43,094 | 45,000 |
@@ -556,7 +526,7 @@ One fault each, planted in a copy, built and run in one browser. An assertion th
 | And back | it stays |
 | A tap | not taken |
 | In the moving picture the ice below goes dark | the scene does not hear of the state |
-| The pin that stepped back can be read | the frame's 30 % |
+| The pin that stepped back can be read | 30 % opacity, as in the mockup |
 | 18 to 82, counted | 20 to 80 |
 | Each grain on its side of the water | the ice below begins 20 higher |
 | The words say the same | "80 of every 100" |
@@ -595,7 +565,7 @@ One fault each, planted in a copy, built and run in one browser. An assertion th
 | A tap | not taken |
 | In the moving picture the lit part stands out | the scene lights only the first |
 | As it is sent it is dark where the layers lay | the scene does not hear of the state |
-| The pins that stepped back can be read | the frame's 30 % |
+| The pins that stepped back can be read | 30 % opacity, as in the mockup |
 | The fields of the payment give 1,533 bytes: 682, 720, 110, 21 | one kind counted to the wrong part |
 | Pins and list say the same numbers | one count too high |
 | By keyboard each of the 1,533 says number, value, kind and part | numbered from 0 |
@@ -635,6 +605,21 @@ One fault each, planted in a copy, built and run in one browser. An assertion th
 | ⁺⁺ On a phone the Tab key reaches every control, and none hides behind the bar at the foot | the page without the rule for it |
 
 **`verify-ia` §8** (3 changed): the page reads the fragment · it takes the pairs from `HASH_REDIRECTS` · it has no copy of their names. The fault for each: the fragment read in another way than the three that the gate knows · a list of its own · one name in it.
+
+### The steps of `verify`
+
+The built site in Chromium, with made-up answers of the feeds, at 1,760 by 990, 1,440 by 900 and 390 by 844 px (touch). Each address was typed in, so the static file came first. Both buttons of each stage were pressed, then a reader went on to another chapter and came back.
+
+| Address | Title | The picture | Both states, read out | On and back again | Past the edge | Console |
+|---|---|---|---|---|---|---|
+| `/monero` | A coin that refuses to know who you are. | moves | "What you see" · "What the world sees" | the next page opens at its top; Back returns to 2,456 · 2,409 · 3,995 px, where the reader was | 0 px | clean |
+| `/monero#attacks` | A coin that refuses to know who you are. | moves | "What you see" · "What the world sees" | the next page opens at its top; Back returns to 2,456 · 2,409 · 3,995 px, where the reader was | 0 px | clean |
+| `/monero/origin` | The unlikely fork. | moves | "As it was" · "As it was announced" | the next page opens at its top; Back returns to 900 · 900 · 900 px, where the reader was | 0 px | clean |
+| `/monero/tech` | What a payment is made of. | moves | "Taken apart" · "As it is sent" | the next page opens at its top; Back returns to 900 · 900 · 900 px, where the reader was | 0 px | clean |
+| `/monero/thesis` | Seven pressures, and one of them is a prison sentence. | — | no stage, the old page | the next page opens at its top; Back returns to 0 · 0 · 0 px, where the reader was | 0 px | clean |
+
+- **Widths:** the three stand in this order in the table: 1,760 · 1,440 · 390. The way on was a link of the page at `/monero` and `/monero/thesis`, and the palette at Origin and Tech.
+- **Every feed silent:** `/monero`: coins — · height — · year —; `/monero/tech`: start No date set · size 7.6 kB · size about 14.1 kB · height — · reward — · more —. No "NaN", "undefined" or "null" on any page, and Origin has no live figure.
 
 ## 8 · FEEDBACK (L2 to L3, read first)
 
