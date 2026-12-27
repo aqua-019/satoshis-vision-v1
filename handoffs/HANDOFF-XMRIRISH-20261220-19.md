@@ -100,16 +100,16 @@ Measured by L2 on `v7` at `99702ce` from raw files. Line numbers are from that c
 
 ## 5 · DONE-CRITERIA
 
-- [ ] `MEMPOOL_VIEW_META` has one entry, `classic`. `git ls-files app/src/mempool` lists none of the nine removed modules.
-- [ ] `git grep -nE "mempool/(reactor|bridge|sediment|constellation|orbital|abyss|pulse|circuit|terminal)\b" -- app/src` prints nothing.
-- [ ] `git grep -n "mp-switcher\|mp-zoom\|MEMPOOL_VIEW_COL" -- app/src` prints nothing.
-- [ ] `git diff origin/v7 -- app/src/mempool/classic.tsx` prints nothing.
-- [ ] The five new checks in §3.9 exist, pass, and each was shown to fail on a broken subject.
-- [ ] `typecheck`, `build`, `verify:static`, `verify:bundle` (0 raises, totals lower than base), every `api/_tests/verify-*.mjs`, and the six offline app gates: green.
-- [ ] Locally against `serve-dist`: every browser gate you changed, plus `verify-allreal-dom`, `verify-degraded`, `verify-memphone`, `verify-mobile` and `verify-future`: green. `verify-shards` green.
-- [ ] `git diff --name-only origin/v7 HEAD` shows no path under `api/`, no `vercel.json`, no `CLAUDE.md`, nothing under `.claude/` or `docs/v7-mockups/`, and not `handoffs/LOG.md`, `handoffs/_TEMPLATE.md` or `siteVersion.ts`.
-- [ ] -18's handoff file is closed as in §3.1.
-- [ ] §7 is complete: files deleted, checks retired (gate · check · why), count identities, bundle before and after, copy corrected, CSS left in place, `LOG-LINE:`, `NOTES:`. This file's `status:` is `done`.
+- [x] `MEMPOOL_VIEW_META` has one entry, `classic`. `git ls-files app/src/mempool` lists none of the nine removed modules. (section 7; merged as #247, a91ab1e)
+- [x] `git grep -nE "mempool/(reactor|bridge|sediment|constellation|orbital|abyss|pulse|circuit|terminal)\b" -- app/src` prints nothing. (section 7; merged as #247, a91ab1e)
+- [x] `git grep -n "mp-switcher\|mp-zoom\|MEMPOOL_VIEW_COL" -- app/src` prints nothing. (section 7; merged as #247, a91ab1e)
+- [x] `git diff origin/v7 -- app/src/mempool/classic.tsx` prints nothing. (section 7; merged as #247, a91ab1e)
+- [x] The five new checks in §3.9 exist, pass, and each was shown to fail on a broken subject. (section 7; merged as #247, a91ab1e)
+- [x] `typecheck`, `build`, `verify:static`, `verify:bundle` (0 raises, totals lower than base), every `api/_tests/verify-*.mjs`, and the six offline app gates: green. (section 7; merged as #247, a91ab1e)
+- [x] Locally against `serve-dist`: every browser gate you changed, plus `verify-allreal-dom`, `verify-degraded`, `verify-memphone`, `verify-mobile` and `verify-future`: green. `verify-shards` green. (section 7; merged as #247, a91ab1e)
+- [x] `git diff --name-only origin/v7 HEAD` shows no path under `api/`, no `vercel.json`, no `CLAUDE.md`, nothing under `.claude/` or `docs/v7-mockups/`, and not `handoffs/LOG.md`, `handoffs/_TEMPLATE.md` or `siteVersion.ts`. (section 7; merged as #247, a91ab1e)
+- [x] -18's handoff file is closed as in §3.1. (section 7; merged as #247, a91ab1e)
+- [x] §7 is complete: files deleted, checks retired (gate · check · why), count identities, bundle before and after, copy corrected, CSS left in place, `LOG-LINE:`, `NOTES:`. This file's `status:` is `done`. (section 7; merged as #247, a91ab1e)
 - [ ] Pushed, the draft pull request into `v7` open, and its own CI green on the latest commit (all 5 shards and `hardening gates`).
 
 ## 6 · VERIFY COMMANDS

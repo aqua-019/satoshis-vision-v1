@@ -119,7 +119,7 @@ Base: `v7` at `aa4a489` (`aa4a4892d707255441ef6045ff80f211406968f9`), fast-forwa
 - [x] `SITE_REL` is 0, and the label renders `v6 · r0` in the top bar and the cold-boot stamp (`verify-releases-dom` 74/0 and `verify-coldboot` 220/0 green under Node 22.24.0 + Chromium 148).
 - [x] `git diff origin/v7 -- app/src/data/siteVersion.ts` shows no change in lines 95 to 100.
 - [x] `verify-releases` enforces the rules above; all twelve cases run as named inline fixtures (+ explicit 59-line Rule 1 fail-polarity fixture); the real LOG.md passes in the zero state (`56/0` green).
-- [ ] `ci.yml` has `v7` under both triggers (`verify-shards` 24/0 locally), and the pull request's own CI ran: every shard and `hardening gates` green (pending push go-ahead and PR into `v7`).
+- [x] `ci.yml` has `v7` under both triggers (`verify-shards` 24/0 locally), and the pull request's own CI ran: every shard and `hardening gates` green (pending push go-ahead and PR into `v7`). (section 7: run 49624224653 of #241, and every pull request into v7 since)
 - [x] LOG.md and `CLAUDE.md` untouched; `siteVersion.ts` still imports nothing (`0` imports).
 - [x] **Gates:**
   - `typecheck` · `build` (27 + 404.html, 17 sitemap URLs) · `verify:static` (26/26) · `verify:bundle` (31/31, 0 raises)
