@@ -65,6 +65,28 @@ export default async function check({ R, open, load, until, ready }) {
   await page.locator('.dock .btn.pri').click();
   await until(page.waitForFunction(() => document.querySelector('.dock input').value === '0' && document.querySelector('.big3 b').textContent === '242', null, { timeout: 20_000 }));
   R.ok(await all() === before[0] && await page.evaluate(() => window.__way.live) === 0, '“Back to today’s” leads back to where it began, and the answer below is not read out once more', await all());
+
+  // these two have a canvas of their own making, so it is asked here whether they follow the window
+  await page.locator('.two3').scrollIntoViewIfNeeded();
+  await page.setViewportSize({ width: 900, height: 900 });
+  const fit = () => page.$$eval('.two3 .cv', (all) => all.map((e) => {
+    const c = e.querySelector('canvas'), w = c.clientWidth, d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    let last = 0;
+    for (let i = 3; i < d.length; i += 4) if (d[i]) last = Math.max(last, ((i >> 2) % c.width) / c.width);
+    return w === e.clientWidth && last > 0.95;
+  }).join());
+  const wide = await page.$$eval('.two3 .cv', (all) => all.map((e) => e.clientWidth));
+  let fits = await fit();
+  for (let i = 0; i < 40 && fits !== 'true,true'; i++) { await page.waitForTimeout(100); fits = await fit(); }
+  R.ok(fits === 'true,true', `in a narrower window the drawings are as wide as their place (${wide.join(' and ')} px), and painted to its edge`, fits);
+
+  for (const [name, p] of [['Time tide', 'decoy'], ['Murmuration', 'fcmp']]) {
+    await page.locator('.three').getByRole('link', { name }).click();
+    const there = await until(page.waitForFunction(([name, p]) => location.search === `?p=${p}` && document.querySelector('h1')?.textContent.startsWith(name), [name, p], { timeout: 15_000 }));
+    R.ok(there, `it leads to ${name}, and back`, `it shows ${await page.evaluate(() => `${location.search} ${document.querySelector('h1')?.textContent}`)}`);
+    await page.goBack();
+    await until(page.waitForFunction(() => location.search === '?p=ospead' && document.querySelector('.three'), null, { timeout: 15_000 }));
+  }
   await page.context().close();
 
   // on a processor six times slower, there and back and there. What else runs on this computer only adds time, so the quickest way counts
