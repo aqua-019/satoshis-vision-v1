@@ -249,7 +249,7 @@ Low, from the two seats, not repaired:
 20. macOS: "What you can compare is the commit: step 3 has to print the newest one on its own list." is hard to follow. Better: "step 3 has to print the same code as the newest commit on P2Pool's list". Such a comparison shows that one has what P2Pool shows to everybody. It can't show that the commit is a good one.
 21. "Memory and cache: RandomX's own notes" stands alone under Mine's stage.
 22. Without a script the buttons for copying, for the drives, the processors and the modes stand there and do nothing.
-23. "It lands on top, and your node checks it against the whole chain." is not among the words that section 2 changes. The reason stands above. "About 300 GB" on Umbrel's card has lost the mockup's highlight.
+23. "It lands on top, and your node checks it against the whole chain." is not among the words that section 2 changes. The reason stands under "Where the pages differ from the mockup". "About 300 GB" on Umbrel's card has lost the mockup's highlight.
 24. At 1,024 px the notes of 2016 and 2022 are cut at the right edge of Node's stage. No width of this handoff, so it is for 7.1.
 25. Behind Tor, "start it as before": from source this line does not work a second time, because the reader stands in the folder of `monerod` already and its `cd build/*/…` fails there, in plain sight. A line to copy for the second start would help in all five ways.
 26. From source and on the Pi the start line makes a pruned node, and only Docker says so in words.
