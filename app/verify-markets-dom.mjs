@@ -356,6 +356,8 @@ R.ok(facts.every((f) => f.links[0]?.[1].includes('noopener') && f.links[0][2] ==
 // every sentence with a word of this kind is in the list, so that a new one is red until somebody has read it
 const said = await calm.page.evaluate(() => [...new Set([...document.querySelectorAll('.p-markets :is(h1, h2, p, li, th, td, button, caption, .m, .src, [aria-label])')].flatMap((e) => [e.getAttribute('aria-label') ?? '', ...e.textContent.split(/(?<=[.!?])\s+/)]))]), advice = said.filter((s) => /\b(buy|sell|invest|hold on|undervalued|overvalued|cheap(er)?|bullish|bearish|should|will|would|could|may|might|soon|again|from here|moment|expect\w*|likely|climbs?|rises?|rising|lifts?|falls?|drops?|target|forecast|predict\w*)\b/i.test(s.replace(/\bMay\b/g, '')));
 R.ok(same(advice.map((s) => s.trim()), ['Nothing on this page is advice to buy or to sell.']), 'no sentence tells the reader to buy, to sell or what the price will do', advice.join(' · '));
+// Kraken closed one door, in the EEA, and trades on elsewhere: what is said of all of them has to hold for it too
+R.ok(said.includes('No price comes through a closed door any more.') && !said.some((s) => /from them/.test(s)), 'of the closed doors it says what is true of each, of Kraken too, which left the EEA alone: "No price comes through a closed door any more."', said.filter((s) => /from them|closed door/.test(s)).join(' · '));
 
 /* ── 4 · the long line ───────────────────────────────────────────────── */
 

@@ -231,7 +231,7 @@ function Doors() {
     <section className="b two2">
       <div>
         <h2 className="t">Doors <em>that closed</em></h2>
-        <p className="mut lead" data-fact="">Some of the largest exchanges stopped trading it. In <When iso={CLOSED.year} /> alone {CLOSED.many} did, by reports that <Out to={CLOSED.href}>TRM Labs</Out> cites. The price does not come from them any more.</p>
+        <p className="mut lead" data-fact="">Some of the largest exchanges stopped trading it. In <When iso={CLOSED.year} /> alone {CLOSED.many} did, by reports that <Out to={CLOSED.href}>TRM Labs</Out> cites. No price comes through a closed door any more.</p>
       </div>
       <ul className="shut">
         {DOORS.map((d) => <li key={d.who} data-fact=""><span className="num"><When iso={d.day} /></span><b><Out to={d.href}>{d.who}</Out></b><p>{d.what}</p></li>)}
