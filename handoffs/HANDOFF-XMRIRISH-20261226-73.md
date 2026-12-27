@@ -124,19 +124,19 @@ In the mockup one file holds a whole simulator: `scene` is its picture, `dock` i
 
 ## 5 · DONE-CRITERIA
 
-- [ ] `verify-p-sim` is green for `fcmp` and `bloodhound`, at 390 and 1,440 px, with motion and without.
-- [ ] The `check.mjs` of each works the sums out in Node, and with the mockup's seeds they give the numbers of section 2. Fails when: one rule or one constant changes.
-- [ ] A test file of facts with other figures and another state changes the card, the four figures and the grain's share, and no old value is left.
-- [ ] A thousand taps on random birds are right once in 16, within a third. The bird that is real has no mark, no name and no place in the page that gives it away before it is shown.
-- [ ] A thousand runs of the hound choose each way about equally often, and the page says `Right, for once` only when all three choices were right.
-- [ ] The six clusters have exactly 1, 27, 125, 343, 1,331 and 4,096 grains.
-- [ ] Every fixed fact has a link, and a day or at least a year, and the gate counts them. Fails when: one has none.
-- [ ] Every control works with the keyboard alone and by touch alone, and what it changes is read out once. With reduced motion every state can still be reached. Leaving the simulator stops it: no frame, no timer, no worker.
-- [ ] The list of D stands in section 7, and L2 can tick it off without opening the old two.
+- [x] `verify-p-sim` is green for `fcmp` and `bloodhound`, at 390 and 1,440 px, with motion and without.
+- [x] The `check.mjs` of each works the sums out in Node, and with the mockup's seeds they give the numbers of section 2. Fails when: one rule or one constant changes.
+- [x] A test file of facts with other figures and another state changes the card, the four figures and the grain's share, and no old value is left.
+- [x] A thousand taps on random birds are right once in 16, within a third. The bird that is real has no mark, no name and no place in the page that gives it away before it is shown.
+- [x] A thousand runs of the hound choose each way about equally often, and the page says `Right, for once` only when all three choices were right.
+- [x] The six clusters have exactly 1, 27, 125, 343, 1,331 and 4,096 grains.
+- [x] Every fixed fact has a link, and a day or at least a year, and the gate counts them. Fails when: one has none.
+- [x] Every control works with the keyboard alone and by touch alone, and what it changes is read out once. With reduced motion every state can still be reached. Leaving the simulator stops it: no frame, no timer, no worker.
+- [x] The list of D stands in section 7, and L2 can tick it off without opening the old two.
 - [ ] `git diff --name-only origin/v7...HEAD`, after the last merge, names nothing outside YOURS.
 - [ ] Each new or changed assertion was seen to fail once on a broken copy, listed in section 7, and each that went is named with its subject. The section 6 commands exit 0.
-- [ ] The `verify` skill was run on `/learn/sim?p=fcmp` and `/learn/sim?p=bloodhound`, each with every control moved once, at 1,760, 1,440 and 390 px, with the steps in section 7.
-- [ ] `design-reviewer` compared every section and state with the mockup, still and moving, in Classic, with one look each at Indigo and Phosphor. `director-quality` re-judged the rules against their sources, the numbers, and the list of D. Both in a fresh context. No finding of Medium or higher is left.
+- [x] The `verify` skill was run on `/learn/sim?p=fcmp` and `/learn/sim?p=bloodhound`, each with every control moved once, at 1,760, 1,440 and 390 px, with the steps in section 7.
+- [x] `design-reviewer` compared every section and state with the mockup, still and moving, in Classic, with one look each at Indigo and Phosphor. `director-quality` re-judged the rules against their sources, the numbers, and the list of D. Both in a fresh context. No finding of Medium or higher is left.
 - [ ] Section 7 is filled, with a `LOG-LINE:` and `NOTES:`, and `status:` is `done`.
 - [ ] The draft pull request into `v7` is open with Known limits in its text, the last commit is pushed, and CI is green on it.
 
@@ -289,7 +289,26 @@ Not in the table, because they say nothing of their own: the headings of the pan
 | Both, a line of `verify-p-sim` | a fact without its link → "5 fixed facts, each with a link" |
 | `verify-future` §18, the changed line | "until March 2027 when FCMP++ comes" typed into Murmuration → red, and it names the file. As it was before: red on 189.2057, with nothing wrong |
 
-DECISIONS: none in this session.
+**The size of each script, scene and still,** in bytes, on the rehearsed tree. The gate adds 100 to a first load for each folder of a page and of a simulator, six today.
+
+| | Murmuration | Bloodhound |
+|---|---|---|
+| First load, gzip | 110,297 of 110,000 + 600 | 107,322 of 110,000 + 600 |
+| Its own script, raw | 20,292 of 21,600 | 9,594 of 10,550 |
+| Scene, gzip | 2,530 of 5,500 | 3,674 of 5,500 |
+| Stills, wide and tall | 89,282 and 44,180 | 86,856 and 44,910 |
+
+**The `verify` skill,** on the built site of the rehearsed tree, at 1,760, 1,440 and 390 px (there by touch), local `/api` at 501
+
+- `?p=fcmp`, at 1,760 px from the list of the 21, at 1,440 from the palette, at 390 by its address: bird 7 tapped, "No. It was the orange one.", one bird turns orange, 0 right of 1. Then "Today: a ring of 16", "With FCMP++: the whole flock", "Show me" and "Another payment", each once. The card has other words each time, the count stays, and in the flock one bird lights up and is lost again.
+- `?p=bloodhound`, by the same three ways: after "Let it run" the hound chooses three times and stands, "The orange one was right", and the orange way is in the picture at all three widths. Then "A ring at each payment", "An open ledger" and "Show the way", each once: a new trail, one way, and that one lights up and is named.
+- Both with reduced motion, at 1,440 and 390 px: the still with its chip, the rings round the birds, and the band of light on the way of the coin. Every state is reached, and the card says what the picture shows and what it would show.
+- Both in Indigo at 1,440 and in Phosphor at 390 px: the card and the controls take the colours of the theme, the picture keeps its own.
+- Broken in two ways: the window shrunk from 1,440 to 390 px while it loaded, and every request to `/api` cut off. Both go on, Murmuration with the figures that the site was built with.
+- Nothing stood out to the side, nothing was asked of another origin, and the console had the 501 of the local server and hints about the missing graphics card, and nothing else.
+
+DECISIONS:
+- **27 Dec 2026, L2: the draft does not wait until -68 is in `v7`.** The branch of -68 comes into this one with `--no-ff`, after `origin/v7`, and section 6 runs on that tree. The box about files outside YOURS is measured against the branch of -68 and not against `v7`. The pull request says in its first line that it contains the commits of -68 and is merged after it. The files of -68 stay as they are: what would have to change there goes into NOTES.
 LEDGER-LINE: none.
 INFERRED: 0 of 4 corrected so far; the handoff leaves these open.
 - **The seeds come in no order on the page.** Section 5 wants the mockup's numbers with the mockup's seeds, and that nothing gives the real bird away. With seeds that count on by one the second is not so. The sums give the mockup's numbers, and the page takes the seeds from a list without order.
@@ -298,13 +317,13 @@ INFERRED: 0 of 4 corrected so far; the handoff leaves these open.
 - **What the facts say of the state and the date** stands in two places, the protocols and the fork. The one that was looked up last counts.
 SCOPE SWEEP: the two folders, this file, and one line of `app/verify-future.mjs` that had turned red. Nothing in `src/stage`, `frame.css`, `ids.ts`, `standing.ts`, `src/nav`, `src/layout`, the site's stylesheets, `protocol-meta.ts`, the old simulators or `api/`. No package was added.
 DISCLOSED:
-- **The work began on the branch of -68,** before that was in `v7`, as section 2 allows. The branch was pushed as a backup several times before the last gates had run, as section 4 allows.
+- **The work began on the branch of -68,** before that was in `v7`, as the head of this file allows. The branch was pushed as a backup several times before the last gates had run, as section 4 allows.
 - **The last two repairs were seen by no fresh pair of eyes** (REVIEW). Neither was the line of `verify-future`, which was changed after the second round. It was seen to pass and to fail.
 - **`bloodhound/check.mjs` takes the comparison with the mockup from `fcmp/check.mjs`.** Whoever takes the one folder away has to move it.
 - **One planted fault stayed in a throwaway copy** after its run, and the next one was judged on top of it. It was seen because two lines were red and not one. The copy was put right, and that fault planted again.
 - **One browser beside the container's own** was loaded into the scratch folder: 148.0.7778.96, which CI has.
-PR: to follow
-LOG-LINE: to follow
+PR: to follow, once -68 is in `v7`
+LOG-LINE: to follow, with the number of the draft
 NOTES: for L2. 1 is a question, 2 to 9 are what the reviews called Low and nobody repaired, the rest was seen on the way.
 
 1. **May the camera of Bloodhound follow the hound further?** As in the mockup it goes with it 0.62 of the way, and to the sides no further than 330. So at the end of 1,000 runs the hound is outside the picture in 405 at 1,440 px, in 396 at 1,760 and in 741 at 390, while the card says "It stands in the snow." or, on an open ledger, "There it is." If the camera followed the whole way it would be none at all three. Section 4 wants the camera one to one, so it stayed.
@@ -318,9 +337,9 @@ NOTES: for L2. 1 is a question, 2 to 9 are what the reviews called Low and nobod
 9. What the two `check.mjs` would not notice: the words "this one" at the bird beside · the way of the coin named in the card before it is marked · `Show me` counted as a try · a light in the flock that goes out after 12 seconds and not after 1.8 · a wrong number in a sentence of the card, such as "15 paid" · a link to the front of the repository and not to its table · six clusters of the same size · something read out twice (it is once, measured by hand) · the card of an open ledger after a run that ends outside the picture, and after `Show the way` has taken the light away · a drawing below the stage that gives the real bird away by its colours and not in the page. And `fcmp/check.mjs` ends with an error, not with a red line, should the facts lose the entry `size-next`.
 10. The number of coins is read out of a note in the facts, "more than 150 million". From "no more than 160 million" the page would make "more than 160 million". Today's note is read rightly.
 11. "Today: a ring of 16" is typed in Murmuration. It turns wrong on the day of the fork.
-12. **The palette finds the two by their old names only,** "FCMP++" and "Privacy Attacks", as it does every simulator with a new name. The list of all pages in -55 (#289) has both names of each, so with it this is over.
+12. **The palette does not find Murmuration by its name,** only as "FCMP++". It finds each of the 21 by one of its two names, the `label` in the site's list, and by the other none: Bloodhound by its own, not as "Privacy attacks", and Time tide only as "Decoy selection". The list of all pages in -55 (#289) has both names of each.
 13. `/future/protocol?p=fcmp` still has "Proof size ~3-4 KB" and "Verify ~35 ms", typed, beside the 7.6 kB and 37 ms of the facts. `?p=ringct` gives today's payment two sizes, 1.5 KB and 1.8 KB.
-14. **The first load of `?p=fcmp` is a little over the bare 110,000 bytes,** within the room that the gate gives for each folder of a page and of a simulator. The shared scripts grow with the simulators that come: `geo.ts` took up to 499 bytes more with these two.
+14. **The first load of `?p=fcmp` is 297 bytes over the bare 110,000,** within the room that the gate gives for each folder of a page and of a simulator. The shared scripts grow with the simulators that come: `geo.ts` took up to 499 bytes more with these two. Time tide has 342 bytes left of its limit.
 15. At 390 px the band "DEGRADED" covers the first line of the title. That is the frame's, on every page with a stage. And the front edge of the snowfield can be seen there, as in the mockup. Both are for 7.1.
 16. `verify-p-sim` reads where the things in the picture are right after a press on a phone. In a scene that moves fast it could tap beside one. It did not here.
 17. **`verify-future` could turn red on a still of Carrot, Jamtis or Seraphis, too, with nothing wrong,** as it did on Murmuration's: when a number of the camera in `stills/index.ts` has four digits that look like a year from 2027 on. Those that -74 has pushed have none today, but each new still can bring one. Section 6 does not have that gate, so it shows only in CI. The line that is changed here stops it for all of them.
