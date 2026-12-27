@@ -27,6 +27,7 @@
    WHAT THIS GATE CANNOT SEE: how fast a graphics card draws the tree, and whether that holds the page up; a tab that is
    really hidden (`document.hidden` is played here); whether a source says what the record says of it; and whether the
    whole looks right, which is judged by looking. */
+// ci-seconds: 117
 
 import { readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -970,9 +971,10 @@ section('§11 · the address — in every list that has to know it', ({ ok, info
   const at = PATH.FUTURE_TREE, items = IA.flatMap((s) => s.cols ?? []).find((col) => col.items.some((x) => x.p === at))?.items ?? [], menu = items.findIndex((x) => x.p === at);
   const has = { router: ROUTES.includes(at) && file('src/App.tsx').includes('path={R.FUTURE_TREE}'), 'static file': file(`dist${at}/index.html`).includes('<h1 id="page-title"'), sitemap: file('dist/sitemap.xml').includes(`${at}</loc>`), menu: menu > 0 && items[menu - 1].p === PATH.FUTURE };
   ok(Object.values(has).every(Boolean), 'the router, the static files, the sitemap and, after the next upgrade, the menu have it', JSON.stringify(has));
-  // A list of addresses is a file that names most of them, by themselves or by their names in scripts/routes.mjs.
+  // A list of addresses is a file that names most of them, by themselves or by their names in scripts/routes.mjs. The one of the
+  // pages in folders is another thing: what stands in it takes the place of the router's page, and the Tree is the router's.
   const names = Object.entries(PATH).filter(([, p]) => ROUTES.includes(p)).map(([k, p]) => [k, new RegExp(`\\b[A-Z]\\w*\\.${k}\\b|\\b${k}:|['"\`>]${p}(?=['"\`?#<])`)]);
-  const lists = readdirSync(new URL('.', import.meta.url), { recursive: true }).filter((f) => /^(?!node_modules|dist|public|\.).*\.(mjs|tsx?|html)$/.test(f)).map((f) => { const s = file(f); return [f, names.filter(([, is]) => is.test(s)).map(([k]) => k)]; }).filter(([, has]) => has.length >= ROUTES.length * 0.66);
+  const lists = readdirSync(new URL('.', import.meta.url), { recursive: true }).filter((f) => /^(?!node_modules|dist|public|\.|src.v7.ids).*\.(mjs|tsx?|html)$/.test(f)).map((f) => { const s = file(f); return [f, names.filter(([, is]) => is.test(s)).map(([k]) => k)]; }).filter(([, has]) => has.length >= ROUTES.length * 0.66);
   const without = lists.filter(([, has]) => !has.includes('FUTURE_TREE')).map(([f]) => f);
   ok(lists.length >= 10 && !without.length, `so does each of the ${lists.length} files that name two thirds of the ${ROUTES.length} addresses. All other gates walk over the router's list, or over one of these`, some(without));
   info(lists.map(([f, has]) => `${f} ${has.length}`).join(' · '));

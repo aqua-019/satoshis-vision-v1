@@ -3,6 +3,7 @@ import react from "@vitejs/plugin-react";
 import { fileURLToPath } from "node:url";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
+import { PLACES } from "./scripts/folders.mjs";
 
 /**
  * bundleGraph — emits the chunk import graph for verify-bundle.mjs. v6.1.5.
@@ -64,6 +65,11 @@ function bundleGraph(): Plugin {
           imports: [...c.imports],
           dynamicImports: [...c.dynamicImports],
           moduleCount: Object.keys(c.modules).length,
+          // Which files it is made of, because the chunk of a page in a folder often has no facade:
+          // Rollup drops it when the scene or the engine takes something out of the same chunk.
+          modules: Object.keys(c.modules).map((id) => relative(appDir, id).replace(/\\/g, "/")),
+          // Its stylesheets, for prerender.mjs, too.
+          css: Array.from(c.viteMetadata?.importedCss ?? []),
         }))
         .sort((a, b) => a.fileName.localeCompare(b.fileName));
 
@@ -76,7 +82,7 @@ function bundleGraph(): Plugin {
       mkdirSync(dirname(out), { recursive: true });
       writeFileSync(
         out,
-        JSON.stringify({ schema: 1, builtAt: new Date().toISOString(), chunks, assets }, null, 2),
+        JSON.stringify({ schema: 2, builtAt: new Date().toISOString(), chunks, assets }, null, 2),
       );
     },
   };
@@ -91,6 +97,8 @@ function bundleGraph(): Plugin {
 // Override `base` to a sub-path if you embed the build under /v5/ etc.
 export default defineConfig({
   plugins: [react(), bundleGraph()],
+  // which page in a folder stands at which address, for src/v7/folders.ts
+  define: { __V7_AT__: JSON.stringify(PLACES) },
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   base: process.env.VITE_BASE ?? "/",
   build: {
@@ -99,7 +107,11 @@ export default defineConfig({
     rollupOptions: {
       output: {
         // Stable chunk names so Tor users get long-tail HTTP cache hits.
-        chunkFileNames: "assets/[name]-[hash:8].js",
+        // Every page in a folder is a page.tsx with a scene.ts, so theirs begin with the folder's name.
+        chunkFileNames: (c) => {
+          const [, id] = c.moduleIds.map((m) => m.match(/\/src\/v7\/(\w+)\/(\w+)\.tsx?$/)).find((m) => m?.[2] === c.name) ?? [];
+          return `assets/${id ? id + "-" : ""}[name]-[hash:8].js`;
+        },
         entryFileNames: "assets/[name]-[hash:8].js",
         assetFileNames: "assets/[name]-[hash:8][extname]",
         // Pin the framework into its own chunk. This serves the same goal as

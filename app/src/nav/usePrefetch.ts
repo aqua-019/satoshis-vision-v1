@@ -61,6 +61,7 @@ import * as React from "react";
 
 import { getDeviceTier, prefersReducedMotion } from "@/design/deviceTier";
 import { chunkKeyFor, markChunkResolved } from "@/design/useViewTransitionNavigate";
+import { FOLDER } from "@/v7/folders";
 
 interface PerfNavigator extends Navigator {
   connection?: { saveData?: boolean };
@@ -141,11 +142,11 @@ export function lazyRoute(
   return lazyWithRetry(key, () => fn().then((m) => (markChunkResolved(key), m)));
 }
 
-function kick(key: string | null): void {
+function kick(key: string | null): Promise<unknown> | undefined {
   const fn = key ? LOADERS[key] : undefined;
-  if (!key || !fn || fetched.has(key)) return;
+  if (!key || !fn || fetched.has(key)) return undefined;
   fetched.add(key);
-  fn().catch(() => fetched.delete(key));
+  return fn().catch(() => fetched.delete(key));
 }
 
 export function registerLoader(key: string, fn: () => Promise<unknown>): void {
@@ -156,12 +157,16 @@ export function registerLoader(key: string, fn: () => Promise<unknown>): void {
 /** D1911: start fetching the current route's lazy page (+ nested tab) chunks on
  *  boot, skipping saveData and low-tier guards because the visitor is already
  *  on this route. Each call attaches its own .catch() so lazyWithRetry keeps
- *  the real retry/reload path. */
-export function preloadCurrentRoute(pathname: string): void {
-  if ((window as { __XMR_NO_PRELOAD__?: boolean }).__XMR_NO_PRELOAD__) return;
-  const clean = (pathname.split(/[?#]/)[0] || "/").replace(/\/+$/, "") || "/";
-  kick(chunkKeyFor(clean));
-  kick(clean);
+ *  the real retry/reload path. What it gives back is over when the page's script
+ *  is there, or has failed. */
+export function preloadCurrentRoute(address: string): Promise<unknown> | undefined {
+  if ((window as { __XMR_NO_PRELOAD__?: boolean }).__XMR_NO_PRELOAD__) return undefined;
+  const clean = (address.split(/[?#]/)[0] || "/").replace(/\/+$/, "") || "/";
+  const key = chunkKeyFor(address);
+  const page = kick(key);
+  // the nested parts belong to the old page of the address
+  if (!key?.startsWith(FOLDER)) kick(clean);
+  return page;
 }
 
 export function preloadRoutePath(targetPath: string): void {
@@ -169,5 +174,5 @@ export function preloadRoutePath(targetPath: string): void {
     if ((navigator as PerfNavigator).connection?.saveData === true) return;
   } catch { /* ignore */ }
   if (getDeviceTier() === "low" && !prefersReducedMotion()) return;
-  kick(chunkKeyFor(targetPath.split(/[?#]/)[0] || ""));
+  kick(chunkKeyFor(targetPath));
 }

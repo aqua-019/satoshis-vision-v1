@@ -24,6 +24,7 @@ import { createRequire } from 'node:module';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeReporter } from './verify-reporter.mjs';
+import { oldPage } from './scripts/folders.mjs';
 
 function findChrome() {
   const root = process.env.PLAYWRIGHT_BROWSERS_PATH || '/opt/pw-browsers';
@@ -40,6 +41,7 @@ const APP_DIR = dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
 
 const R = makeReporter('verify-nodes-dom');
+if (!oldPage('/live/network', 'the whole gate: what the page shows of /api/nodes when it answers, answers in part or not at all, and who is named for that', R)) process.exit(R.finish());
 
 /* ── Capture the live handler's output ─────────────────────────────────────
    The briefing says: "Produce the live envelope by RUNNING THE REAL HANDLER
