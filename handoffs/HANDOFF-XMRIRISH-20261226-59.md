@@ -156,17 +156,27 @@ Then, with the built site served as `verify-site.mjs` says, these one after the 
 
 ## 7 · REPORT
 
-STATUS:
-MODEL:
-EFFORT: <per seat, as dispatched, plus the output of `printenv CLAUDE_EFFORT`>
-GATE-TALLY:
+STATUS: waits for -54 (#288, a green draft into `v7`). Everything in section 3 is built, tested and reviewed twice. What is left comes after that merge: `origin/v7` into this branch, the count on Mission and the limits once more, section 6, the last walk, the draft.
+MODEL: the lead on the session's configured model, which wrote the code and the gates; `design-reviewer` and `director-quality` on the models pinned for their seats, with no override. In both rounds the MODEL line of each return agreed with its pin. No fallback, no other seat, no writing worker.
+EFFORT: `design-reviewer` and `director-quality` xhigh, as pinned in their agent files, no per-call override. The lead at `max`. `printenv CLAUDE_EFFORT` printed `max`.
+GATE-TALLY: comes with section 6.
 REVIEW:
 - **Round 1,** both in a fresh context, on `ea59584`.
   - `director-quality`: FAIL, eight Medium, none higher. A 200 with nothing in it counted as a good answer · "No good answer from monero.fail" although our server had not asked it · a census of "0 public nodes" with "since 1 Jan 1970" · "public nodes" for nodes that are only listed · "Each entry has its own link", which is not so · `verify-terms` did not read the plain sentences · the plain sentences of clauses 4, 9 and 10 say something else than their clause · clause 4 says "Fourteen font files" since -54, under an unchanged day. The first seven are repaired. The day belongs to L2, see NOTES. Every fixed fact held against its source. In the list of D one loss had no name: how many nodes can be reached. The clauses are those of the old page, word for word. Not checked: the address of the fundraiser, which the network here refuses.
   - `design-reviewer`: REQUEST CHANGES, two Medium, four Low. Two numbers lay on each other in windows that are nearly square · without a list the line about it stood far from its heading. Both are repaired, and with the first a Low one: a name lay on the title. The other three stand in NOTES.
   - Found while repairing: the lowest label could be cut off in a low window, and in a wide and low one two labels lay on each other. Both repaired.
+- **Round 2,** both in a fresh context, on `341b84d`, on what had changed since the first.
+  - `director-quality`: PASS, seven Low, all in NOTES. Each planted fault that it tried again turned the gate red as listed below. No label lay on another in 7,056 still views, 56 moving ones and 40,000 random layouts.
+  - `design-reviewer`: APPROVE, four Low. Three stand in NOTES. The fourth, once in about seventy loads: the fee said STALE although every feed was well, cause unknown.
+- **After round 2, seen by no reviewer,** each with its check:
+  - That fourth point was a fault of this page, and graver than Low, because an ordinary press could cause it. React begins a drawing over when something more urgent comes in, and each time the site's feed gives the same answer a new time. The page counted while it drew, so one answer that was drawn three times passed for two answers without a fee. Now it counts only what has reached the screen. With a press at the moment of drawing the build of `341b84d` was wrong in 16 of 16 loads, this one in none of 16.
+  - What `stale` of `/api/nodes` means (INFERRED), the titles of the changes without the marks that only their makers need, and `verify-releases-dom` finds the version label by its address.
 SCENARIO-STATUS: none, normal mode
 LOOP LOG:
+- Quality round 1 of 2 · FAIL · Medium 8, Low 5 · `parts.tsx`: an-empty-answer-counts-as-good · `thread-data.ts`: census-silent-though-not-asked, census-of-nothing, listed-is-not-existing, every-entry-has-a-link · `verify-terms.mjs`: plain-sentences-not-read · `clauses.tsx`: plain-4-9-10-against-their-clause, clause-4-counts-fourteen-under-an-old-day · Low: `thread-data.ts`: claims-never-change-the-count, newest-can-be-a-prerelease, daily-checks-judged-once · `verify-releases-dom.mjs`: cannot-fail · `below.tsx`: counted-once-as-a-first-visit
+- Design round 1 of 2 · REQUEST CHANGES · Medium 2, Low 4 · `page.tsx`, `page.css`: two-numbers-on-each-other-in-square-windows, message-far-from-its-heading · Low: `page.css`: pulled-number-out-of-sight-below-1180, name-on-the-title (repaired) · `parts.tsx`: a-dash-read-out-while-waiting · `clauses.tsx`: clause-14's-line-hard-to-follow
+- Quality round 2 of 2 · PASS · Medium 0, Low 7 · `verify-p-sources.mjs`: top-edge-not-looked-at, since-when-under-empty-answers-held-by-luck, two-conditions-not-held-one-by-one · `parts.tsx`: unchanged-bitcoin-reads-as-missing, one-sentence-for-two-broken-numbers · this file: raised-limits-not-said, two-slips (all three mended)
+- Design round 2 of 2 · APPROVE · Medium 0, Low 4 · `page.tsx`: number-beside-its-drop-in-square-windows, lowest-drops-below-the-picture · `parts.tsx`: healthy-fee-says-STALE (repaired) · `thread-data.ts`: sentence-on-start-dates-hard-to-read
 DECISIONS:
 - Ruled by L2, 26 December 2026, as a correction to section 2, for the Sources page and for nothing else:
   - `/api/status` knows the configuration only and asks nobody. The page takes the number of nodes from it, and no state.
@@ -174,35 +184,42 @@ DECISIONS:
   - "Since when" is the time of the last good answer. Without one the page says: since you opened this page.
   - The newest Monero comes from `src=codebase`, `releases.mainnet[0]`, not from `versions`, and hangs on GitHub's thread as in the mockup.
   - "Each of the eight feeds" in section 5 means the six ends outside. The fee in cents breaks with the price and with the fee. The lucky guess is a model and never breaks.
-LEDGER-LINE:
+LEDGER-LINE: none proposed
 INFERRED:
 - "Off by more than a tenth" (Mission): a kind may also be off by five, because a tenth of two pictures is nothing. The sum has to be within a tenth.
 - "The ways to support are today's, character for character": their labels and addresses. The words round them are the mockup's.
 - **The branch of -54 came in four times before it was in `v7`,** at `a414522`, `e5dc013`, `9fe8a4e` and `7fd4a3a`, each with `--no-ff` and without a conflict. The handoff speaks of `v7` alone, but `useStanding`, `limits.json` and `verify-stage` were ready there, so no stand-in was ever needed. The merge of `v7` itself still follows.
 - **When an answer counts as too old** (Sources), measured by the time that the answer itself gives: the pools after 30 minutes, GitHub after 3 hours, the census after 24, our daily checks after 36. Each is some of the job's own rounds. Then the number stands on with STALE and its age.
-- **The census is good while monero.fail's own time is young** (Sources), whether `/api/nodes` says `live` or `stale`. For half an hour our server hands out its own copy and calls that `stale`, mostly without having asked anybody. On 26 December the site's own server answered so. Taken for a broken thread, it would have said "No good answer from monero.fail" to nearly every reader.
+- **What `stale` means in the answer of `/api/nodes`** (Sources). On `v7` our server hands out its own copy for half an hour and calls that `stale`, mostly without having asked anybody. On 26 December the site's own server answered so. Taken for a broken thread, it would say "No good answer from monero.fail" to nearly every reader. #286 (XMRIRISH-20261226-80, a draft into `main`) repairs that: from then on `stale` means that monero.fail did not answer. The page is right with both. A `stale` on a whole list breaks the thread, and only the repaired server calls a list without I2P whole. Both server files were run through an hour with a moved clock, monero.fail up and down. "Every 5 to 30 minutes" and "up to 30 min" hold for both as well.
 - **An answer without the number is no good answer** (Sources). The site's feed takes every 200 for one, also a list of blocks with nothing in it, fees without a step, payments that nobody could count, and a price without bitcoin. Here each of these breaks the thread of what is missing. So does a census without a node, without a time, or without its half on Tor.
 - **A feed whose first request failed has no value** (Sources), although the site's hooks still say "loading" then. The page says "since you opened this page" and shows a dash.
 - **The share of SupportXMR** (Sources) counts a block by the proof on the chain, or else by the pool's own claim. Only then does it agree with the mempool page.
 - **The globe of nodes** in the picture of Sources keeps the 464 dots of the mockup. No word on the page counts them.
-SCOPE SWEEP:
+SCOPE SWEEP: 36 files beside this one. `app/src/v7/mission/` (10), `app/src/v7/sources/` (11), `app/src/v7/terms/` (8), each with its two stills. Gates: `verify-p-mission.mjs` and `verify-p-sources.mjs` are new, `verify-site`, `verify-releases-dom`, `verify-terms` and `verify-origins` follow the new pages, `verify-contrast-page` has one line more (DISCLOSED). Not touched: `src/stage`, `frame.css`, `ids.ts`, `standing.ts`, `src/nav`, `src/layout`, the shared sheets, `src/data`, `api/`, the old pages.
 DISCLOSED:
 - One command printed two environment values, `CHROME_PATH` and `PLAYWRIGHT_BROWSERS_PATH`, while I looked for the browser. Both are plain folder names of this machine, no token. The handoff allows only `CLAUDE_EFFORT`.
 - One read of the pull requests 146 and 145 asked for their merge fields, too, and was denied by a rule that is there to stop merging. I read day, title and text of 111 and 146 without those fields. Later a second read was denied for the same reason. I did not ask again and looked into the history here.
+- The limits of Sources in its own `limits.json` went up with the repairs of the first review: `scriptsRaw` from 35,550 to 37,500 and `cssGz` from 5,300 to 5,400. The scripts had grown by about 2,100 bytes and the stylesheet by about 100, for the labels that give way and for answers that lack their number. The first load stayed under the handoff's figure throughout.
+- To see the page on real answers, the preview of this branch was read through the Vercel connector, which makes a link to that one deployment that ends after 23 hours. Nothing else was changed there.
 - `app/verify-contrast-page.mjs` belongs to all pages. Its one new line answers a feed that only Sources asks, see "The gates".
-PR:
+PR: none yet. It follows once -54 is in `v7`
 LOG-LINE:
+- XMRIRISH-20261226-59 · done · v7 — Mission, Sources and Terms as pages of V7: a meadow with one clover of four leaves over the requests of the site, which a gate counts; twelve live numbers, each on a thread to where it comes from, and the thread of a silent feed goes dark and says what broke; an empty safe over the fourteen clauses, word for word as before
 NOTES:
-- **For L2: every page that lands in `v7` changes the count on Mission.** About four more pages in folders, and `verify-origins` is red until somebody counts again: `npm run build`, `node verify-origins.mjs --count`, `npm run build`, and `app/src/v7/mission/requests.json` goes into the commit. The sessions of the other pages may not touch that folder. Either they are allowed to touch this one file, or L2 counts after each merge, and in any case before the launch.
+- **For L2: every page that lands in `v7` changes the count on Mission.** Three drafts are waiting now, #287, #289 and #290. About four more pages in folders, and `verify-origins` is red until somebody counts again: `npm run build`, `node verify-origins.mjs --count`, `npm run build`, and `app/src/v7/mission/requests.json` goes into the commit. The sessions of the other pages may not touch that folder. Either they are allowed to touch this one file, or L2 counts after each merge, and in any case before the launch.
 - For Aqua and L2: clause 7 of the terms says of the source code "see section 10". The source code is section 11. It stands so on today's page and was carried over word for word.
 - The shell's "DEGRADED" bar lies over the top of `main`. On a phone it covers the first line of the title of every page in a folder. It belongs to `src/layout`, so nothing was done here.
+- For whoever lands second, #289 or this one: `verify-releases-dom.mjs` clashes, because both change it. This branch's side stands whole. It looks for the version label by its address and not by its place, so it holds in the header and in the foot.
 - `Stage` cannot be told by a page how the reader came to it, so a scene cannot open anything on entry (see "Where it differs").
 - For L2: `verify-origins` opens every page and counts, which takes about 50 seconds more than before. With it the slowest shard in CI is close to its limit of 460 seconds.
 - For -69: the badges NODE, COINGECKO, NETWORK, SESSION and MODEL had their legend on the old Sources page. The new one explains the ends in plain words and not these five. Whoever takes the old pages out has to look whether a badge is left without its meaning.
+- For whoever builds next: `verify-addresses` takes every text in `app/src` that holds `/api/` for an address that a page asks. A list of the server's own jobs trips over it.
+- For whoever builds next: a clock that Playwright holds still hands out frames without end, so a page with a moving picture gets slow under it. Only the gate feels that.
 - For whoever builds next: a width given in `ch` moves the page when its letters arrive; `em` does not.
 - For whoever builds next: `verify-hydrate` loads a page twice and compares every word. A figure that the browser measures itself is another one each time, so it may be written down only when somebody can see it.
 - **React can miss that a script is lost while feeds answer.** When the script of a part that loads later never came, and answers changed the page meanwhile, 7 of 60 pages kept that part as the file had it, with buttons that do nothing. Sources asks for the script itself now and puts the plain words there: 60 of 60. Every page with a part that loads later and live figures above it can have this.
 - **For L2, the day of the terms.** Clause 4 says "Fourteen font files" since -54. On `origin/v7` it still says "Twelve". The page goes on saying "last updated 25 December 2026", because section 3 leaves that day to L2. Whoever sets the day of the launch should count this word as a change of the terms.
+- For whoever owns `src/data`: `note()` in `xmrirish-feed.ts` takes the time inside the function that it hands to React, and React may run that more than once. So one answer can get two times. Sources sees through that now, and elsewhere it moves an age by a moment. Taking the time before would end it.
 - For whoever owns `src/data`: `note("fees", …)` and `note("blocks", …)` in `xmrirish-feed.ts` count an answer with nothing in it as good. The page sees through that, but only from its own opening on. A reader who comes from another page of the site while no node answers reads the time of arriving as "since".
 - Low, from the first review, not repaired as section 4 says:
   - Sources, 901 to 1,179 px wide: the button stands by the card and the numbers below the picture. So the number that was pulled can be out of sight, and the card names its source and not the number.
@@ -212,7 +229,17 @@ NOTES:
   - Sources: `releases.mainnet[0]` can also be a first test of a release, or a late one of an older line. As ruled.
   - Sources: whether our daily checks are late is judged once, five seconds after the page has opened.
   - Mission: the count opens each address once, as a first visit. "Everything it asked for" does not say so.
-  - `api/nodes.js` compares monero.fail's times as text, which can be wrong round midnight. It also calls every answer a part, because monero.fail has no list for I2P, and so keeps it for 45 seconds only.
+  - `api/nodes.js` compares monero.fail's times as text, which can be wrong round midnight, and calls every answer a part, because monero.fail has no list for I2P. #286 repairs both.
+- Low, from the second review, not repaired either:
+  - Sources, in very wide windows with reduced motion or without a script: at 2,560 by 940 the names "CoinGecko" and "monero.fail" lie behind the header, at 3,440 by 1,300 "monero.fail". `verify-p-sources` looks whether a label is cut at the bottom and at the sides, not at the top.
+  - Sources: if bitcoin's price and its change in 24 hours are the same twice, to the last digit, while the price of XMR moves, the page takes that for an answer without bitcoin. "The same in bitcoin" then stands still, and after the second time says so. Only `src/data` could tell the two apart.
+  - Sources: under an end stands one sentence, for its first broken number. When one of its numbers never came and another broke later, it says "You see the last good one" for both.
+  - Sources: a reader who leaves the page and comes back while the nodes send empty answers can see the old number without a mark until the second of them.
+  - Sources, an older Safari may show dashes in the table, because it does not say how many bytes came. Read in the code, not tried.
+  - Sources, with reduced motion in windows that are nearly square (1,180 by 1,124, 1,280 by 1,024, 1,366 by 1,024): "blocks so far" and "payments waiting" stand 58 to 111 px beside their own drop, and that of the payments lies behind the card. At 1,180 the drop of the newest Monero is out of the picture.
+  - Sources, at 2,560 by 600: three names of ends lie above the picture.
+  - Sources, "A start date without a link to Monero's own site or release is refused.": "We take a start date only with a link to Monero's own site or to the release itself." would be plainer.
+  - `verify-p-sources`: three things are true on the page and would not turn it red if they broke, or not each time: "since when" under empty answers · a census without a node, or without a time, when it has the other · that it takes two empty answers and not one.
 - Small: if the script of the clauses is lost on the way from another page to `/about/terms#legal`, the page loads anew with all clauses, but stays at its top.
 
 Also give: the base commit · the list of D · every live figure with its feed · the first load before and after, and the size of each scene and still · where it differs from the mockup, and why.
@@ -320,11 +347,11 @@ Also give: the base commit · the list of D · every live figure with its feed �
 
 | Page | First load before | after | limit | Scene, gzip | Points | Still, wide / tall |
 |---|---|---|---|---|---|---|
-| `/about/terms` | 98,279 | 96,612 | 97,600 | 2,607 | 228,493 | 87,620 / 43,480 |
-| `/about/site` | 99,128 | 97,310 | 98,400 | 2,578 | 256,452 | 88,518 / 43,078 |
-| `/about/sources` | 99,541 | 97,484 | 98,800 | 3,888 | 72,194 | 75,568 / 35,844 |
+| `/about/terms` | 98,279 | 96,626 | 97,600 | 2,607 | 228,493 | 87,620 / 43,480 |
+| `/about/site` | 99,128 | 97,322 | 98,400 | 2,578 | 256,452 | 88,518 / 43,078 |
+| `/about/sources` | 99,541 | 97,493 | 98,800 | 3,888 | 72,194 | 75,568 / 35,844 |
 
-Of Sources, 12,004 bytes come after the first picture: the twelve numbers and all below the stage.
+Of Sources, 12,130 bytes come after the first picture: the twelve numbers and all below the stage.
 
 ### Where it differs from the mockup, and why
 
@@ -348,14 +375,15 @@ Of Sources, 12,004 bytes come after the first picture: the twelve numbers and al
 
 **Sources**
 - At 1,179 px and narrower the twelve numbers stand in a grid under the picture. In the mockup two of them lie on each other there, and one goes half under the card: 3,700,124 reads as 700,124. From 1,180 px on they hang in the picture as in the mockup, each kept between the card and the edge. For the same reason the card gets narrower below about 1,350 px.
-- **Where two labels would lie on each other, one gives way:** the lower one goes down, or the upper one up where the edge leaves no room below. In a window that is nearly square (1,280 by 1,024) the mockup puts the height of the chain half under the card, where 3,836,451 reads as 451. Here it stands beside the card, and there it lay on "price of one XMR". They go little by little, so nothing jumps while the picture moves, mostly by a few pixels, by 45 at most, and by 63 in a window as low as 2,560 by 600. No number hangs over the lower edge of the picture, and the names of the ends begin beside the title.
+- **Where two labels would lie on each other, one gives way:** the lower one goes down, or the upper one up where the edge leaves no room below. In a window that is nearly square (1,280 by 1,024) the mockup puts the height of the chain half under the card, where 3,836,451 reads as 451. Here it stands beside the card, and there it lay on "price of one XMR". They go little by little, so nothing jumps while the picture moves, mostly by a few pixels, by 45 at most, and by 63 in a window as low as 2,560 by 600. No number hangs over the lower edge of the picture: in a low window the lowest are held there, while their drops lie below it, up to 79 px at 1,760 by 800 and 118 at 1,920 by 800. The names of the ends begin beside the title.
 - A broken thread loses its light in the picture, too. With reduced motion, where only the still shows, the number, the card and the list say it.
 - Under each end stands the time of its last good answer, or what broke, since when and what is shown meanwhile. An old number says STALE and its age, the lucky guess says MODEL.
 - `xmr.irish, the one door` has dark behind it. Over the light of the ring it was under 4.5 to 1 in Indigo.
-- Texts that were not right: "Six public nodes are asked in turn" (the number comes from `/api/status`, in the name of the end), "which version they run" (the census has none), "history every hour" (that of a week is kept for 15 minutes), "public nodes" (it is those that monero.fail lists, answering or not), "At most every 5 minutes" for monero.fail (our server asks it about every half hour, and only while somebody reads), and "Each entry has its own link, and an entry without a source is refused" (14 entries have none; what is refused is a start date without a link).
+- Texts that were not right: "Six public nodes are asked in turn" (the number comes from `/api/status`, in the name of the end), "which version they run" (the census has none), "history every hour" (that of a week is kept for 15 minutes), "public nodes" (it is those that monero.fail lists, answering or not), "At most every 5 minutes" for monero.fail (our server asks it every half hour, and with #286 every 5 minutes, both only while somebody reads), and "Each entry has its own link, and an entry without a source is refused" (14 entries have none; what is refused is a start date without a link).
 - Added: for words the server also reads X, getmonero.org and monero.observer. "Six places outside" would leave them out otherwise. And the ring's day with its link under "A model", because "1 in 16" rests on it.
 - The dots of a day stand at the minutes at which the jobs really run, not spread evenly over the hour.
 - The table has the twelve addresses that this page asks, and says "this page". The mockup had seven, one of which only the Markets page asks.
+- The titles of the changes are GitHub's, without the step before them ("U-2 ·") and the number of the handoff after them. So the nine rows that the mockup had by hand come out letter for letter.
 - The numbers of the changes lead to GitHub, and a line over the list says when it was read there. Room is kept for the list, so that nothing moves when it comes. Without a list the line stands in the middle of that room, beside the heading.
 
 ### The gates
@@ -378,23 +406,25 @@ Each fault was planted in a copy of the built site. Each check that is new or wa
 | the button puts a ring round it | the ring stands beside the clover |
 | every word stays when the script of the lower part is lost | nothing is kept |
 
-**`verify-p-sources`, new, 99 checks**
+**`verify-p-sources`, new, 104 checks**
 
 | Red are | when |
 |---|---|
 | dashes, names, figures and the one fixed fact of the static file | one figure, one name, one number more and one link are changed |
-| the weight of a payment, the times that the server keeps an answer, the rhythms of the jobs | each is another in the source that it is compared with · the table says 5 minutes for the census |
+| the weight of a payment, the times that the server keeps an answer, the rhythms of the jobs | each is another in the source that it is compared with · the table says "30 min" for the census, and its rhythm is "5 to 20 minutes" |
 | every word stays when the script for the numbers is lost | nothing is kept |
 | all twelve numbers with one answer, and all eleven with another | one keeps the mockup's value · the first block is not counted |
 | the words for one, for none and for a block instead of a day · the number of nodes · the price in the three states | they are typed for many · listed nodes are called public nodes |
 | all twelve hold with the copy that our server keeps of the census | that copy counts as an old answer |
+| `stale` on a whole list breaks the thread of monero.fail, and no other | it counts as good |
+| an answer that is drawn over, because the reader presses meanwhile, stays one good answer | answers are counted while they are drawn |
 | a fee reads well when it is small and when it is large | a small one reads as nothing |
 | the answers of the gate differ in every number | one is alike |
 | each of the six ends breaks its own numbers and no other, from the start and later | six numbers hang on one feed too many |
 | the card, the list and the words that are read out say what broke, since when and what is shown | what they say is vague · the break is not read out |
 | an answer with nothing in it, an old answer | each counts as a good one |
 | no node answers our server, from the start and later | nothing in the answer counts as something · a miss is never counted |
-| a price without bitcoin, payments that nobody could count, a census without Tor, without a node or without a time | bitcoin hangs on the price alone · not counted reads as none · each half of the census counts as a whole one |
+| a price without bitcoin, payments that nobody could count, a census without Tor, and one without a node and a time | bitcoin hangs on the price alone · not counted reads as none · each half of the census counts as a whole one |
 | the button goes through all twelve | it leaves out every second one |
 | no number and no name lies under anything else, at four widths | one lies under something |
 | no line lies on another and none is cut, in nine windows, with each of the twelve pulled, with a third line under eleven of them, and in the static page | no label gives way beside the still · the names of the ends lie over the title · a label may hang below the picture · one that gives way may go below it · none goes up where there is no room below |
@@ -408,19 +438,22 @@ Each fault was planted in a copy of the built site. Each check that is new or wa
 
 A real build of a copy with one job more in `vercel.json` (every 30 minutes) says 2,064 trips and has a row more.
 
-**`verify-releases-dom`, follows the new list, 22 checks**
+**`verify-releases-dom`, follows the new list, 23 checks**
 
 | Red are | when |
 |---|---|
+| each title without the step before it and the number of its order after it | nothing is taken off |
 | title, days, links that tell GitHub nothing | the title is another, a change has no day, a link tells where it comes from |
 | the newest six, in the order of the answer, and no commits | they are sorted by day · commits are among them |
 | the time over the list is that of the data | it is that of the answer |
 | empty, failed and foreign answers, each with its own words, and nothing of a foreign one | an empty one reads as "no changes" · nothing is said · a foreign one is told like none · it is shown |
-| the header names a release, and its link leads to the list | it names a change · it leads to the top of the page |
+| the version names a release, wherever it stands, and its link leads to the list | it names a change, or a version of old · it leads to the top of the page |
 | 390 px, reduced motion, nothing moves when the list comes | too small and too wide · something moves · no room is kept |
 | without a list the line stands beside the heading, at 390 px right below it | it stands at the top of the empty room |
 
-Gone with its subject: the counts in the header line and the archive of five · the seam between two ways of counting versions · the commits as a second tier · the scroll box with its cap · the texts of the changes with their marks for a cut · "rev 1" and "Checked … ago", whose place the time over the list has taken · the words "deployment issue" and the address in the notices · the comparison of the header with the newest change, which nothing could turn red: no change of the new list has the number of a release. `verify-releases` §7 holds the header against `handoffs/LOG.md`.
+`verify-nav` §3d asks its first half only while the old page stands, since -54: the version in the header leads to the list, the page scrolls there itself, and nothing takes the reader back. The row on the version holds that for the new page. Only the word "hash", which the router's own notes gave as the reason, is asked by nobody now.
+
+Gone with its subject: the counts in the header line and the archive of five · the seam between two ways of counting versions · the commits as a second tier · the scroll box with its cap · the texts of the changes with their marks for a cut · "rev 1" and "Checked … ago", whose place the time over the list has taken · the words "deployment issue" and the address in the notices · the comparison of the header with the newest change, which nothing could turn red: no change of the new list has the number of a release. `verify-releases` (its part 8) holds the header against `handoffs/LOG.md`.
 
 **`verify-site`, follows the new Mission page, 50 checks**
 
@@ -479,8 +512,11 @@ It answers `/api/feeds?src=codebase`, which no page asked before. Without the li
 - Broken on purpose: without the scene's script the still stays and the button shows the ring. Without the script of the lower part the page used to end in the site's error screen. Fixed, and in the gate: every word of the static page stays. Made narrow while it loads: nothing stands out.
 - `/about/sources`, with a made-up API: 1,760, 1,440 and 768 with the mouse, 390 by touch, classic, every section; indigo and phosphor at 1,440. The button goes on from number to number, a number itself can be pulled, the card, the light in the picture and the words for a screen reader follow. No side scrolling, nothing in the console.
 - `/about/sources` with CoinGecko silent, 1,760, 1,440 and 390. From the start: price, bitcoin and fee show a dash, their drops are dark, the card says "No good answer since you opened this page. A dash until one comes." After a good answer: the three numbers stay, each with STALE, and the card says since when and how old they are. The other nine do not change.
-- `/about/sources` after the repairs of the first review, again at 1,760, 1,440, 768 and 390, and at 1,280 by 1,024, where two labels had lain on each other: every number stands free. The line "The list did not come" and the like stand beside the heading.
+- `/about/sources` after the repairs of the first review, again at 1,760, 1,440, 768 and 390, and at 1,280 by 1,024, where two labels had lain on each other: every number stands free. The line that says why there is no list ("No answer from /api/releases.") stands beside the heading.
 - `/about/sources`, the table, 1,760, 1,440 and 390: dashes as long as nobody sees it, then all twelve times at once. The quick ones are new after seven seconds. Also after a long visit elsewhere, when the browser's own record of requests is full, no row stays empty.
+- `/about/sources` on the real answers: on 27 December, 01:46 UTC, the twelve addresses were read from the preview of this branch, whose server uses the live store, and the page was opened on them at 1,440, 1,760 and 390. All twelve numbers are those of the answers (3,836,781 blocks, 462 nodes and 184 on Tor, 52 of 240, v0.18.5.5, 1.2 cents …). It showed that real titles carry the numbers of our orders, which no made-up answer had. They are cut now.
+- `/about/sources` before the last change of the page went in, 1,760, 1,440 and 390 by touch, still and moving, also on a processor four times slower: the button pressed up to 84 times in the first two and a half seconds, while the answers came. Nothing ever called itself old. Then in through the command palette from `/about/terms`, and the nodes sent a fee list with nothing in it: with the second one the fee alone says STALE, the card and the voice say what broke and since when. With the next good list the mark goes, and "Good answers again from the Monero nodes." is read out.
+- `/about/sources` while our server says that monero.fail did not answer it, 1,440, 1,760 and 390: 431 and 178 stay with "STALE, 14 min old", the card and the list say since when, the other ten do not change.
 - `/about/terms#identity`, 1,760, 1,440 and 390: clause 2 stands at the top and open. At 390 the navigation scrolls away with the page, as on every page. Clauses 4, 9 and 10 have their new plain sentences, and clause 4 unfolds by mouse and by touch.
 - With Tab alone: button, the twelve numbers, the day of the ring, the table, `All of them`, the six changes, each with its outline and in view.
 - From the command palette: the page opens at its top with all twelve numbers. Back and forward work. `/about/sources#release-notes` at 390: the list stands at the top.
