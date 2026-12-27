@@ -11,7 +11,8 @@
 /* the empty part of the dock lies over the picture, on a phone over all of it */
 .p-simulators .stage .dock { pointer-events: none; }
 .p-simulators .stage .dock > * { pointer-events: auto; }
-.p-simulators .dock .m { text-transform: none; letter-spacing: .02em; }
+/* on a phone the one who looks at the wall stands behind these words, and the line round them is bright */
+.p-simulators .dock .m { padding: 4px 9px; border-radius: 7px; background: rgba(8, 8, 10, .74); text-transform: none; letter-spacing: .02em; }
 /* nothing answers to the pointer there */
 @media (scripting: none) { .p-simulators .dock .m::after { content: ", or take one from the list below"; } }
 
