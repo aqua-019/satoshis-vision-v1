@@ -10,7 +10,7 @@ import type { Scene, V3 } from "@/stage/types";
 const glsl = `
 void scene(float kind,float seed,float aux,inout vec3 p,vec3 q,inout vec3 c,inout float size,inout float dof){
   vec3 E=normalize(u_eye-p);
-  if(kind<.5){ float f=abs(dot(normalize(p),E)); c*=.16+1.5*pow(1.-f,2.6); }
+  if(kind<.5){ float f=abs(dot(normalize(p),E)); c*=.16+1.5*pow(max(0.,1.-f),2.6); }
   else if(kind<1.5){ float f=dot(normalize(vec3(p.x,.001,p.z)),E); c*=.25+.9*smoothstep(-.2,.7,f); }
   else c*=.6+.6*fract(seed*7.7);
 }`;

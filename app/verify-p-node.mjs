@@ -574,5 +574,28 @@ R.group('§7 · the words that were ruled');
   await page.context().close();
 }
 
+/* ══ §8 · what is read stays where it is ══════════════════════════════════
+ * verify-nav §3h asked the old page for this and still asks Updates. The browser sees to it, as long as nothing
+ * in the page takes itself out: a bar for a late feed, say, comes in above what somebody reads. */
+R.group('§8 · what is read stays where it is when something above it grows');
+for (const width of [390, 768, 1440]) {
+  const page = await open(A, { width, height: 844 });
+  await settled(page, WANT[0][1]);
+  const [by, grown] = await page.evaluate(async () => {
+    const main = document.querySelector('main.main'), box = innerWidth > 768 ? main : document.scrollingElement;
+    const frames = async () => { for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame); };
+    box.scrollTop = 1600;
+    await frames();
+    const read = document.elementFromPoint(innerWidth / 2, innerHeight / 2), was = read.getBoundingClientRect().top, high = box.scrollHeight;
+    const more = document.createElement('div');
+    more.style.cssText = 'flex: none; height: 120px';
+    main.prepend(more);
+    await frames();
+    return [Math.round(read.getBoundingClientRect().top - was), box.scrollHeight - high];
+  });
+  R.ok(Math.abs(by) <= 2 && grown >= 120, `${width} px: it moved by ${by} px when the page above it grew by ${grown}`);
+  await page.context().close();
+}
+
 await browser.close();
 process.exit(R.finish());
