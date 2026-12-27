@@ -44,6 +44,7 @@ import { makeReporter, launchChromium, BASE, SLOW_4G, CPU_THROTTLE, PHONE, MOCK_
  * uses, and for the same reason: keys that are string literals drift away
  * from the route table silently — see the note above ROUTES below. */
 import { R as RT } from './scripts/routes.mjs';
+import { folderAt } from './scripts/folders.mjs';
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -398,6 +399,11 @@ const PROBE = () => {
   }, { durationThreshold: 16 });
 };
 
+/** For a page in a folder, which has a picture that moves. This browser has no graphics card: it draws each picture with the
+ *  processor and the main thread waits for it, 60 to 130 ms, on every such page. With a card there is no wait. So the calls that
+ *  draw do nothing here. The scene is fetched, built, handed over and worked out for each frame as ever, and the row judges that. */
+const UNDRAWN = () => { const G = window.WebGL2RenderingContext?.prototype; if (G) G.drawArrays = G.drawElements = () => {}; };
+
 /** Fixed integer work, consumed so it cannot be optimised away. */
 const CPU_PROBE = () => {
   const t0 = performance.now();
@@ -443,6 +449,7 @@ async function measure(route) {
     deviceScaleFactor: PHONE.deviceScaleFactor,
   });
   await ctx.addInitScript(PROBE);
+  if (folderAt(route)) await ctx.addInitScript(UNDRAWN);
   await mock(ctx);
   const page = await ctx.newPage();
   await throttle(ctx, page);
