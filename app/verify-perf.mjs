@@ -116,8 +116,7 @@ else bad(`getDeviceTier() declared ${tierDecls}× — must be exactly 1 (one sou
  * positive the predicate itself manufactured. Three layers, and the middle one
  * is invisible until you look: a membership test standing in for a gating test,
  * an allowlist entry standing in for a comment-stripping step, and a comment
- * describing deleted code being counted as code. stripComments is
- * verify-memshell.mjs's, which exists for exactly this reason.
+ * describing deleted code being counted as code.
  *
  * WHAT THIS IS AND IS NOT. Even with comments gone it is a text-proximity test:
  * "this file calls setInterval and also names a gating mechanism". It cannot
@@ -157,8 +156,8 @@ const GATE_REFS = /onPageActiveChange|isPageActive|usePageActive|document\.visib
  *
  * It is kept as structure — a file whose gating genuinely cannot be spotted by
  * GATE_REFS belongs here with a one-line reason — but measurement emptied it.
- * All four real timer files (useNodePopulation, ArtBackground, useFreshClock,
- * live-detail) name a mechanism and pass on their own merits, so listing any of
+ * Every real timer file (useNodePopulation, ArtBackground, useFreshClock)
+ * names a mechanism and passes on its own merits, so listing any of
  * them would exempt a file by MEMBERSHIP that the gating test already covers,
  * which is the defect this rewrite exists to remove. The third historical
  * entry, src/data/xmrirish-feed.ts, is no longer evaluated at all once comments
@@ -228,31 +227,21 @@ const PROBE = `
 
 /* ── THE COLD-BOOT BYPASS, AND THE ONE PLACE IT MUST NOT BE INSTALLED ─────
  *
- * ColdBoot mounts on `/` AND NOWHERE ELSE (coldboot/gate.ts:124 —
- * `return pathname === R.HOME`). That single fact is the entire reason §3 read
- * 181 rAF on `/` and 0 on the other two routes: the other two never had the
- * loop. It is NOT that the app has a discipline the Home route missed.
+ * The boot runs at `/` AND NOWHERE ELSE (landing/boot/gate.ts). Every section
+ * here but one has a ROUTE as its subject, and while the boot runs the page is
+ * dimmed under it, so those measurements would describe the boot — exactly what
+ * verify-coldboot-live's audit exists to prevent. Those get `bypass: true`.
  *
- * Every other section here has a ROUTE as its subject, so the splash sitting
- * `position:fixed; inset:0` over it would make those measurements describe the
- * splash — exactly what verify-coldboot-live's audit exists to prevent. Those
- * get `bypass: true`.
- *
- * §3's `/` case is the one genuine exception in this repo: its subject IS the
- * splash. Installing the bypass there sets `__XMR_COLDBOOT__ = 'off'`,
- * `coldBootWillRender()` returns false, ColdBoot never mounts, and its two rAF
- * loops never start — so the assertion would report 0 frames whether or not the
- * fix works. **It would also fake this PR's own break test**: reverting
- * ColdBoot.tsx under the bypass gives 0 → 0, which reads as "fix confirmed".
- * The measured 179 → 0 is only meaningful without it.
+ * §3's `/` case is the exception: its subject IS the boot. With the bypass the
+ * boot's loop never starts, so the assertion would report 0 frames whether or
+ * not the loop stops while the page is hidden.
  *
  * A count of 0 has the same three readings verify-coldboot-live's docblock
- * names for an absence — the bypass worked, the selector died, or the splash
- * never rendered — and cannot tell them apart from the inside. So §3's `/` case
+ * names for an absence — the bypass worked, the selector died, or the boot
+ * never ran — and cannot tell them apart from the inside. So §3's `/` case
  * carries the symmetric POSITIVE CONTROL: it asserts `[data-coldboot]` is
- * PRESENT before counting frames. That turns "no bypass here" from an omission
- * into an assertion, and if ColdBoot ever stops mounting on `/` this goes red
- * instead of quietly reporting a vacuous zero. */
+ * PRESENT before counting frames. If the boot ever stops running at `/` this
+ * goes red instead of quietly reporting a vacuous zero. */
 async function open(path, opts = {}) {
   const { bypass = true, ...ctxOpts } = opts;
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, ...ctxOpts });
@@ -401,7 +390,7 @@ for (const [tier, want] of Object.entries(EXPECT)) {
 
 /* ── 3. background-tab quiescence ────────────────────────────────────── */
 for (const route of ['/', '/live/mempool', '/live/markets']) {
-  // NO BYPASS — see the note above `open()`. The splash is the subject at `/`,
+  // NO BYPASS — see the note above `open()`. The boot is the subject at `/`,
   // and bypassing it here would make this section report 0 frames for a page
   // with no loop in it.
   const { ctx, page } = await open(route, { bypass: false });
@@ -411,13 +400,13 @@ for (const route of ['/', '/live/mempool', '/live/markets']) {
   if (at !== path0(route)) bad(`${route}: landed on ${at} — quiescence below measures the wrong page`);
 
   // POSITIVE CONTROL, `/` only. A rAF count of 0 cannot distinguish "the loop
-  // stopped itself" from "there was no loop": ColdBoot mounts only on Home, so
+  // stopped itself" from "there was no loop": the boot runs only on Home, so
   // this is the one route where something must be running to begin with.
   if (route === '/') {
-    const splash = await page.evaluate(() => !!document.querySelector('[data-coldboot]'));
-    if (splash) ok('/ renders the cold-boot splash — the rAF count below has a subject');
-    else bad('/ did not render the cold-boot splash: ColdBoot mounts only on Home ' +
-             '(coldboot/gate.ts:124), so a 0-frame result below would be vacuous. ' +
+    const boots = await page.evaluate(() => !!document.querySelector('[data-coldboot]'));
+    if (boots) ok('/ runs its boot — the rAF count below has a subject');
+    else bad('/ did not run its boot (landing/boot/gate.ts), ' +
+             'so a 0-frame result below would be vacuous. ' +
              'Did something install the cold-boot bypass on this context?');
   }
   await page.evaluate(() => {
@@ -512,17 +501,22 @@ const ROUTES = ['/', '/live/mempool', '/live/markets', '/live/network', '/monero
 /* ── 7. timer census ─────────────────────────────────────────────────── */
 {
   const { ctx, page } = await open('/');
-  await page.goto(base + '/live/mempool?v=constellation&tier=high', { waitUntil: 'load' });
+  // The mempool page is the subject because it polls the most. The claim is the
+  // app's, not a page's — "before v6.0.8 the app armed 21 useTick intervals plus
+  // the polls" — so the ceiling has outlived three pages at this address.
+  await page.goto(base + '/live/mempool?tier=high', { waitUntil: 'load' });
   await page.waitForTimeout(2000);
   const at7 = await page.evaluate(() => location.pathname + location.search);
-  if (at7 !== '/live/mempool?v=constellation&tier=high') {
-    bad(`interval census landed on ${at7} — the ?v= may not have survived, so the subject is not constellation`);
+  if (at7 !== '/live/mempool?tier=high') {
+    bad(`interval census landed on ${at7}, not /live/mempool?tier=high — the subject is not the mempool page`);
   }
+  const mounted7 = await page.evaluate(() => !!document.querySelector('[data-mm-root]'));
+  if (!mounted7) bad('interval census: the mempool page never mounted, so the count below measured something else');
   const live = await page.evaluate(() => window.__g.intervals);
   // The 2.5s chain poll + at most a couple of genuine clocks. Before v6.0.8
   // the app armed 21 useTick intervals plus the polls.
-  if (live <= 4) ok(`/live/mempool?v=constellation holds ${live} live intervals`);
-  else bad(`/live/mempool?v=constellation holds ${live} live intervals — expected ≤4`);
+  if (live <= 4) ok(`/live/mempool holds ${live} live intervals`);
+  else bad(`/live/mempool holds ${live} live intervals — expected ≤4`);
   await ctx.close();
 }
 

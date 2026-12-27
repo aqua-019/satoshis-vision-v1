@@ -36,7 +36,7 @@
  *
  * ─── WHERE THE TEXT COMES FROM ──────────────────────────────────────────────
  * `#page-title` — the single <h1> D0744 guarantees on every route (nine pages
- * via PageHeader, HomePage and the education Journey inline, and an .sr-only
+ * via PageHeader, Home and the education Journey inline, and an .sr-only
  * one on the four pages that legitimately render no visible heading). Reading
  * the DOM rather than keeping a route→label table here is deliberate: this
  * repo already carries FOUR hand-maintained copies of the route list
@@ -56,8 +56,8 @@
  * NODE and its TEXT and rejecting a match on both is what makes the read
  * mean "the new page's heading":
  *   · different node          → a route whose component subtree remounted
- *   · same node, changed text → /mempool's own `?v=` switch, where
- *                               MempoolPage stays mounted and only its
+ *   · same node, changed text → /learn/sim's own `?p=` switch, where
+ *                               SimulatePage stays mounted and only its
  *                               .sr-only heading's text changes
  *   · same node, same text    → the old page, still there. Keep waiting.
  * If the budget runs out (a chunk that genuinely failed to load), the
@@ -67,6 +67,7 @@
 
 import * as React from "react";
 import { useLocation } from "react-router-dom";
+import { pageOf } from "./shell";
 
 /** ~0.5s at 60fps. Long enough for a lazy chunk that is already in the HTTP
  *  cache, short enough that a failed chunk still gets announced promptly. */
@@ -80,7 +81,7 @@ function pathLabel(pathname: string): string {
 }
 
 export function RouteAnnouncer(): React.ReactElement {
-  const location = useLocation();
+  const location = pageOf(useLocation());
   const [msg, setMsg] = React.useState("");
   const firstRef = React.useRef(true);
   /** The heading this component last read — node identity AND text. See the
@@ -128,8 +129,8 @@ export function RouteAnnouncer(): React.ReactElement {
       cancelled = true;
       if (raf) cancelAnimationFrame(raf);
     };
-    // `search` is in the dep list on purpose: /mempool?v=terminal and
-    // /simulate?p=jamtis are different content on the same pathname, and both
+    // `search` is in the dep list on purpose: /learn/sim?p=stealth and
+    // /learn/sim?p=jamtis are different content on the same pathname, and both
     // are PUSHed history entries (routes/useUrlState.ts's policy block).
   }, [location.pathname, location.search]);
 

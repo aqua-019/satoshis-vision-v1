@@ -12,7 +12,7 @@
  *   §4 row shape (all 301, no /api/ source, no route shadow, 1 www->apex host rule, explicit rewrites / no catch-all)
  *   §5 tally (18 path redirects matched / 0 drift + 1 www host redirect)
  *   §6 security.txt static RFC 9116 audit (+ planted fail-side controls)
- *   §7 live HTTP wire verification against serve-dist (404, 27 prerendered 200s, tx & tab-alias 200s,
+ *   §7 live HTTP wire verification against serve-dist (404, 28 prerendered 200s, tx & tab-alias 200s,
  *      18 path 301s, www->apex host 301, security.txt 200 text/plain)
  */
 
@@ -42,7 +42,7 @@ try {
   R.ok(REDIRECTS !== null,
     'scripts/routes.mjs exports REDIRECTS (the canonical map)',
     'export a REDIRECTS array of { from, to } — App.tsx and this gate both read it');
-  R.ok(ROUTES.length === 17, `scripts/routes.mjs exports ${ROUTES.length} ROUTES (expected 17)`);
+  R.ok(ROUTES.length === 18, `scripts/routes.mjs exports ${ROUTES.length} ROUTES (expected 18)`);
 } catch (e) {
   R.ok(false, `scripts/routes.mjs failed to import: ${e.message}`);
 }
@@ -128,8 +128,8 @@ if (!ALL_JSON_REDIRECTS || ALL_JSON_REDIRECTS.length === 0) {
   const rewrites = JSON_REWRITES || [];
   const catchAll = rewrites.find((r) => r.source === '/((?!api/).*)' || r.source === '/(.*)');
   R.ok(!catchAll, 'vercel.json has no SPA catch-all rewrite (X8 real 404s)');
-  R.ok(rewrites.some((r) => r.source === '/live/mempool/tx/:txid' && r.destination === '/index.html'),
-    'vercel.json declares explicit /live/mempool/tx/:txid -> /index.html rewrite');
+  R.ok(rewrites.some((r) => r.source === '/live/mempool/tx/:txid' && r.destination === '/live/mempool/index.html'),
+    'vercel.json declares explicit /live/mempool/tx/:txid -> /live/mempool/index.html rewrite');
   R.ok(rewrites.some((r) => r.source === '/api/xmr/:path*' && r.destination === '/api/xmr?_p=:path*'),
     'vercel.json preserves /api/xmr/:path* rewrite');
   R.ok(rewrites.some((r) => r.source === '/learn/journey' && r.destination === '/learn/index.html') &&
@@ -243,7 +243,7 @@ if (!serverUp) {
       `serve-dist not running at ${BASE} during offline pass — enforced against serve-dist in verify:e2e via --live`);
   }
 } else {
-  R.group('§7 · live HTTP wire checks against serve-dist (X8: 404, 27 routes 200, tx 200, 18+1 301s, security.txt)');
+  R.group('§7 · live HTTP wire checks against serve-dist (X8: 404, 28 routes 200, tx 200, 18+1 301s, security.txt)');
 
   // 7a · Unknown paths -> real HTTP 404 with prerendered NotFoundPage (data-route-404, no data-prerender)
   for (const badPath of ['/does-not-exist', '/pro', '/learn/nonexistent-tab', '/monero/nonexistent-tab']) {
@@ -254,29 +254,30 @@ if (!serverUp) {
       `404 wire: ${badPath} -> HTTP ${res.status}, data-route-404=${has404Marker}, no data-prerender=${!hasPrerenderAttr}`);
   }
 
-  // 7b · All 27 prerendered routes -> HTTP 200 with exact data-prerender
-  const regMod = await import(pathToFileURL(join(APP, 'src', 'nav', 'registries.mjs')).href);
-  const all27 = [
+  // 7b · All 28 prerendered routes -> HTTP 200 with exact data-prerender
+  const { MONERO_TABS } = await import('./src/pages/monero/tabs.ts');
+  const { EDU_TABS } = await import('./src/pages/_education/tabs.ts');
+  const all28 = [
     ...ROUTES,
-    ...regMod.MONERO_TABS.filter((t) => t.id !== 'overview').map((t) => `/monero/${t.id}`),
-    ...regMod.EDU_TABS.filter((t) => t.id !== 'journey').map((t) => `/learn/${t.id}`),
+    ...MONERO_TABS.filter((t) => t.id !== 'overview').map((t) => `/monero/${t.id}`),
+    ...EDU_TABS.filter((t) => t.id !== 'journey').map((t) => `/learn/${t.id}`),
   ];
   const bad200 = [];
-  for (const r of all27) {
+  for (const r of all28) {
     const res = await wireGet(r);
     if (res.status !== 200 || !res.body.includes(`data-prerender="${r}"`)) {
       bad200.push(`${r} (HTTP ${res.status})`);
     }
   }
-  R.ok(all27.length === 27 && bad200.length === 0,
-    `all ${all27.length} prerendered routes return HTTP 200 with matching data-prerender`,
+  R.ok(all28.length === 28 && bad200.length === 0,
+    `all ${all28.length} prerendered routes return HTTP 200 with matching data-prerender`,
     bad200.join(', '));
 
   // 7c · Dynamic tx rewrite + default-tab alias rewrites -> HTTP 200
   const txPath = `/live/mempool/tx/${'a'.repeat(64)}`;
   const txRes = await wireGet(txPath);
-  R.ok(txRes.status === 200 && txRes.body.includes('<div id="root"'),
-    `dynamic tx route ${txPath} -> HTTP ${txRes.status} with app shell`);
+  R.ok(txRes.status === 200 && txRes.body.includes('data-prerender="/live/mempool"') && txRes.body === (await wireGet('/live/mempool')).body,
+    `dynamic tx route ${txPath} -> HTTP ${txRes.status} with the mempool page's own static HTML, byte for byte`);
   for (const alias of ['/learn/journey', '/monero/overview']) {
     const aRes = await wireGet(alias);
     R.ok(aRes.status === 200 && aRes.body.includes('<div id="root"'),

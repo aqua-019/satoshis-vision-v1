@@ -3,6 +3,9 @@ import react from "@vitejs/plugin-react";
 import { fileURLToPath } from "node:url";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
+import { HOME, PAGES } from "./src/nav/ia";
+import { doorFacts } from "./scripts/door-facts";
+import { PLACES } from "./scripts/folders.mjs";
 
 /**
  * bundleGraph — emits the chunk import graph for verify-bundle.mjs. v6.1.5.
@@ -17,13 +20,8 @@ import { dirname, join, relative } from "node:path";
  * to `generateBundle` for convenience; that hook CAN mutate the bundle, and the
  * guarantee dies silently.
  *
- * That check compares dist/assets/ only, and deliberately so: `npm run build`
- * is NOT reproducible for the 11 prerendered index.html files. Footer.tsx
- * renders a live UTC clock, and scripts/prerender.mjs bakes the build machine's
- * wall clock into every route — two consecutive builds of identical source
- * measured `UTC 13:32:51` and `UTC 13:33:29`. Pre-existing, unrelated to this
- * plugin, and recorded in PERF-BASELINE.md as a finding. Assets are the only
- * output Rollup emits, so they are the only output this plugin could affect.
+ * That check compares dist/assets/ only: assets are the only output Rollup
+ * emits, so they are the only output this plugin could affect.
  *
  * WHY IT RECORDS NO SIZES
  * verify-bundle.mjs stats and gzips the files from disk instead. That measures
@@ -69,6 +67,11 @@ function bundleGraph(): Plugin {
           imports: [...c.imports],
           dynamicImports: [...c.dynamicImports],
           moduleCount: Object.keys(c.modules).length,
+          // Which files it is made of, because the chunk of a page in a folder often has no facade:
+          // Rollup drops it when the scene or the engine takes something out of the same chunk.
+          modules: Object.keys(c.modules).map((id) => relative(appDir, id).replace(/\\/g, "/")),
+          // Its stylesheets, for prerender.mjs, too.
+          css: Array.from(c.viteMetadata?.importedCss ?? []),
         }))
         .sort((a, b) => a.fileName.localeCompare(b.fileName));
 
@@ -81,10 +84,16 @@ function bundleGraph(): Plugin {
       mkdirSync(dirname(out), { recursive: true });
       writeFileSync(
         out,
-        JSON.stringify({ schema: 1, builtAt: new Date().toISOString(), chunks, assets }, null, 2),
+        JSON.stringify({ schema: 2, builtAt: new Date().toISOString(), chunks, assets }, null, 2),
       );
     },
   };
+}
+
+/** The links on index.html's fallback screen. HTML cannot import the list of pages, so the build writes them in. */
+function fallbackPages(): Plugin {
+  const links = [HOME, ...PAGES].map(({ l, p }) => `<li><a class="shell__a" href="${p}">${l}</a></li>`).join("");
+  return { name: "xmri-fallback-pages", transformIndexHtml: (html) => html.replace("<!-- pages -->", links) };
 }
 
 // Static-export friendly Vite config.
@@ -95,7 +104,13 @@ function bundleGraph(): Plugin {
 //
 // Override `base` to a sub-path if you embed the build under /v5/ etc.
 export default defineConfig({
-  plugins: [react(), bundleGraph()],
+  plugins: [react(), bundleGraph(), fallbackPages()],
+  define: {
+    // which page in a folder stands at which address, for src/v7/folders.ts
+    __V7_AT__: JSON.stringify(PLACES),
+    // What Home says of the upgrade before the site's server has answered. The Updates page loads the file itself.
+    ...doorFacts,
+  },
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   base: process.env.VITE_BASE ?? "/",
   build: {
@@ -104,7 +119,11 @@ export default defineConfig({
     rollupOptions: {
       output: {
         // Stable chunk names so Tor users get long-tail HTTP cache hits.
-        chunkFileNames: "assets/[name]-[hash:8].js",
+        // Every page in a folder is a page.tsx with a scene.ts, so theirs begin with the folder's name.
+        chunkFileNames: (c) => {
+          const [, id] = c.moduleIds.map((m) => m.match(/\/src\/v7\/(\w+)\/(\w+)\.tsx?$/)).find((m) => m?.[2] === c.name) ?? [];
+          return `assets/${id ? id + "-" : ""}[name]-[hash:8].js`;
+        },
         entryFileNames: "assets/[name]-[hash:8].js",
         assetFileNames: "assets/[name]-[hash:8][extname]",
         // Pin the framework into its own chunk. This serves the same goal as
@@ -112,11 +131,19 @@ export default defineConfig({
         // bump (rarely), app code changes on every deploy (often). Split, a
         // returning Tor visitor re-downloads only what actually moved instead
         // of the framework riding along on every app-code hash change.
+        // The facts of the Updates page stand apart from its code for the same
+        // reason: one changes without the other. Only that page loads them.
         manualChunks: {
           vendor: ["react", "react-dom", "react-router-dom"],
+          "updates-facts": ["@/updates/snapshot/updates.json"],
         },
       },
     },
+  },
+  // The Tree's worker fetches the tree's geometry only where a tree is drawn. Such an import inside a worker takes a module.
+  worker: {
+    format: "es",
+    rollupOptions: { output: { entryFileNames: "assets/[name]-[hash:8].js", chunkFileNames: "assets/[name]-[hash:8].js" } },
   },
   // Dev-only proxy: forward /api and /ws to a live v4 origin so `npm run dev`
   // exercises the real endpoints SAME-ORIGIN (no CORS, no browser→third-party).

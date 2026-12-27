@@ -116,7 +116,7 @@ export function ScannerWall({ t, viewTag, onCounter, frozen = false }: { t: numb
               {viewTag && candidate && !matched ? (
                 <div style={{
                   position: "absolute", inset: 1, display: "grid", placeItems: "center",
-                  fontFamily: "var(--f-mono)", fontSize: "var(--fs-label)", color: "var(--ink-60)",
+                  fontFamily: "var(--f-mono)", fontSize: "var(--fs-label)", color: "#ffd9a0",
                 }}>?</div>
               ) : null}
             </div>
@@ -138,7 +138,7 @@ export function ScannerWall({ t, viewTag, onCounter, frozen = false }: { t: numb
       ) : null}
 
       {/* count display */}
-      <div style={{ marginTop: 12, display: "flex", justifyContent: "space-between", fontFamily: "var(--f-mono)", fontSize: "var(--fs-mono)", color: "var(--ink-60)" }}>
+      <div style={{ marginTop: 12, display: "flex", justifyContent: "space-between", gap: 8, fontFamily: "var(--f-mono)", fontSize: "var(--fs-mono)", letterSpacing: "-0.025em", color: "var(--ink-60)" }}>
         <span>Scanned <span className="acc">{counter}/{TOTAL}</span> outputs</span>
         <span className={viewTag ? "acc" : ""}>{viewTag ? "Full ECDH on ~4 candidates" : "Full ECDH on all 256"}</span>
       </div>
@@ -154,7 +154,7 @@ export function ViewTagsView({ data, bg }: ViewProps) {
   // animation that runs 3× slower on a phone teaches the wrong thing.
   // useAnimationClock/useAnimationSeconds do NOT check reduced motion the way
   // useTick freezes itself — the call site must gate them (see the note in
-  // design/useReducedMotion.ts, and constellation.tsx:68 for the correct shape).
+  // design/useReducedMotion.ts; the two lines below are the correct shape).
   // This one didn't, so the scanner race kept running for every visitor with
   // reduced motion set: the one surface in this file that is pure movement.
   const reduced = useReducedMotion();
@@ -179,14 +179,14 @@ export function ViewTagsView({ data, bg }: ViewProps) {
       bg={bg}
       stage={
         <>
-          <div style={{ position: "absolute", top: 0, right: 0, fontFamily: "var(--f-mono)", fontSize: "var(--fs-label)", color: "var(--ink-40)", letterSpacing: "0.18em" }}>
+          <div className="proto-fig">
             FIG. 03 · LIGHTHOUSE-IN-FOG · SCAN RACE
           </div>
 
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 24 }}>
             {/* LEFT — pre-2022, no view tags */}
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 4 }}>
                 <div className="kicker" style={{ color: "var(--ink-60)" }}>WITHOUT VIEW TAGS · pre-2022</div>
                 <div style={{ fontFamily: "var(--f-mono)", fontSize: "var(--fs-mono)", color: "var(--ink-100)" }}>~256 ms/block</div>
               </div>
@@ -195,7 +195,7 @@ export function ViewTagsView({ data, bg }: ViewProps) {
 
             {/* RIGHT — view tags */}
             <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 4 }}>
                 <div className="kicker" style={{ color: "var(--tk-accent)", textShadow: "var(--glow-1)" }}>WITH VIEW TAGS · v15+</div>
                 <div style={{ fontFamily: "var(--f-mono)", fontSize: "var(--fs-mono)", color: "var(--tk-accent)", textShadow: "var(--glow-1)" }}>~1 ms/block</div>
               </div>

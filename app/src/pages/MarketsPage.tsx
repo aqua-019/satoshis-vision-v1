@@ -25,7 +25,7 @@
 import * as React from "react";
 import { PageShell, PageHeader } from "@/layout/PageShell";
 import { useMoneroLive } from "@/data/DataContext";
-import { Stat, PanelFrame, Crumbs, Provenance, NodeProvenance, DataLegend } from "@/design/primitives";
+import { Stat, PanelFrame, Provenance, NodeProvenance, DataLegend } from "@/design/primitives";
 import { ProvNote, type ProvFreshness } from "@/design/provenance";
 import {
   useMarketHistory,
@@ -47,7 +47,6 @@ import { useUrlState } from "@/routes/useUrlState";
 import { Swap, SkeletonBox, SkeletonRows } from "@/design/Skeleton";
 import { PanelBoundary } from "@/design/PanelBoundary";
 import { usePendingDelay } from "@/design/usePendingDelay";
-import { R } from "../../scripts/routes.mjs";
 
 /** Hoisted so useUrlState's setter identity is stable across renders. The
  *  order here is RANGE_DAYS' own key order, which is also the button order. */
@@ -195,7 +194,7 @@ const CANDLE_CHART_HEIGHT = 320;
  *  (the table's `--mk-cols` / row `gridTemplateColumns`) and its SkeletonRows
  *  placeholder — so a skeleton row can never drift out of alignment with the
  *  columns it is standing in for. */
-const TICKER_COLS = "130px 1fr 80px 70px";
+const TICKER_COLS = "172px 1fr 80px 70px";
 const LIQUIDITY_COLS = "minmax(90px, 120px) 1fr minmax(70px, 90px) minmax(64px, 80px)";
 
 /** Minimum height for an N-row skeleton reservation, matching SkeletonRows'
@@ -376,7 +375,7 @@ export function MarketsPage() {
      the brush strip's own flags worth looking for. `unplaceable` is the
      separate case: events inside the window whose date is an interval too wide
      to carry a position (a bare "2026"), reported rather than smeared across
-     the plot. */
+     the plot, and the one that has no date at all. */
   const flagNote = React.useMemo(() => {
     const bits: string[] = [];
     if (flags.inView) bits.push(`${flags.inView} in view`);
@@ -484,10 +483,9 @@ export function MarketsPage() {
 
   return (
     <PageShell width="standard">
-      <Crumbs path={R.LIVE_MARKETS} status={<NodeProvenance source="coingecko" keys={["market"]} status={data.status} />} />
       <DataLegend sources={["coingecko"]} />
       <PageHeader
-        kicker="Markets · price, volume, liquidity"
+        kicker={<>Markets · price, volume, liquidity <NodeProvenance source="coingecko" keys={["market"]} status={data.status} bare /></>}
         title='Markets — <em style="color:var(--tk-accent);text-shadow:var(--glow-1);font-style:normal">where XMR trades</em>.'
         sub="Spot price, peer-group performance, real per-exchange volume and spreads. Delistings tracked separately."
         right={
@@ -599,7 +597,7 @@ export function MarketsPage() {
         right={
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             {chartedPeerSymbols ? (
-              <span className="mono dim" style={{ fontSize: "var(--fs-label)", maxWidth: 260, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={chartedPeerSymbols}>
+              <span className="mono dim" style={{ fontSize: "var(--fs-label)", maxWidth: 340, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }} title={chartedPeerSymbols}>
                 {chartedPeerSymbols}
               </span>
             ) : null}
@@ -658,7 +656,7 @@ export function MarketsPage() {
                   <div className="mk-row" key={t.venue + t.pair + i}>
                     <span className="mk-cell" style={{ color: "var(--ink-100)" }}>
                       <span className="mk-lbl">Venue</span>
-                      <span>{t.venue}{t.anomalous ? <span className="dim" style={{ fontSize: "var(--fs-label)", marginLeft: 4 }}>·FLAGGED</span> : ""}</span>
+                      <span>{t.venue}{t.anomalous ? <><wbr /><span className="dim" style={{ fontSize: "var(--fs-label)", marginLeft: 4 }}>·FLAGGED</span></> : ""}</span>
                     </span>
                     <span className="mk-cell dim"><span className="mk-lbl">Pair</span><span>{t.pair}</span></span>
                     <span className="mk-cell" style={{ textAlign: "right", color: "var(--ink-80)" }}>
@@ -674,11 +672,11 @@ export function MarketsPage() {
                 <div className="mk-row" key={e.name}>
                   <span className="mk-cell" style={{ color: "var(--r-50)" }}>
                     <span className="mk-lbl">Venue</span>
-                    <span>{e.name}<span className="dim" style={{ fontSize: "var(--fs-label)", marginLeft: 4 }}>·DELISTED</span></span>
+                    <span>{e.name}<wbr /><span className="dim" style={{ fontSize: "var(--fs-label)", marginLeft: 4 }}>·DELISTED</span></span>
                   </span>
                   <span className="mk-cell dim"><span className="mk-lbl">Pair</span><span>{e.note}</span></span>
-                  <span className="mk-cell" style={{ textAlign: "right", color: "var(--ink-20)" }}><span className="mk-lbl">24h $</span><span>—</span></span>
-                  <span className="mk-cell" style={{ textAlign: "right", color: "var(--ink-20)" }}><span className="mk-lbl">Spread</span><span>—</span></span>
+                  <span className="mk-cell" style={{ textAlign: "right", color: "var(--ink-40)" }}><span className="mk-lbl">24h $</span><span>—</span></span>
+                  <span className="mk-cell" style={{ textAlign: "right", color: "var(--ink-40)" }}><span className="mk-lbl">Spread</span><span>—</span></span>
                 </div>
               ))}
             </div>

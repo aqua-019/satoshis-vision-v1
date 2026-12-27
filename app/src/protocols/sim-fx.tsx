@@ -124,6 +124,15 @@ export function useMouseParallax(ref: React.RefObject<HTMLElement | null>, stren
 }
 
 
+/* ── PlateDef · a plate of the stage's own ground behind a text ─── */
+/** What drifts or sweeps past behind a text then does not take its contrast. */
+export const PlateDef = ({ id }: { id: string }) => (
+  <filter id={id} x="-1%" y="-15%" width="102%" height="130%" colorInterpolationFilters="sRGB">
+    <feFlood style={{ floodColor: "var(--surface-ground)" }} floodOpacity="0.94" result="plate" />
+    <feMerge><feMergeNode in="plate" /><feMergeNode in="SourceGraphic" /></feMerge>
+  </filter>
+);
+
 /* ── SvgDefs · reusable filters/gradients ─────────────────── */
 export function SvgDefs({ id = "fx" }: any) {
   return (
@@ -156,6 +165,7 @@ export function SvgDefs({ id = "fx" }: any) {
       </filter>
       {/* depth-of-field — distant blur */}
       <filter id={id + "-dof-far"}><feGaussianBlur stdDeviation="1.4" /></filter>
+      <PlateDef id={id + "-plate"} />
 
       {/* gradients */}
       <radialGradient id={id + "-flame-core"}>

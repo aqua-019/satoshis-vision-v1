@@ -1,0 +1,70 @@
+@layer frame, page;
+
+@layer page {
+.p-origin { --hue: #7FE3D0; --hue2: #D3FFF4; }
+/* half way between its widest line, 3em, and the first that must not be, 4.6em: so it breaks in the same places whichever font is showing */
+.p-origin h1.t { position: relative; margin-top: 24px; max-width: 3.8em; }
+.p-origin .lede { margin-top: 18px; max-width: 18.55em; }
+/* in many windows the light of the picture lies behind these lines. Over this ground they stand at 4.5 to 1 and more on any picture, be it white. The title stays in front of it */
+.p-origin :is(.lede, .dock noscript) { --under: rgba(5, 5, 6, .74); background: var(--under); box-shadow: 0 0 16px 16px var(--under); }
+.p-origin .told { margin: 4px 0 6px; font-size: 14px; line-height: 1.5; color: var(--mut); }
+.p-origin .above { left: 39%; top: 60px; width: 230px; --pin: #D9F1FF; }
+.p-origin .below { right: 28px; bottom: 104px; width: 262px; --pin: #5FB6F2; }
+.p-origin .boat { right: 28px; top: 54px; width: 262px; --pin: #FFB45E; }
+.p-origin .chip { height: 20px; padding: 0 7px; vertical-align: 2px; }
+
+/* the page's end, until the shell has the card for the next page there */
+.p-origin .wrap { padding-bottom: 72px; }
+.p-origin .two2 { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.35fr); gap: 64px; align-items: center; }
+.p-origin .lead { margin: 14px 0 0; max-width: 46ch; }
+.p-origin .lead + .src { margin-top: 14px; }
+
+.p-origin .days { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 11px; }
+.p-origin .days time { display: block; font: 500 17px/1.2 var(--sans); color: var(--low); }
+.p-origin .days li:has(p) time { color: var(--tx); }
+.p-origin .day { position: relative; margin: 16px 0 14px; aspect-ratio: 206.4 / 159; }
+.p-origin .day canvas { position: absolute; inset: 0; }
+/* until its canvas is there, and without scripts, a day shows its grains plain */
+.p-origin .day:empty { --dot: radial-gradient(circle closest-side, #000 81%, transparent 90%) 0 0 / 4.1667% 6.6667%; opacity: .5; background: #7FE3D0; -webkit-mask: var(--dot); mask: var(--dot); }
+.p-origin .days li:last-child .day:empty { background: linear-gradient(#7FE3D0 13.33%, #FFB45E 0); }
+.p-origin .days p { font-size: 15.5px; line-height: 1.36; color: var(--mut); }
+
+.p-origin .seven { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; }
+.p-origin .seven li { position: relative; padding: 112px 12px 22px; text-align: center; border-radius: 14px; background: radial-gradient(70% 60% at 50% 30%, rgba(255, 160, 70, .20), transparent 70%), var(--sf); box-shadow: inset 0 0 0 1px var(--line); }
+.p-origin .seven i { position: absolute; left: 50%; top: 50px; width: 15px; height: 21px; margin-left: -7px; border-radius: 50%; background: #FFE0B0; box-shadow: 0 0 12px 3px #FFB45E, 0 0 44px 14px rgba(255, 150, 60, .55); }
+.p-origin .seven i::before { content: ""; position: absolute; left: 50%; bottom: 100%; height: 50px; width: 1px; background: linear-gradient(transparent, rgba(255, 200, 140, .7)); }
+.p-origin .seven b { display: block; font: italic 500 23px/1.1 var(--voice); overflow-wrap: anywhere; }
+.p-origin .seven p { font-size: 14px; color: var(--low); margin-top: 4px; line-height: 1.4; }
+
+.p-origin .agst { list-style: none; margin: 0; padding: 0; }
+.p-origin .agst li { padding: 18px 0 19px; border-top: 1px solid var(--line); }
+.p-origin .agst li:last-child { border-bottom: 1px solid var(--line); }
+.p-origin .agst b { font: italic 500 27px/1.1 var(--voice); }
+.p-origin .agst p { color: var(--mut); margin-top: 5px; max-width: 62ch; }
+.p-origin .agst .src { color: var(--low); margin-top: 8px; }
+
+.p-origin .ups { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(11, minmax(0, 1fr)); border-top: 1px solid var(--line); }
+.p-origin .ups li { position: relative; padding: 16px 12px 0 0; }
+.p-origin .ups li::before { content: ""; position: absolute; left: 0; top: -4px; width: 7px; height: 7px; border-radius: 50%; background: var(--hue); }
+.p-origin .ups .num { display: block; font-size: 12.5px; color: var(--mut); white-space: nowrap; }
+.p-origin .ups .v { display: block; font: 500 16px/1.2 var(--sans); }
+.p-origin .ups p { font-size: 14px; line-height: 1.42; color: var(--mut); margin-top: 5px; }
+.p-origin .ringd { position: relative; width: 84px; height: 84px; margin: 12px 0 14px; }
+.p-origin .ringd i { position: absolute; width: 8px; height: 8px; margin: -4px; border-radius: 50%; background: var(--hue); box-shadow: 0 0 9px var(--hue); }
+.p-origin .ringd b { position: absolute; inset: 0; display: grid; place-items: center; font: 500 21px/1 var(--sans); }
+
+@media (max-width: 900px) {
+  /* the buttons stand on the first screen, above the bar at its foot */
+  .p-origin .stage .dock { padding-top: clamp(170px, 100svh - var(--head, 91px) - 405px, 46svh); }
+  /* so wide that it takes as many lines in the font that stands in for its own */
+  .p-origin .lede { max-width: 20.6em; }
+  .p-origin .two2 { grid-template-columns: minmax(0, 1fr); gap: 26px; }
+  .p-origin .days { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 16px; }
+  .p-origin .seven { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .p-origin .ups { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 0; }
+}
+@media (max-width: 720px) {
+  /* the bar at the foot covers the last 60 px: what the Tab key reaches stops above it */
+  .p-origin :is(a, button, [tabindex]) { scroll-margin-bottom: 68px; }
+}
+}

@@ -22,15 +22,17 @@
  * come from (design/primitives.tsx PanelFrame). That attribute is what makes
  * "exactly" observable rather than eyeballed.
  *
- * House rules honoured: no `networkidle` anywhere (the banned idiom — see
- * verify-future.mjs:34-40), and negative assertions get a grace window first,
+ * House rules honoured: no `networkidle` anywhere (the banned idiom — see the
+ * header of verify-future.mjs), and negative assertions get a grace window first,
  * because a panel that is going to go stale needs time to do so before we can
  * honestly say it didn't.
  */
 import { makeReporter, launchChromium, BASE } from './verify-lib.mjs';
+import { oldPage } from './scripts/folders.mjs';
 
 const base = process.env.VERIFY_BASE || BASE;
 const R = makeReporter('verify-failure');
+if (!oldPage('/live/network', 'the whole gate: when one address fails, exactly what it feeds is marked as stale and keeps its last figures, and the rest stays live', R)) process.exit(R.finish());
 
 /* Compressed tiers, the documented test override. Real cadence is 3s/15s/60s;
    STALE_AFTER is 2 consecutive failures, so a 300ms tier crosses it in ~600ms. */
@@ -113,9 +115,7 @@ const FIXTURES = {
  * constant tip fixture the feed correctly stops asking for blocks after its
  * first success, so killing that endpoint records no failure at all and the
  * block panels never degrade — 0 of 5, which is what the first run of this gate
- * measured. That is the feed behaving as designed, not a bug, and it is the
- * same trap verify-glide hit: its blocks-only discriminator could never fire
- * until its tip fixture was driven by the block head.
+ * measured. That is the feed behaving as designed, not a bug.
  *
  * So the tip advances once per request here, which is also the honest scenario:
  * a chain that has stopped advancing and a dead /blocks endpoint are genuinely

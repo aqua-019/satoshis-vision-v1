@@ -78,7 +78,7 @@
  * Superbrain `blocks[]`. The obvious move here is to derive it identically so
  * the two agree by construction — and it is NOT taken, for a measured reason
  * and a stronger one.
- *   MEASURED: `data.ts` currently has THREE importer groups (FuturePage,
+ *   MEASURED: `data.ts` currently has THREE importer groups (ProtocolPage,
  *   TrustedPeersPage, SuperstressPage) and shares a chunk with the other
  *   modules that have the same three. Importing it from a FOURTH group gives
  *   it an importer set nothing else has, which is exactly the condition that
@@ -112,7 +112,7 @@
  * strictly VISUAL. `Math.random()` is banned outside `src/protocols/` and
  * verify-prng.mjs sweeps all of `src/` for it.
  *
- * Motion is the documented shape (mempool/constellation.tsx:68): the CALLER
+ * Motion is the documented shape (protocols/view-tags.tsx): the CALLER
  * owns reduced motion, so `useReducedMotion()` gates `useAnimationSeconds`'s
  * `enabled`. Neither clock hook checks the preference itself. Under reduce
  * the hook never subscribes and returns 0 — and the still frame LOSES NOTHING,
@@ -130,7 +130,7 @@ import * as React from "react";
 import { Link } from "react-router-dom";
 
 import { PageShell, PageHeader } from "@/layout/PageShell";
-import { Card, Crumbs, Pill, Stat, NodeProvenance } from "@/design/primitives";
+import { Card, Pill, Stat, NodeProvenance } from "@/design/primitives";
 import { Disclosure } from "@/design/Disclosure";
 import { useMoneroLive } from "@/data/DataContext";
 import { hasData } from "@/data/feed-status";
@@ -190,16 +190,11 @@ function Cmd({ id, cmd, copied, setCopied }: { id: string; cmd: string; copied: 
       <code className="mono" style={{ color: "var(--c-50)", fontSize: "var(--fs-mono)" }}>
         $ <span style={{ color: "var(--ink-100)" }}>{cmd}</span>
       </code>
-      {/* flexShrink 0 — a SECOND deliberate divergence from NodePage's copy, and
-          measured on both pages rather than assumed. At 390 the long monerod
-          command squeezes this button until "COPY" breaks one letter per line:
+      {/* flexShrink 0, as on NodePage: at 390 the long monerod command squeezes
+          this button until "COPY" breaks one letter per line, because
           `styles.css`'s `.main * { min-width: 0 !important }` below 768px
           defeats the min-content floor that would otherwise protect a single
-          word, and p4·02's `overflow-wrap: break-word` then legitimately breaks
-          a word that cannot fit. Measured at 390: /operate/node renders a 27×60
-          button on its docker line, i.e. the same shatter — so this is the
-          shared pattern's defect and not this page's. Refusing to shrink fixes
-          it here; the label is four characters and costs the command row ~58px
+          word. The label is four characters and costs the command row ~58px
           it can spare, and §8 re-asserts zero overflow at 390. */}
       <button type="button" className="proto-btn"
               style={{ padding: "5px 10px", fontSize: "var(--fs-label)", flexShrink: 0 }}
@@ -412,7 +407,6 @@ export function MinePage() {
 
   return (
     <PageShell width="standard">
-      <Crumbs path={R.OPERATE_MINE} />
       <PageHeader
         kicker="randomx · cpu-first · four platforms"
         title='<em style="color:var(--tk-accent);text-shadow:var(--glow-1);font-style:normal">Mine</em> Monero. On the computer you already own.'
@@ -834,7 +828,7 @@ export function MinePage() {
               audits that year. The timeline has the event; the network page has the live seed hash
               and the difficulty it feeds.
             </p>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 10px" }}>
               <Link className="acc mono" to={`${R.LEARN}/timeline?e=randomx-activated`} style={{ fontSize: "var(--fs-label)" }}>/learn/timeline →</Link>
               <Link className="acc mono" to={R.LIVE_NETWORK} style={{ fontSize: "var(--fs-label)" }}>/live/network →</Link>
             </div>

@@ -234,10 +234,6 @@ const ALLOW_LIST = new Map([
     'app/verify-releases.mjs::spec',
     'loadLeaf(spec) try/catch wrapper around dynamic import (p4·01 / #186); call sites guarded in §2',
   ],
-  [
-    "app/verify-hero.mjs::'./' + TABLE",
-    "concatenates './' with top-level POSIX relative constant TABLE; TABLE literal guarded in §2",
-  ],
 ]);
 
 export function classifyImportArg(relPath, arg) {
@@ -335,21 +331,6 @@ R.group('§2 · allow-listed helpers only receive Windows-safe specifiers');
     badCalls.length === 0,
     `every loadLeaf(...) caller passes a relative/file: literal or pathToFileURL(...) (${loadLeafCalls.join(', ')})`,
     badCalls.length ? `unsafe caller(s): ${badCalls.join(', ')}` : '',
-  );
-}
-{
-  const heroSrc = readFileSync(join(APP_DIR, 'verify-hero.mjs'), 'utf8');
-  const m = heroSrc.match(/^\s*const\s+TABLE\s*=\s*(['"])([^'"\r\n]+)\1\s*;/m);
-  const val = m ? m[2] : null;
-  const safeTable =
-    typeof val === 'string' &&
-    val.length > 0 &&
-    !val.includes('\\') &&
-    !/^[A-Za-z]:/.test(val) &&
-    !val.startsWith('/');
-  R.ok(
-    safeTable,
-    `verify-hero.mjs TABLE constant is a plain relative POSIX path (${JSON.stringify(val)})`,
   );
 }
 

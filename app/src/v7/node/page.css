@@ -1,0 +1,134 @@
+@layer frame, page;
+
+/* Node. Ported from the rules of #p-node in docs/v7-mockups/pages/src/operate/page.css and kit/kit.css. */
+@layer page {
+.p-node h1.t { margin-top: 24px; max-width: 5.13em; }
+.p-node .lede { margin-top: 18px; max-width: 30ch; }
+/* On the right as in the mockup, unless it would lie on the figures of the last years there: they end 331 of the
+   still's pixels and 100 of the screen's from the middle. Then it stands on the other side of the tower. */
+.p-node [data-pin="top"] { top: 52px; right: clamp(28px, (331 * var(--k) + 388px - 50cqw) * 999, 50cqw - 75 * var(--k) + 14px); }
+.p-node [data-pin="net"] { left: 28px; bottom: 104px; width: 252px; --pin: #9CC4E8; }
+/* The lowest stage is 760 px high, and the site's header and foot leave less in a window of 800 px. There the row of
+   buttons moves up, so that it stands on the first screen as in the mockup. */
+.p-node .dock { bottom: clamp(22px, 768px + var(--head, 61px) + var(--foot, 28.5px) - 100dvh, 57px); }
+.p-node .says { flex: 1 1 0; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; color: var(--mut); font: 500 12px/1.4 var(--mono); letter-spacing: .02em; }
+
+/* The years beside their floors. As long as the still stands alone, they hang where it shows each floor: --x and --y
+   from its middle in its own pixels, --xt and --yt in the one for tall screens, --k for one of them on this screen.
+   Then onFrame says where. Blocks on their way in fly past behind them, so each has a ground of its own. */
+.p-node .stage { container-type: size; --k: max(100cqw / 1600, 100cqh / 900); }
+.p-node .ytags { position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; pointer-events: none; }
+/* a year without a place in the picture waits outside it, and in the list that is read out */
+.p-node .ytag { position: absolute; left: -6px; top: -10px; padding: 4px 6px; border-radius: 6px; background: rgba(5, 5, 6, .74); white-space: nowrap; font: 500 12px/1 var(--mono); color: var(--mut); transform: translate(calc(50cqw + var(--x, -9999) * var(--k)), calc(50cqh + var(--y, 0) * var(--k))); }
+.p-node .ytag b { margin-right: 9px; font-weight: 500; color: var(--tx); }
+.p-node .ytag i { margin-left: 9px; font-style: normal; color: var(--hue); }
+.p-node .pin { z-index: 1; }
+@media (max-aspect-ratio: 1/1) {
+  .p-node .stage { --k: max(100cqw / 800, 100cqh / 1000); }
+  .p-node [data-pin="top"] { right: 28px; }
+  .p-node .ytag { transform: translate(calc(50cqw + var(--xt, -9999) * var(--k)), calc(50cqh + var(--yt, 0) * var(--k))); }
+}
+.p-node .years { padding-top: 16px; }
+.p-node .sh > .chip { justify-self: start; }
+
+/* The ways. One at a time once a script can change it: the site's head script gives the page a tier, and a bundle
+   that did not come makes it dead. Until then, wherever scripts are blocked, and where only the script of the
+   sections did not come (.bare, late.tsx), all of them stand. */
+.p-node .ways { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 18px; }
+.p-node .ways a { padding: 12px 17px; text-align: center; border-radius: 11px; font: 500 15px/1.2 var(--sans); text-decoration: none; color: var(--mut); box-shadow: inset 0 0 0 1px var(--line); }
+.p-node .ways a:hover { color: var(--tx); }
+.p-node .ways small { display: block; margin-top: 3px; font: 500 12px/1.3 var(--mono); color: var(--low); }
+.p-node .ways [aria-selected="true"] { color: var(--tx); background: color-mix(in srgb, var(--hue) 13%, var(--sf)); box-shadow: inset 0 0 0 1px var(--hue); }
+.p-node .way { display: grid; grid-template-columns: minmax(0, .82fr) minmax(0, 1.4fr); gap: 44px; align-items: start; padding: 30px; border-radius: 16px; background: radial-gradient(80% 120% at 100% 0, rgba(255, 140, 59, .10), transparent 60%), var(--sf); box-shadow: inset 0 0 0 1px var(--line); }
+.p-node .way + .way { margin-top: 14px; }
+.p-node:is([data-tier]:not([data-boot="dead"]) *) .wrap:not(.bare) .way { margin-top: 0; }
+.p-node:is([data-tier]:not([data-boot="dead"]) *) .wrap:not(.bare) .way:not([data-on]) { display: none; }
+/* and so does what the buttons over the picture would say */
+.p-node:is([data-tier]:not([data-boot="dead"]) *) .unpressed { display: none; }
+.p-node .way h3 { font: italic 500 32px/1.05 var(--voice); }
+.p-node .way p { margin-top: 12px; color: var(--mut); }
+.p-node .way .src { margin-top: 16px; color: var(--low); }
+.p-node .way ul { margin: 16px 0 0; padding: 0; list-style: none; }
+.p-node .way li { position: relative; padding: 9px 0 9px 20px; border-top: 1px solid var(--line); font-size: 15px; color: var(--mut); }
+.p-node .way li::before { content: ""; position: absolute; left: 2px; top: 18px; width: 7px; height: 7px; border-radius: 50%; background: var(--hue); }
+.p-node .way :is(p, li) b { font-weight: 500; color: var(--tx); }
+.p-node :is(.way p, .way li, .st li, .how) code { font: 400 .92em/1.4 var(--mono); color: var(--tx); overflow-wrap: anywhere; }
+.p-node .way p code { white-space: nowrap; }
+
+/* a terminal: what a line shows is what it copies, so the $ before it is no text */
+.p-node .term { position: relative; overflow: hidden; border-radius: 13px; background: #08080A; box-shadow: inset 0 0 0 1px var(--line), 0 24px 60px rgba(0, 0, 0, .4); }
+.p-node .term + .term { margin-top: 14px; }
+.p-node .tb { display: flex; align-items: center; gap: 7px; padding: 12px 16px; border-bottom: 1px solid var(--line); background: rgba(var(--ink), .03); }
+.p-node .tb i { width: 10px; height: 10px; border-radius: 50%; background: rgba(var(--ink), .2); }
+.p-node .tb span { margin-left: 8px; color: var(--low); text-transform: none; letter-spacing: .02em; }
+.p-node .ln { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; align-items: start; padding: 12px 12px 12px 18px; border-top: 1px solid rgba(var(--ink), .07); }
+.p-node .tb + .ln { border-top: 0; }
+.p-node .ln code { font: 400 13.5px/1.65 var(--mono); color: var(--tx); overflow-wrap: anywhere; }
+.p-node .ln:not(.file, .out) code::before { content: "$"; content: "$" / ""; margin-right: 12px; color: var(--hue); }
+.p-node .ln code span { display: inline-block; max-width: 100%; }
+.p-node .ln mark { background: none; color: var(--ye); }
+.p-node .ln.step { display: block; padding: 13px 18px 0; border-top: 1px solid rgba(var(--ink), .13); font: 400 12.5px/1.65 var(--mono); color: var(--hue); }
+.p-node .tb + .ln.step, .p-node .ln.step + .ln { border-top: 0; }
+.p-node .ln.step + .ln { padding-top: 6px; }
+.p-node .ln.out { padding-top: 4px; }
+.p-node .ln.out code { color: var(--mut); }
+.p-node .ln.out b { font-weight: 500; color: var(--g2); }
+.p-node .cp { height: 30px; padding: 0 11px; border-radius: 7px; font: 500 12px/1 var(--mono); color: var(--mut); box-shadow: inset 0 0 0 1px var(--line2); }
+.p-node .cp:hover { color: var(--tx); box-shadow: inset 0 0 0 1px var(--hue); }
+
+.p-node .two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 56px; align-items: start; }
+.p-node .dr { align-items: center; }
+.p-node .grain { margin: 14px 0 22px; }
+.p-node .dr .seg + .seg { margin-top: 10px; }
+.p-node .dr .mut { max-width: 44ch; }
+.p-node .dr b { font-weight: 500; color: var(--tx); }
+.p-node .dr .src { margin-top: 14px; }
+.p-node .big { margin: 30px 0 10px; font: 500 56px/1 var(--sans); letter-spacing: -.03em; }
+.p-node .drive { padding: 22px; border-radius: 20px; background: linear-gradient(160deg, #17161A, #0B0B0D); box-shadow: inset 0 0 0 1px var(--line2), 0 40px 90px rgba(0, 0, 0, .5); }
+/* the canvas takes its size from this box, so it must not hold the box open; and without a script nothing fills it */
+.p-node:not([data-tier]:not([data-boot="dead"]) *) .drive, .p-node .bare .drive { display: none; }
+.p-node .drive > div { min-height: 0; overflow: hidden; }
+.p-node .drive canvas { display: block; }
+
+.p-node .ask { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; border: solid var(--line); border-width: 1px 0; }
+.p-node .ask li { padding: 24px 24px 26px; border-left: 1px solid var(--line); }
+.p-node .ask li:first-child { padding-left: 0; border: 0; }
+.p-node .ask .m { color: var(--hue); }
+.p-node .ask b { display: block; margin-top: 9px; font: 500 29px/1.12 var(--sans); letter-spacing: -.02em; }
+.p-node .ask p { margin-top: 7px; font-size: 15px; color: var(--mut); }
+.p-node .ask .src { font-size: 12px; color: var(--low); }
+
+/* Tor and I2P: the picture lies under the text */
+.p-node .tor { display: grid; align-items: center; min-height: 560px; overflow: hidden; }
+.p-node .tor > * { grid-area: 1 / 1; }
+.p-node .tor > .photo { height: 100%; aspect-ratio: 1328 / 560; object-fit: cover; }
+.p-node .tor > div { align-self: stretch; display: flex; flex-direction: column; justify-content: center; max-width: 640px; padding: 40px 90px 40px 40px; background: linear-gradient(90deg, rgba(9, 9, 11, .92) 45%, transparent); }
+.p-node .tor p { margin-top: 14px; color: var(--mut); }
+.p-node .tor h2 em { color: #C9B2FF; }
+.p-node .st { margin: 18px 0 0; padding: 0; list-style: none; counter-reset: s; }
+.p-node .st li { counter-increment: s; position: relative; padding: 11px 0 11px 36px; border-top: 1px solid var(--line); font-size: 15.5px; color: var(--mut); }
+.p-node .st li::before { content: counter(s); position: absolute; left: 2px; top: 11px; font: 500 14px/1.6 var(--mono); color: #C9B2FF; }
+.p-node .lines { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 14px; }
+.p-node .under { margin: 16px 0 12px; max-width: 92ch; font-size: 15px; }
+.p-node .how { margin-top: 14px; max-width: 46ch; }
+
+@media (max-width: 900px) {
+  .p-node .stage { container-type: normal; }
+  .p-node .ytags { position: static; order: 7; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px 16px; margin-top: 18px; }
+  .p-node .ytag { position: static; padding: 0; background: none; white-space: normal; line-height: 1.5; transform: none !important; }
+  .p-node .ytag i { display: block; margin: 0; }
+  /* each button keeps its words in one line. All three fit from 375 px on, and where a phone is smaller, a finger pushes them aside */
+  .p-node .dock .seg { max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+  .p-node .dock .seg button { flex: none; white-space: nowrap; outline-offset: -3px; }
+  .p-node .says { flex-basis: 100%; }
+  .p-node .way { grid-template-columns: minmax(0, 1fr); gap: 22px; padding: 18px; }
+  .p-node .two { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+  .p-node .ask { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .p-node .ask li { padding: 18px 12px 18px 0; border-left: 0; }
+  .p-node .tor > .photo { align-self: start; height: 300px; object-position: 66% 50%; }
+  .p-node .tor > div { max-width: none; padding: 262px 18px 22px; background: linear-gradient(transparent 150px, #09090B 262px); }
+  .p-node .lines { grid-template-columns: minmax(0, 1fr); }
+  .p-node .cp { height: 40px; }
+}
+@media (max-width: 430px) { .p-node .dock .seg button { padding: 0 9px; font-size: 12px; } }
+}

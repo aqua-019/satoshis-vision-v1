@@ -31,9 +31,9 @@
  *
  * `MoneroLive` is read by a dozen Context consumers and prop-drilled to ~29
  * more. Putting a boolean that flips twice per 3s tier onto it would re-render
- * that whole tree ~40 times a minute, on /mempool, which is the route whose
- * framerate is measured. `useSyncExternalStore` means only the components that
- * ASK to know are re-rendered — the same argument `design/useOnline.ts` makes.
+ * that whole tree ~40 times a minute. `useSyncExternalStore` means only the
+ * components that ASK to know are re-rendered — the same argument
+ * `design/useOnline.ts` makes.
  *
  * NOTHING may mirror this onto `MoneroLive`. verify-resilience.mjs asserts that.
  *

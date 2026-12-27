@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>V7 mockup: the river on Home</title>
+<style>
+/* Approved by Aqua on 27 Dec 2026. This takes the place of .h-line in the Learn section of Home. Fonts and colours are Home's own. */
+:root { --f-serif: "Newsreader Variable", Newsreader, Georgia, serif; --f-sans: "Geist Variable", Geist, system-ui, sans-serif; --f-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, monospace; }
+body { margin: 0; background: #0b0a09; color: #f3ede3; font: 400 15px/1.5 var(--f-sans); }
+section { padding: 56px 56px 60px; }
+.eyebrow { color: #978f82; font: 500 12px/1.3 var(--f-mono); letter-spacing: .14em; text-transform: uppercase; }
+.head { display: flex; align-items: end; justify-content: space-between; flex-wrap: wrap; gap: 12px 28px; }
+h2 { margin: 0; font: 500 clamp(26px, 2.6vw, 36px)/1.15 var(--f-serif); }
+.key { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 0; color: #c6beb0; font: 500 13px/1.2 var(--f-sans); }
+.key i { display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: currentColor; box-shadow: 0 0 8px currentColor; vertical-align: 1px; }
+.river { position: relative; width: 100vw; margin: 6px calc(50% - 50vw) 0; overflow: hidden; }
+.river canvas, .river svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.river canvas { -webkit-mask-image: linear-gradient(var(--to, 90deg), #000 90%, transparent); mask-image: linear-gradient(var(--to, 90deg), #000 90%, transparent); }
+.name { position: absolute; white-space: nowrap; color: #f6f0e6; text-decoration: none; text-shadow: 0 0 8px #0b0a09, 0 0 14px #0b0a09; }
+.name b { display: block; font: italic 400 var(--big, 18px)/1.15 var(--f-serif); }
+.name span { display: block; margin-top: 3px; font: 500 12px/1.2 var(--f-mono); letter-spacing: .05em; }
+.name:hover b, .name:focus-visible b { color: #fff; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.cap, .year, .now { position: absolute; font: 500 12px/1 var(--f-mono); color: #978f82; }
+.cap { letter-spacing: .12em; text-transform: uppercase; }
+.year, .now { transform: translateX(-50%); }
+.now { color: #7fdcaa; letter-spacing: .1em; }
+.ring { position: absolute; box-sizing: border-box; width: 27px; height: 27px; border: 1.5px dashed; border-radius: 50%; transform: translate(-50%, -50%); }
+.foot { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px 24px; margin: 4px 0 0; color: #978f82; font: 400 13.5px/1.4 var(--f-sans); }
+.foot a { color: #ff6600; font-weight: 600; text-decoration: none; }
+@media (max-width: 1199px) { section { padding: 40px 16px; } }
+</style>
+</head>
+<body>
+<section id="learn">
+  <span class="eyebrow">Learn</span>
+  <div class="head"><h2>New to Monero? Start with the story</h2><p class="key"></p></div>
+  <div class="river"></div>
+  <p class="foot"><span></span><a href="/learn/timeline">Walk the whole river: 51 stops →</a></p>
+</section>
+<script>
+/* ---- what stands on the river -------------------------------------------------------------------------------------------
+   Day and kind of every event are those of src/v7/timeline/facts.ts, from Monero's first block on. An event without words is a
+   light without a name. `rank` 3 has its name on the phone, too.
+   day, kind, above or below the water, words, small line, rank */
+const HUE = { bitcoin: "#FF9A4A", monero: "#DCCBFF", rules: "#FF6B7F", both: "#7FE8D0" }, LEAN = "#8CFFB8", TODAY = "#7FDCAA";
+const EVENTS = [
+  ["2014-04-18", "monero", "up", "The first block", "Apr 2014", 3],
+  ["2014-04-23", "monero"],
+  ["2014-09-04", "monero", "down", "A forged block", "Sep 2014", 2],
+  ["2014-10-15", "both"], // in facts.ts its day is 2014, and it hangs here
+  ["2016-03-22", "monero"],
+  ["2017-01-05", "monero", "up", "Amounts can be hidden", "Jan 2017 · RingCT", 3],
+  ["2017-05-12", "both", "down", "WannaCry", "May 2017", 1],
+  ["2018-06-18", "rules", "down", "Coincheck drops it", "Jun 2018 · Japan", 3],
+  ["2018-10-18", "monero", "up", "Payments shrink by about 80%", "Oct 2018 · Bulletproofs", 3],
+  ["2019-11-30", "monero", "up", "Mining on ordinary computers", "Nov 2019 · RandomX", 3],
+  ["2020-08-31", "both"],
+  ["2020-09-30", "rules", "down", "$625,000 for a trace", "Sep 2020", 2],
+  ["2020-10-17", "monero", "up", "Smaller signatures", "Oct 2020", 1],
+  ["2021-03-25", "rules", "down", "South Korea shuts it out", "Mar 2021", 3],
+  ["2021-11-14", "bitcoin"],
+  ["2022-06-09", "monero", "up", "0.6 a block, for good", "Jun 2022", 2],
+  ["2022-08-13", "monero", "up", "Hidden among 16", "Aug 2022", 3],
+  ["2023-06-29", "rules"],
+  ["2023-09-01", "monero", "down", "The donations are stolen", "Sep 2023", 2],
+  ["2024-02-20", "rules", "down", "Binance stops trading it", "Feb 2024", 3],
+  ["2024-04-27", "monero", "up", "FCMP++ is explained", "Apr 2024", 2],
+  ["2024-10-31", "rules", "down", "Kraken drops it in Europe", "Oct 2024", 3],
+  ["2024-11-07", "both", "down", "LocalMonero closes", "Nov 2024", 1],
+  ["2025-09-14", "monero", "down", "Eighteen blocks rewritten", "Sep 2025", 3],
+  ["2025-10-03", "monero", "up", "FCMP++ on a test network", "Oct 2025", 3],
+  ["2026-01-01", "rules"],
+  ["2026-01-12", "rules", "down", "Dubai’s financial centre", "Jan 2026 · the ban widens", 2],
+  ["2026-01-14", "monero", "up", "$797.73, the highest yet", "Jan 2026", 3],
+  ["2026-05-06", "monero"],
+  ["2026-09-15", "rules"],
+];
+/* Where each name stands: r or l of its stem, and how many rows away from the water. Found by trying, so that no name meets another
+   and no stem crosses one. WIDE holds from 1,440 px on, LAPTOP from 1,200 px on. Under 1,200 px the river runs down the page. */
+const WIDE = { "2014-04-18": "r1", "2017-01-05": "l2", "2018-10-18": "l3", "2019-11-30": "r4", "2020-10-17": "r3", "2022-06-09": "r2", "2022-08-13": "r1", "2024-04-27": "r4", "2025-10-03": "r3", "2026-01-14": "r2", "2014-09-04": "r2", "2017-05-12": "l1", "2018-06-18": "r1", "2020-09-30": "l2", "2021-03-25": "l3", "2023-09-01": "l1", "2024-02-20": "l2", "2024-10-31": "l3", "2024-11-07": "l4", "2025-09-14": "r4", "2026-01-12": "r3" };
+const LAPTOP = { "2014-04-18": "r1", "2017-01-05": "l2", "2018-10-18": "r3", "2019-11-30": "r2", "2022-06-09": "l1", "2022-08-13": "r1", "2024-04-27": "r4", "2025-10-03": "r3", "2026-01-14": "r2", "2014-09-04": "r2", "2018-06-18": "l1", "2020-09-30": "l2", "2021-03-25": "r1", "2023-09-01": "l2", "2024-02-20": "l3", "2024-10-31": "l4", "2025-09-14": "r4", "2026-01-12": "r3" };
+const UP = [136, 94, 52, 10], DOWN = [374, 416, 458, 500];
+
+function draw() {
+  const box = document.querySelector(".river"), W = box.clientWidth, down = W < 1200, H = down ? 1042 : 596, DPR = Math.min(2, devicePixelRatio || 1);
+  box.replaceChildren(); box.style.height = H + "px"; box.style.setProperty("--to", down ? "180deg" : "90deg"); box.style.setProperty("--big", W >= 1200 && W < 1320 ? "16px" : "18px");
+  const canvas = document.createElement("canvas"), c = canvas.getContext("2d"), svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  canvas.width = W * DPR; canvas.height = H * DPR; c.scale(DPR, DPR); box.append(canvas, svg);
+
+  /* ---- the way of the water: a year is wider the nearer it is, and so is the river ---- */
+  const now = new Date(), yearOf = (d) => { const t = new Date(d), y = t.getUTCFullYear(), a = Date.UTC(y, 0, 1); return y + (+t - a) / (Date.UTC(y + 1, 0, 1) - a); }, T = yearOf(now);
+  const near = (y) => 1 / (1 + 0.8 * (T - y) / 13), FAR = near(2014);
+  const from = down ? 64 : W < 1440 ? 92 : 104, to = down ? 856 : W - (W < 1440 ? 276 : 304), off = down ? Math.max(0, (W - 560) / 2) : 0;
+  const along = (y) => from + (to - from) * (near(y) - FAR) / (1 - FAR), size = (y) => near(y) ** (down ? 1.3 : 1.9);
+  const mid = (y) => { const a = along(y), s = size(y); return down ? off + 78 + s * (17 * Math.sin(a / 92 + 0.6) + 7 * Math.sin(a / 41)) : 246 + 22 * s + (0.35 + 0.65 * s) * (15 * Math.sin(a / 145 + 0.4) + 6 * Math.sin(a / 61)); };
+  const step = (x) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
+  const halfM = (y) => (down ? 24 : 46) * size(y), halfB = (y) => (down ? 16 : 31) * size(y);
+  const monero = (y) => mid(y) + halfM(y) * 0.62 + (1 - step((y - 2013.1) / 1.7)) * (down ? 40 : 74); // it joins from the side in 2014
+  const bitcoin = (y) => mid(y) - halfB(y) * 1.05 - halfM(y) * 0.42;
+  const at = (y, across) => (down ? [across, along(y)] : [along(y), across]);
+
+  /* ---- grains ---- */
+  let seed = 7; const R = () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const bell = () => (R() + R() + R() - 1.5) / 1.5, dot = (x, y, r, hue, o) => { c.globalAlpha = o; c.fillStyle = hue; c.beginPath(); c.arc(x, y, r, 0, 6.2832); c.fill(); };
+  c.globalCompositeOperation = "lighter";
+  for (let i = 0; i < (down ? 1500 : 5200); i++) { // the banks
+    const y = 2009 + R() * 21, s = size(Math.min(y, 2029)), d = (R() < 0.5 ? -1 : 1) * (40 + R() ** 1.8 * (down ? 260 : 215)), [px, py] = at(y, mid(y) + d);
+    if (px > -5 && px < W + 5 && py > 0 && py < H) dot(px, py, 0.35 + 0.75 * s * R(), R() < 0.7 ? "#7f95ad" : "#6fb7a8", (0.1 + 0.24 * R()) * (1 - Math.abs(d) / (down ? 330 : 280)));
+  }
+  const glow = (way, half, hue, start, o) => { c.save(); c.filter = `blur(${down ? 14 : 20}px)`; c.globalAlpha = o; c.strokeStyle = hue; c.lineCap = "round"; for (let y = start; y < T + 0.2; y += 0.12) { c.lineWidth = half(y) * 1.7; c.beginPath(); c.moveTo(...at(y, way(y))); c.lineTo(...at(y + 0.13, way(y + 0.13))); c.stroke(); } c.restore(); };
+  glow(bitcoin, halfB, "#9a4a14", 2009, 0.16); glow(monero, halfM, "#4a31b0", 2013.6, 0.22);
+  const END = 2028.9, water = (n, way, half, start, hue, light) => {
+    const lo = along(start), hi = along(END);
+    for (let i = 0, k = 0; i < n && k < n * 30; k++) {
+      const a = lo + R() * (hi - lo); let y = start, z = END; for (let m = 0; m < 22; m++) { const h = (y + z) / 2; along(h) < a ? (y = h) : (z = h); }
+      if (R() > half(y) / half(END)) continue;
+      const s = size(y), later = Math.max(0, y - T), fade = later ? Math.exp(-later * 1.9) : 1; // what is not here yet is mist
+      if (later && R() > fade * 0.62) continue;
+      if (start > 2010 && R() > 0.25 + 0.75 * step((y - start) / 1.3)) continue;
+      const v = bell() * 1.25 * (1 + later * 1.5); if (R() > 0.6 + 0.4 * Math.sin(a / 8.5 + 4.5 * v + 2 * Math.sin(a / 57))) continue; // ripples
+      const [px, py] = at(y, way(y) + v * half(y)); i++;
+      dot(px, py, (0.45 + 1.55 * R() ** 3.2) * (0.42 + 1.05 * s), R() < 0.16 ? light : hue, (0.1 + 0.46 * R()) * (1 - 0.62 * Math.min(1, Math.abs(v))) * (0.62 + 0.38 * s) * (later ? 0.9 * fade : 1));
+    }
+  };
+  water(down ? 4200 : 13000, bitcoin, halfB, 2009, "#D9803B", "#FFC38E"); water(down ? 6600 : 21000, monero, halfM, 2012.95, "#8C6BEB", "#DCCBFF");
+
+  /* ---- lights: a rule stands on a rock at the bank, all else on its own current ---- */
+  const spots = EVENTS.map(([day, kind, side, words]) => {
+    const y = yearOf(day), s = size(y), m = monero(y), w = halfM(y), [px, py] = at(y, kind === "bitcoin" ? bitcoin(y) : kind === "both" ? mid(y) : kind === "rules" ? m + w * (down ? 1.2 : 1.28) : m + (side === "down" ? 0.3 : -0.22) * w), r = (words ? 21 : 12) * (0.62 + 0.75 * s);
+    if (kind === "rules") for (let i = 0; i < 150; i++) { const t = R() * 6.2832, q = Math.sqrt(R()); dot(px + Math.cos(t) * q * 11 * (0.5 + s * 0.8), py + 5 * s + Math.sin(t) * q * 6.5 * (0.5 + s * 0.8), 0.5 + 0.6 * s * R(), "#c98a92", 0.2 + 0.4 * R()); }
+    const g = c.createRadialGradient(px, py, 0, px, py, r); g.addColorStop(0, HUE[kind] + "f0"); g.addColorStop(0.16, HUE[kind] + "a0"); g.addColorStop(0.45, HUE[kind] + "3a"); g.addColorStop(1, HUE[kind] + "00");
+    c.globalAlpha = words ? 0.95 : 0.62; c.fillStyle = g; c.beginPath(); c.arc(px, py, r, 0, 6.2832); c.fill(); dot(px, py, words ? 2.5 : 1.5, "#fff", words ? 1 : 0.85);
+    return [px, py];
+  });
+
+  /* ---- names, stems, years ---- */
+  const put = (cls, html, x, y, tag = "div") => { const el = document.createElement(tag); el.className = cls; el.innerHTML = html; el.style.left = x + "px"; el.style.top = y + "px"; box.append(el); return el; };
+  const line = (x1, y1, x2, y2, hue, o, dash) => { const l = document.createElementNS(svg.namespaceURI, "line"); for (const [k, v] of Object.entries({ x1, y1, x2, y2, stroke: hue, "stroke-opacity": o, "stroke-dasharray": dash ?? "none" })) l.setAttribute(k, v); svg.append(l); };
+  const name = (words, small, hue, x, y, href) => { const el = put("name", `<b>${words}</b><span style="color:${hue}">${small.toUpperCase()}</span>`, x, y, "a"); el.href = href; if (down) { el.style.whiteSpace = "normal"; el.style.maxWidth = W - x - 10 + "px"; } return el; };
+  const stop = (day) => `/learn/timeline#${day}`, ring = (x, y, hue) => { const el = put("ring", "", x, y); el.style.borderColor = hue; el.style.boxShadow = `0 0 18px ${hue}55, inset 0 0 10px ${hue}44`; };
+  // what comes next is no light yet. Its words are those of the daily facts, and so is the kind of the line between the two.
+  const next = (F, J, X) => { ring(...F, HUE.monero); ring(...J, LEAN); line(F[0], F[1] + 15, J[0], J[1] - 15, LEAN, 0.7, "3 4"); name("FCMP++", "Next · no date set", HUE.monero, X, F[1] - 18, stop("next")); name("Jamtis", "leaning that way", LEAN, X, J[1] - 18, stop("jamtis")); };
+  if (down) {
+    const X = off + 152, all = EVENTS.map((e, i) => [e, spots[i]]).filter(([e]) => e[5] === 3), GAP = 60, last = along(T) - (W < 360 ? 56 : 38), ys = all.map(([, p]) => p[1]);
+    for (let n = 0; n < 400; n++) for (let i = 1; i < ys.length; i++) { const d = GAP - (ys[i] - ys[i - 1]); if (d > 0) { ys[i] += d / 2; ys[i - 1] -= d / 2; } ys[0] = Math.max(26, ys[0]); ys[ys.length - 1] = Math.min(last, ys[ys.length - 1]); }
+    all.forEach(([e, [x, y]], i) => { name(e[3], W < 360 ? e[4].split(" · ")[0] : e[4], HUE[e[1]], X, ys[i] - 13, stop(e[0])); line(x + 6, y, X - 22, ys[i], HUE[e[1]], 0.5); line(X - 22, ys[i], X - 8, ys[i], HUE[e[1]], 0.5); });
+    const t = along(T); line(off + 24, t, X - 8, t, TODAY, 0.85); put("now", "TODAY", X + 22, t - 6);
+    next([off + 92, t + 62], [off + 92, t + 126], X); for (const d of [62, 126]) line(off + 107, t + d, X - 8, t + d, d === 62 ? HUE.monero : LEAN, 0.4);
+  } else {
+    const table = W < 1440 ? LAPTOP : WIDE, t = along(T), base = H - 26;
+    for (let y = 2014; y <= Math.floor(T); y++) { line(along(y), base, along(y), base + 6, "#5b5348", 1); if (y % 2 === 0 || y > 2020) put("year", y, along(y), base + 11); }
+    line(0, base, t, base, "#3b342b", 1); line(t, base, W, base, "#3b342b", 1, "3 6");
+    put("cap", "What it gained", 56, 14); put("cap", "What it withstood", 56, H - 56);
+    const top = bitcoin(T) - halfB(T) - 16; line(t, top, t, monero(T) + halfM(T) + 14, TODAY, 0.85); put("now", "TODAY", t, top - 16);
+    next([t + 92, monero(2027.7) - 34], [t + 92, monero(2027.7) + 40], t + 114);
+    EVENTS.forEach((e, i) => { const place = table[e[0]]; if (!place) return; const [x, y] = spots[i], up = e[2] === "up", row = (up ? UP : DOWN)[place[1] - 1], el = name(e[3], e[4], HUE[e[1]], x + 8, row, stop(e[0])); if (place[0] === "l") { el.style.left = x - 8 - el.offsetWidth + "px"; el.style.textAlign = "right"; } up ? line(x, row + 3, x, y - 5, HUE[e[1]], 0.5) : line(x, y + 5, x, row + el.offsetHeight - 3, HUE[e[1]], 0.5); });
+  }
+  document.querySelector(".key").innerHTML = [["monero", "Monero"], ["rules", "Rules and delistings"], ["both", "Both coins"], ["bitcoin", "Bitcoin"]].map(([k, n]) => `<span><i style="color:${HUE[k]}"></i>${n}</span>`).join("");
+  document.querySelector(".foot span").textContent = matchMedia("(hover: hover)").matches ? "Point at a light to read it. Press, and you stand there on the river." : "Press a light, and you stand there on the river.";
+}
+document.fonts.ready.then(draw); let wait; addEventListener("resize", () => { clearTimeout(wait); wait = setTimeout(draw, 150); });
+</script>
+</body>
+</html>

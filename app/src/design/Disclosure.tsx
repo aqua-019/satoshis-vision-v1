@@ -40,9 +40,8 @@
  *      row of buttons that cannot open and no content behind them. Rendered
  *      always, the text IS in the prerendered HTML; all that is missing is
  *      the ability to collapse it, and `styles.css`'s
- *      `.nojs-reveal` rule (revealed from index.html's own <noscript> block,
- *      the same mechanism that reveals `.nav-noscript`) unhides every panel
- *      when scripting is off.
+ *      `.nojs-reveal` rule (revealed from index.html's own <noscript> block)
+ *      unhides every panel when scripting is off.
  *
  * `.disc-panel[hidden] { display: none }` is spelled out in the stylesheet
  * rather than left to the UA sheet — index.html's `#boot-fallback[hidden]`

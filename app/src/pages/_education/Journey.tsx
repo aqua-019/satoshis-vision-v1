@@ -88,7 +88,7 @@ function JrnSpectrum() {
     <Card style={{ padding: 22 }}>
       <div className="kicker">The privacy spectrum</div>
       <div style={{ position: "relative", height: 10, borderRadius: 6, margin: "20px 0 10px",
-        background: "linear-gradient(to right, var(--c-50), var(--ink-40) 50%, var(--tk-accent))", boxShadow: "0 0 16px color-mix(in srgb, var(--accent-structural) 20%, transparent)" }}>
+        background: "linear-gradient(to right, var(--c-50), var(--mark) 50%, var(--tk-accent))", boxShadow: "0 0 16px color-mix(in srgb, var(--accent-structural) 20%, transparent)" }}>
         <div style={{ position: "absolute", left: "8%", top: -6, width: 14, height: 22, transform: "translateX(-50%)" }}>
           <div style={{ width: 2, height: 22, background: "var(--c-50)", margin: "0 auto", boxShadow: "0 0 6px var(--c-50)" }} />
         </div>
@@ -187,8 +187,8 @@ export function EduJourney({ navigate }: { navigate: (to: string) => void }) {
         <EduMilestone date="October 2018" title="Bulletproofs integration">
           Range proofs were eating block space. Bulletproofs cut transaction sizes by ~80% — faster and cheaper without sacrificing privacy.
         </EduMilestone>
-        <EduMilestone date="2025 – 2027" title="FCMP++ & Cuprate" tone="var(--p-50)">
-          Full-Chain Membership Proofs move beyond probabilistic privacy toward provable untraceability — replacing 16-member rings with proofs of membership in the entire chain (150M+ outputs). Beta stressnet in May 2026; the working plan for the mainnet hard fork targets March 2027.
+        <EduMilestone date="Since 2025 · no date set" title="FCMP++ & Cuprate" tone="var(--p-50)">
+          Full-Chain Membership Proofs move beyond probabilistic privacy toward provable untraceability — replacing 16-member rings with proofs of membership in the entire chain (150M+ outputs). Beta stressnet in May 2026; no date set for the mainnet hard fork.
         </EduMilestone>
       </div>
 

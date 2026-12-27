@@ -45,9 +45,11 @@ on:
     branches:
       - main
       - v5-migration
+      - v7
   push:
     branches:
       - main
+      - v7
 
 permissions:
   contents: read
@@ -126,7 +128,7 @@ jobs:
           if-no-files-found: error
 
       # Offline gates only — no browser, no network. The Playwright gates
-      # (verify-tiers-dom, verify-glide, verify-allreal-dom, …) need a built
+      # (verify-tiers-dom, verify-shell, verify-allreal-dom, …) need a built
       # preview server and are still run by hand; see app/README.md.
       - name: "Gate: tiered polling contract"
         if: always()
@@ -136,7 +138,7 @@ jobs:
       # fail before anything is built or served. It owns the one invariant that
       # cannot be expressed in a single place: index.html's pre-paint cold-boot
       # predicate has to answer before the bundle exists, so it is a hand copy of
-      # src/coldboot/gate.ts. This evaluates both over a truth table rather than
+      # src/landing/boot/gate.ts. This evaluates both over a truth table rather than
       # diffing them as text.
       - name: "Gate: cold-boot pre-paint floor + predicate parity"
         if: always()
@@ -268,31 +270,48 @@ jobs:
         if: always()
         run: node verify-confirmations.mjs
 
-      - name: "Gate: tx detail mappers"
-        if: always()
-        run: node verify-txdetail.mjs
-
       - name: "Gate: future feed cache"
         if: always()
         run: node verify-feedcache.mjs
 
+  plan:
+    # How many shards there are: the five of ci-shards.mjs, and those that the
+    # gates of the pages in folders need (app/verify-p-<name>.mjs, by name).
+    name: shards
+    runs-on: ubuntu-24.04
+    outputs:
+      shards: ${{ steps.shards.outputs.shards }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Count the shards
+        id: shards
+        run: node scripts/ci-shards.mjs >> "$GITHUB_OUTPUT"
+
   verify_shard:
-    # V7-00b (§3.8): sharded hardening gates. Runs the exact same 50 browser
-    # gates (45 from verify:e2e + fit, mobile, perf-runtime, tracking, memstats)
-    # across 5 parallel shards balanced from run 49558857800 (35m2s -> ~8–10m).
+    # V7-00b (§3.8): sharded hardening gates. Runs the browser gates — 49
+    # (47 from verify:e2e + mobile, perf-runtime) — across 5 parallel shards,
+    # balanced from the measured time of each, and the gates of the pages in
+    # folders in the shards after them.
     # Single source of truth: app/scripts/ci-shards.mjs, pinned by verify-shards.mjs
     # in verify:static so no gate or flag can be dropped silently.
     name: hardening shard ${{ matrix.shard }}
     runs-on: ubuntu-24.04
-    needs: build
-    # `needs: build` is SEQUENCING ONLY — each shard runs its own `npm ci`,
+    needs: [build, plan]
+    # `build` is SEQUENCING ONLY — each shard runs its own `npm ci`,
     # Playwright install, and `npm run build`, consuming no artifact from `build`.
     # `!cancelled()` lets correctness gates report even if a byte budget reds.
     if: ${{ !cancelled() }}
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5]
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -331,7 +350,7 @@ jobs:
       - name: Run hardening shard ${{ matrix.shard }}
         run: node scripts/run-shard.mjs ${{ matrix.shard }}
 
-      # verify-vitals runs in shard 5 (paired with verify-perf and verify-cls) and
+      # verify-vitals runs in shard 5 (paired with verify-perf) and
       # stamps measurements into app/.perf/. Only shard 5 uploads this artifact.
       - name: Upload measured vitals
         if: ${{ always() && matrix.shard == 5 }}

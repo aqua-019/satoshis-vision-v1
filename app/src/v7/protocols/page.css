@@ -1,0 +1,54 @@
+@layer frame, page;
+
+@layer page {
+.p-protocols h1.t { margin-top: 24px; max-width: 5.7em; }
+.p-protocols .lede { margin-top: 18px; max-width: 17.9em; }
+.p-protocols .unknown bdi { color: var(--tx); font-weight: 500; overflow-wrap: anywhere; }
+
+/* the names stand at what they name, and over the dock: --x and --y are from the still, which covers the stage. --n letters under a name are 8.1px each */
+.p-protocols .names { position: absolute; inset: 0; pointer-events: none; }
+.p-protocols .name {
+  position: absolute; pointer-events: auto; padding: 2px 0 2px 12px; border-left: 2px solid var(--c, #FFC79E); text-decoration: none; text-shadow: 0 1px 12px #000;
+  width: max-content; left: clamp(28px, calc(50% + var(--x, 0) * max(100%, var(--stage) * 16 / 9)), calc(100% - max(190px, var(--n, 0) * 8.1px + 34px))); top: min(calc(50% + var(--y, 0) * max(100vw * 9 / 16, var(--stage))), calc(100% - var(--dock, 130px)));
+}
+.p-protocols .name b { display: block; font: italic 500 30px/1.05 var(--voice); letter-spacing: -.01em; }
+.p-protocols .name .m { color: var(--c, #FFC79E); text-shadow: 0 0 4px #050506, 0 0 8px #050506, 0 0 12px #050506, 0 0 16px #050506; }
+.p-protocols a.name:hover b { color: var(--c); }
+.p-protocols .name.fork, .p-protocols .name[data-low] { padding: 9px 13px 10px; border-radius: 0 11px 11px 0; background: rgba(8, 8, 10, .6); }
+.p-protocols .key { display: inline-flex; align-items: center; gap: 9px; font: 500 12.5px/1 var(--mono); color: var(--mut); }
+.p-protocols .key i { width: 30px; height: 2px; background: var(--trk); }
+.p-protocols .key.dash i { background: repeating-linear-gradient(90deg, var(--g) 0 6px, transparent 6px 10px); }
+
+/* the words lie over the picture, each under its gate. The card grows with them, so that none is cut off */
+.p-protocols .gates { overflow: hidden; display: grid; }
+.p-protocols .gates > * { grid-area: 1/1; min-width: 0; }
+.p-protocols .gates .photo { display: block; width: 100%; height: auto; aspect-ratio: 1328/520; }
+.p-protocols .gates ol { position: relative; list-style: none; margin: 0; padding: 0; display: grid; align-items: start; justify-items: start; }
+.p-protocols .gates li { grid-area: 1/1; width: min(196px, 74% / var(--n, 4)); margin: var(--y) 0 14px var(--x); text-align: center; transform: translateX(-50%); }
+.p-protocols .gates b { display: block; margin-top: 2px; font: italic 500 31px/1.1 var(--voice); }
+.p-protocols .gates b, .p-protocols .gates .m { color: var(--c); }
+.p-protocols .gates p { margin-top: 3px; font-size: 14px; line-height: 1.4; color: var(--mut); text-wrap: balance; }
+
+/* in a window that is wide and low the still is cut larger, and the dock pushes "Jamtis" up on its own lock: there it has the plate of the next fork */
+@media (min-width: 946px) and (min-aspect-ratio: 7/4) {
+  .p-protocols .stage:not(:has(canvas.on)) .name[data-name="jamtis"] { --dock: 146px; padding: 9px 13px 10px; border-radius: 0 11px 11px 0; background: rgba(8, 8, 10, .6); }
+}
+/* here words reach as far as the lock of Carrot, which is the brightest of all */
+@media (max-width: 1240px) {
+  .p-protocols .key, .p-protocols .name:not(.fork, [data-low]) .m { border-radius: 5px; background: rgba(5, 5, 6, .75); box-shadow: 0 0 7px 5px rgba(5, 5, 6, .75); }
+}
+/* the dock has two rows */
+@media (max-width: 945px) { .p-protocols .names { --dock: 156px; } }
+/* in a column where the picture leaves no room beside it */
+@media (max-width: 900px), (max-aspect-ratio: 1/1) {
+  .p-protocols .names { position: static; order: 6; display: grid; gap: 12px; margin-top: 14px; justify-items: start; }
+  .p-protocols .name { position: static; transform: none !important; }
+  .p-protocols .name[data-low] { padding: 2px 0 2px 12px; background: none; }
+}
+@media (max-width: 900px) {
+  .p-protocols .gates, .p-protocols .gates ol { display: block; }
+  .p-protocols .gates .photo { width: 220%; max-width: none; }
+  .p-protocols .gates ol { padding: 6px 16px 18px; }
+  .p-protocols .gates li { width: auto; margin: 16px 0 0; padding: 0 0 0 12px; text-align: left; transform: none; }
+}
+}

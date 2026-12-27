@@ -21,12 +21,6 @@
  * /sources without this fixture is testing an error response and calling it a
  * page.
  *
- * Correcting a note recorded elsewhere while we are here: verify-future's
- * `mockFeeds` does NOT "abort every other /api/*". It aborts three named globs
- * (`**‍/api/xmr/**`, `**‍/api/nodes*`, `**‍/api/coingecko*`) and fulfils
- * `**‍/api/feeds*`. `/api/status` matches none of them, so the mechanism is
- * "an unmatched pattern falls through", not "everything else is aborted".
- *
  * `at` is FIXED, not generated. verify-shots.mjs walks /sources and a moving
  * timestamp would diff every screenshot.
  *

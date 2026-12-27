@@ -1,6 +1,7 @@
 /**
  * routes/NavTransitions.tsx — one capture-phase click listener that upgrades
- * ordinary in-app link clicks into a view-transitioned navigation.
+ * ordinary in-app link clicks into a view-transitioned navigation, and one that
+ * fetches the script of a page ahead when its link is pointed at.
  *
  * Editing the ~25 `<Link>`/`<NavLink>` call sites across the app instead
  * would churn today and silently regress the next time anyone adds a link
@@ -25,6 +26,7 @@
 import * as React from "react";
 
 import { useViewTransitionNavigate } from "@/design/useViewTransitionNavigate";
+import { POINT_MS, preloadRoutePath } from "@/nav/usePrefetch";
 
 export function NavTransitions(): null {
   const vtNavigate = useViewTransitionNavigate();
@@ -56,8 +58,8 @@ export function NavTransitions(): null {
       // opaque string "null", which never equals a real page origin.
       if (a.origin !== window.location.origin) return;
 
-      // Pure hash change on the SAME page (the skip link, or NavTop.tsx's
-      // "/sources#release-notes" link when already on /sources) — let the
+      // Pure hash change on the SAME page (the skip link, or the foot's link to
+      // the release notes when already on /about/sources) — let the
       // browser do its native, JS-free scroll-to-anchor. Comparing pathname
       // AND search (not just pathname) means a link that changes the query
       // string but keeps the same path still gets a transition.
@@ -71,6 +73,25 @@ export function NavTransitions(): null {
     document.addEventListener("click", onClick, true);
     return () => document.removeEventListener("click", onClick, true);
   }, [vtNavigate]);
+
+  // The keyboard points with its focus.
+  React.useEffect(() => {
+    let timer = 0;
+    function onPoint(e: Event): void {
+      clearTimeout(timer);
+      const a = e.target instanceof Element && e.target.closest("a[href]");
+      if (a instanceof HTMLAnchorElement && a.origin === window.location.origin) {
+        timer = window.setTimeout(() => preloadRoutePath(a.pathname), POINT_MS);
+      }
+    }
+    document.addEventListener("pointerover", onPoint, { passive: true });
+    document.addEventListener("focusin", onPoint);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("pointerover", onPoint);
+      document.removeEventListener("focusin", onPoint);
+    };
+  }, []);
 
   return null;
 }

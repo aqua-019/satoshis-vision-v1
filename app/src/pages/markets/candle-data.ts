@@ -311,10 +311,10 @@ export function fmtAxisDate(t: number, stepMs: number, spanMs = 0): string {
   return String(d.getUTCFullYear());
 }
 
-/** Widest label a given tick spacing can produce, in characters. Drives the
+/** Widest line a given tick spacing can produce, in characters. Drives the
  *  tick count, so the step is sized from the text rather than guessed. */
 function axisLabelChars(stepMs: number, spanMs: number): number {
-  if (stepMs < DAY_MS) return spanMs < DAY_MS ? 5 : 12;  // "00:00" | "12 Mar 00:00"
+  if (stepMs < DAY_MS) return spanMs < DAY_MS ? 5 : 6;   // "00:00" | "12 Mar", its hour below it where one line is too wide
   if (stepMs < 25 * DAY_MS) return 6;     // "12 Mar"
   if (stepMs < 330 * DAY_MS) return 7;    // "Mar '25"
   return 4;                                // "2025"
@@ -324,8 +324,7 @@ function axisLabelChars(stepMs: number, spanMs: number): number {
  * Date ticks on a UNIFORM step across the window, with the count derived from
  * how wide the widest label can be — the pulse time-ladder argument: labels
  * that cannot collide by construction beat labels de-collided afterwards.
- * One em of breathing room between neighbours, the same budget `labelStep`
- * already uses everywhere else in this app.
+ * One em of breathing room between neighbours.
  */
 export function axisTicks(t0: number, t1: number, innerPx: number, fontPx: number): number[] {
   const span = Math.max(1, t1 - t0);

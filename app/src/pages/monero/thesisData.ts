@@ -7,9 +7,9 @@
  * the thesis chunk rather than MoneroPage's. That is not a style choice: the
  * page mounts exactly ONE tab, and `/monero`'s route row had 1,138 B of gzip
  * margin on the base measured for p4·M11 while this module's content is
- * ~13.3 kB gzip on its own. views/index.tsx makes the identical argument for
- * the ten mempool view engines, and verify-bundle.mjs:2288 records that
- * dynamicImports are excluded from a route's closure for exactly that reason.
+ * ~13.3 kB gzip on its own. views/protocols.tsx makes the identical argument
+ * for the simulators, and verify-bundle.mjs records that dynamicImports are
+ * excluded from a route's closure for exactly that reason.
  *
  * GENERATED FROM THE APPROVED MOCKUP, NOT RETYPED. Every string below is
  * byte-identical to `p4-M11-thesis-MOCKUP.html`'s own S / P / TH / WHY /

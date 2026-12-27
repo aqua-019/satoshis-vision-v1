@@ -11,11 +11,7 @@
  * v6.1.5 PR B: those references are now DYNAMIC. Previously all 16 modules were
  * statically imported here, so /simulate's chunk carried all 21 simulators and
  * opening one downloaded twenty you did not ask for — the largest chunk in the
- * tree at 180,572 B raw. Each id now resolves through `lazyView`, the helper
- * views/index.tsx already uses for the six mempool surfaces; this file is
- * adopting an existing idiom, not inventing one. That file's header even
- * describes the separation "protocol-meta.ts already makes for the simulators",
- * which is the split this change finally uses.
+ * tree at 180,572 B raw. Each id now resolves through `lazyView`, below.
  *
  * `Component` stays a lazy REFERENCE, not a call: SimulatePage maps over all 21
  * to build its switcher, and a property read starts no fetch. React invokes the
@@ -23,13 +19,26 @@
  * chunk loads.
  */
 
-import { type ViewComponent, lazyView } from "./index";
+import * as React from "react";
+import type { MoneroLive } from "@/data/types";
 import {
   PROTOCOL_PRIMITIVES_META,
   PROTOCOL_FUTURE_META,
   PROTOCOL_METAPHORS_META,
   type ProtocolMetaBase,
 } from "./protocol-meta";
+
+interface ViewProps {
+  data: MoneroLive;
+  bg?: { intensity?: "calm" | "busy" | "chaotic"; scan?: boolean };
+}
+
+type ViewComponent = React.ComponentType<ViewProps>;
+
+/** Vite needs each `import()` specifier to be a static string literal to split
+ *  a chunk for it, so every entry below writes its own. */
+const lazyView = (load: () => Promise<{ [k: string]: unknown }>, name: string): ViewComponent =>
+  React.lazy(async () => ({ default: (await load())[name] as ViewComponent }));
 
 /* metaphors.tsx exports EIGHT of the 21, so its eight entries share one
  * importer — Vite emits one chunk for the module and the eight lazy wrappers

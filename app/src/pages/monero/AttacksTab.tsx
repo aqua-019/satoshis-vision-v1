@@ -106,7 +106,7 @@ export function AttacksTab(_props: MoneroTabProps) {
                 <div className="mono" style={{ fontSize: "var(--fs-mono)", color: "var(--ink-100)" }}>{p.title}</div>
                 <p className="mono dim" style={{ margin: "4px 0 0", fontSize: "var(--fs-body)", lineHeight: 1.6 }}>{p.note}</p>
               </div>
-              <span style={{ fontSize: "var(--fs-label)", color: p.severity, textTransform: "uppercase", letterSpacing: "0.14em", textAlign: "right" }}>{p.status}</span>
+              <span style={{ fontSize: "var(--fs-label)", color: p.severity, textTransform: "uppercase", letterSpacing: "0.06em", textAlign: "right" }}>{p.status}</span>
             </div>
           ))}
         </div>
@@ -133,7 +133,7 @@ export function AttacksTab(_props: MoneroTabProps) {
         </p>
         <p className="mono dim" style={{ fontSize: "var(--fs-body)", lineHeight: 1.75 }}>
           Operational attacks — phishing, timing correlation, KYC at the on-ramp — remain effective against careless users.
-          The protocol itself has held. FCMP++ will close most remaining theoretical attack surface when it activates — targeted for March 2027 by the working plan for the fork.
+          The protocol itself has held. FCMP++ will close most remaining theoretical attack surface when it activates — no date set.
         </p>
       </Card>
     </div>

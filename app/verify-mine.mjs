@@ -1,543 +1,573 @@
-// verify-mine.mjs — DOM gate for /operate/mine, the 15th route.
+// verify-mine.mjs — Mine (/operate/mine), the page in src/v7/mine.
 //
-// Sections:
-//   §0  instrument floors — the source parses everything below compares against
-//   §1  the route resolves, is PRERENDERED, and all four walkthroughs are in
-//       that HTML (the JS-off reader gets the instructions, not four buttons)
-//   §2  four Disclosure rows, single-select, BOTH aria polarities
-//   §3  every rendered command matches its recorded upstream quote
-//   §4  the honesty invariants — no earnings, no device hashrate, the privacy
-//       caveat present, the miner's own donation disclosed
-//   §5  the one live number is real or an em-dash, and says where it came from
-//   §6  the visual — DOM labels, no SVG text, no numerals, and a still frame
-//       that keeps its information
-//   §7  every in-app link resolves to a route that exists
-//   §8  390px
-//   §9  reduced motion — nothing running, no SMIL, and the field still reads
+// The commands, the facts and the arithmetic of the page stand in three files that need nothing else of the
+// site. This gate reads them as they are and holds them against lists of its own, typed from the sources and
+// worked out by hand: a flag, a port, a day or a speed that changes there has to change here too. Then it opens
+// the page: without a script, with two answers of the site's server, with parts of one, with none, by keyboard
+// alone, and by touch alone with a picture that moves.
 //
-// ── NO COLD-BOOT BYPASS HERE, DELIBERATELY — do not "restore" it. ─────────
-// verify-peers.mjs and verify-superstress.mjs carry the identical note and the
-// identical reason. verify-coldboot-live §0 audits the gates that install the
-// bypass against the set its own patterns detect as REACHING `/`. This gate
-// never navigates to `/`, holds no array containing '/', names no R.HOME, and
-// does not ITERATE the canonical ROUTES (it imports that list purely as a
-// membership predicate — `.includes()` in §7, the exact shape §0's own comment
-// in that gate carves out). A gate that installs a bypass it does not need is a
-// false positive in that proxy and reds §0 with "DETECTOR STALE".
+// It cannot say whether a command mines, only that it is the one its source gives. The stage and its stills
+// belong to verify-stage, colours to verify-contrast, and the width of a phone to verify-mobile.
 //
-// ── WHY §3 IS NOT A SOURCE-COMPARED-TO-ITSELF CHECK ──────────────────────
-// p3·19 recorded a gate that "proved" a single-source rule by comparing two
-// values derived from ONE array, so an edit moved both sides and it stayed
-// green. This is deliberately the other shape. The commands live as JSX string
-// literals in MinePage.tsx; UPSTREAM holds an independent transcription of the
-// same lines, taken from the READMEs named beside it. They are two copies with
-// no common ancestor in this repo, so editing either one reds — which is
-// exactly the drift worth catching, because a command that quietly stops
-// matching its upstream source is a walkthrough that no longer works.
-//
-// BLIND SPOTS (stated, not hidden):
-//   — Whether the commands actually mine. Nothing offline can know that, and
-//     nothing here claims it. §3 asserts the page agrees with the transcription
-//     of upstream; whether upstream is still right is an operator check.
-//   — Upstream URL reachability. Egress to github.com is blocked here (raw
-//     .githubusercontent answers, github.com does not), so §7 checks in-app
-//     links only and the external ones are listed for a human.
-//   — The LIVE feed face. serve-dist answers /api/** with 501, so §5 exercises
-//     the degraded branch. That is the branch that matters for the honesty
-//     claim (an em-dash, never a synthesised number) and it is the only one
-//     reachable here; the live face is verify-mobile's site-wide live-state run.
-//   — Prose QUALITY. This gate checks that the honest sentences are present and
-//     the dishonest ones absent. It cannot check that the guide is any good.
-//
-// Run against serve-dist (NOT vite preview — see verify-future.mjs header):
-//   npm run build && npm run wait-preview && node verify-mine.mjs
-
+// NO COLD-BOOT BYPASS HERE, and none is to be added: this gate never goes to `/`, holds no array with '/' in
+// it, names no R.HOME and does not iterate the canonical ROUTES. verify-coldboot-live §0 reads this file for that.
 import { readFileSync } from 'node:fs';
-import { join, dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { launch } from './verify-lib.mjs';
-import { makeReporter } from './verify-reporter.mjs';
-import { ROUTES } from './scripts/routes.mjs';
+import { BASE, launchChromium, makeReporter } from './verify-lib.mjs';
+import { COMMANDS } from './src/v7/mine/lists/commands.ts';
+import { FACTS } from './src/v7/mine/lists/facts.ts';
+import { CPUS, dollars, equals, speed, wait } from './src/v7/mine/rig.ts';
 
-const BASE = 'http://localhost:4173';
-const __dirname = dirname(fileURLToPath(import.meta.url));
 const R = makeReporter('verify-mine');
+const PAGE = BASE + '/operate/mine', ROOT = '[data-v7-page="mine"]';
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+/** What is in one and not in the other, for the line of a red. */
+const differ = (got, want) => [...new Set([...Object.keys(got), ...Object.keys(want)])].filter((k) => !same(got[k], want[k])).map((k) => `${k}: ${JSON.stringify(got[k])}, wanted ${JSON.stringify(want[k])}`).join('\n     ');
 
-const MINE = '/operate/mine';
+/* ══ §1 · the lists ═══════════════════════════════════════════════════════ */
+R.group('§1 · commands, facts and arithmetic, against a list of this gate');
 
-/* ══ §0 · instrument floors ═════════════════════════════════════════════
-   Every set-difference below is vacuously true if its parse returns nothing,
-   which is the defect verify-ia §7b and verify-superstress §0 each open with a
-   floor to prevent. Each parse is asserted non-empty BEFORE anything reads it,
-   and the sections that depend on a failed parse decline rather than pass. */
-R.group('§0 · instrument floors — the parses everything below depends on');
+const RUN = {
+  winNode: '.\\Monero\\monerod.exe --zmq-pub tcp://127.0.0.1:18083 --out-peers 32 --in-peers 64 --add-priority-node=p2pmd.xmrvsbeast.com:18080 --add-priority-node=nodes.hashvault.pro:18080 --enforce-dns-checkpointing --enable-dns-blocklist --no-igd',
+  winPool: '.\\p2pool.exe --host 127.0.0.1 --wallet YOUR_WALLET_ADDRESS --mini --no-upnp',
+  winMiner: '.\\xmrig.exe -o 127.0.0.1:3333',
+  pages: 'sudo sysctl vm.nr_hugepages=3072',
+  node: './monerod --zmq-pub tcp://127.0.0.1:18083 --out-peers 32 --in-peers 64 --add-priority-node=p2pmd.xmrvsbeast.com:18080 --add-priority-node=nodes.hashvault.pro:18080 --enforce-dns-checkpointing --enable-dns-blocklist --no-igd',
+  pool: './p2pool --host 127.0.0.1 --wallet YOUR_WALLET_ADDRESS --mini --no-upnp',
+  miner: './xmrig -o 127.0.0.1:3333',
+  log: "grep -E 'WARNING|ERROR' p2pool.log",
+  phoneNeeds: 'pkg install git build-essential cmake libuv libzmq libcurl openssl',
+  phoneGet: 'git clone https://github.com/xmrig/xmrig && mkdir xmrig/build && cd xmrig/build',
+  phoneCheck: 'pkg install gnupg && gpg --import ../doc/gpg_keys/xmrig.asc && git verify-commit HEAD',
+  phoneBuild: 'cmake .. -DWITH_HWLOC=OFF && make -j$(nproc)',
+  phoneMiner: './xmrig -o 192.168.1.10:3333',
+};
+/** The terminal of each system: its title, and its steps and lines in the order in which somebody types them. */
+const TERMS = {
+  windows: ['Command prompt', '1 · Your node', 'winNode', '2 · P2Pool, once the node is synced', 'winPool', '3 · The miner', 'winMiner'],
+  linux: ['Terminal', '1 · Large pages for all three', 'pages', '2 · Your node', 'node', '3 · P2Pool, once the node is synced', 'pool', '4 · The miner', 'miner', '5 · A quiet answer here is a good one', 'log'],
+  macos: ['Terminal', '1 · Your node', 'node', '2 · P2Pool, once the node is synced', 'pool', '3 · The miner', 'miner'],
+  android: ['Termux', '1 · What the build needs', 'phoneNeeds', '2 · Get the miner', 'phoneGet', '3 · Check who signed it', 'phoneCheck', '4 · Build it', 'phoneBuild', '5 · Point it at a P2Pool you run at home', 'phoneMiner'],
+};
+const KEY = '9AC4 CEA8 E66E 35A5 C7CD DC1B 446A 5363 8BE9 4409';
 
-const SRC = readFileSync(join(__dirname, 'src/pages/MinePage.tsx'), 'utf8');
-R.ok(SRC.length > 8000, `MinePage.tsx read (${SRC.length} chars)`);
+const listed = Object.fromEntries(Object.entries(COMMANDS).map(([k, c]) => [k, c.run]));
+R.ok(same(listed, RUN), `all ${Object.keys(RUN).length} commands are the ones this gate knows, byte for byte`, differ(listed, RUN));
 
-/** Every `cmd("id", "…")` call site, in source order. */
-const CMDS = [...SRC.matchAll(/\bcmd\(\s*"([a-z0-9]+)"\s*,\s*"((?:[^"\\]|\\.)*)"\s*\)/g)]
-  .map((m) => ({ id: m[1], cmd: m[2].replace(/\\"/g, '"').replace(/\\\\/g, '\\') }));
-R.ok(CMDS.length >= 15,
-  `parsed the page's command list from source (${CMDS.length} cmd() call sites)`,
-  'a parse returning nothing would make §3 vacuously true');
-
-/** The four platform ids, parsed from the Disclosure rows rather than retyped. */
-const PLATFORMS = [...SRC.matchAll(/<Disclosure\s+id="([a-z]+)"/g)].map((m) => m[1]);
-R.ok(PLATFORMS.length === 4,
-  `four platform disclosures declared in source (${PLATFORMS.join(', ') || 'NONE'})`);
-
-/* ══ THE UPSTREAM TRANSCRIPTION ═════════════════════════════════════════
-   An INDEPENDENT copy of the command lines, transcribed from the upstream
-   READMEs named below. It shares no ancestor with the page's own JSX literals,
-   which is what makes §3 a real comparison — see this file's header.
-
-   Sources, each read at its canonical raw URL:
-     P2Pool  SChernykh/p2pool README — "Mining on GNU/Linux", "Mining on
-             Windows", "macOS", "Android (Termux)"
-     XMRig   xmrig/xmrig README, and its own CMakeLists options for the
-             hwloc flag
-   Two facts the Termux block rests on were MEASURED against the termux-packages
-   tree rather than assumed: there is no `xmrig` package (404), which is why it
-   is compiled, and there is no `hwloc` package (404), which is why the build
-   passes -DWITH_HWLOC=OFF while `libuv`, `openssl` and `build-essential` all
-   resolve (200). */
-const MONEROD =
-  './monerod --zmq-pub tcp://127.0.0.1:18083 --out-peers 32 --in-peers 64 ' +
-  '--add-priority-node=p2pmd.xmrvsbeast.com:18080 --add-priority-node=nodes.hashvault.pro:18080 ' +
-  '--enforce-dns-checkpointing --enable-dns-blocklist';
-
-const UPSTREAM = [
-  'sudo sysctl vm.nr_hugepages=3072',
-  MONEROD,
-  './p2pool --host 127.0.0.1 --wallet YOUR_WALLET_ADDRESS --mini',
-  './xmrig -o 127.0.0.1:3333',
-  "grep -E 'WARNING|ERROR' p2pool.log",
-  '.\\p2pool.exe --host 127.0.0.1 --wallet YOUR_WALLET_ADDRESS --mini',
-  '.\\xmrig.exe -o 127.0.0.1:3333',
-  'brew update && brew install git cmake libuv zmq libpgm curl',
-  'git clone --recursive https://github.com/SChernykh/p2pool',
-  'pkg install git build-essential cmake libuv libzmq libcurl openssl',
-  'cmake .. -DWITH_HWLOC=OFF && make -j$(nproc)',
-];
-UPSTREAM.push(
-  '.\\Monero\\monerod.exe --zmq-pub tcp://127.0.0.1:18083 --out-peers 32 --in-peers 64 ' +
-  '--add-priority-node=p2pmd.xmrvsbeast.com:18080 --add-priority-node=nodes.hashvault.pro:18080 ' +
-  '--enforce-dns-checkpointing --enable-dns-blocklist');
-R.ok(UPSTREAM.length === 12, `upstream transcription holds ${UPSTREAM.length} verbatim command lines`);
-
-/* NOT VERBATIM, AND DECLARED ONE BY ONE WITH ITS REASON.
-   This list exists because the page's first draft claimed every command was a
-   quote while three were not, and only READING caught it — no assertion could,
-   because the gate at that point only checked that the quotes it knew about
-   were PRESENT. Absence of a check is not a check.
-   Each entry names why it is not a quote. §3 asserts the rendered set is
-   covered by UPSTREAM ∪ these, so a FOURTH non-quoted command cannot appear
-   without someone declaring it here and on the page. */
-const DERIVED = [
-  ['cd p2pool && mkdir build && cd build && cmake .. && make -j$(sysctl -n hw.logicalcpu)',
-   "P2Pool's macOS build steps, JOINED — upstream lists these as consecutive lines; " +
-   'they are concatenated so one copy does the whole build. Every segment is upstream\'s.'],
-  ['git clone https://github.com/xmrig/xmrig && mkdir xmrig/build && cd xmrig/build',
-   'XMRig publishes its build guide at xmrig.com/docs, which this page cannot quote and ' +
-   'this gate cannot reach. These are the standard CMake steps, and the page says so.'],
-  ['./xmrig -o 192.168.1.10:3333',
-   "XMRig's own invocation with the HOST changed: a phone points at a P2Pool on the LAN, " +
-   'not at localhost. The page marks this line as the adapted one where it appears.'],
-];
-R.ok(DERIVED.length === 3, `${DERIVED.length} commands are declared NOT verbatim, each with a reason`);
-
-const { browser } = await launch();
-
-try {
-  /* ══ §1 · the route, and what a JS-off reader gets ════════════════════ */
-  R.group('§1 · the route resolves and every walkthrough ships in the prerendered HTML');
-
-  const page = await browser.newPage();
-  const resp = await page.goto(BASE + MINE, { waitUntil: 'networkidle' });
-  R.ok(resp && resp.status() === 200, `${MINE} responds 200 (${resp && resp.status()})`);
-
-  const h1 = await page.evaluate(() => document.querySelector('h1#page-title')?.innerText.trim() ?? '');
-  R.ok(h1.length > 0, `the page renders an <h1#page-title> ("${h1}")`);
-
-  /* JS OFF. Disclosure renders its panel ALWAYS and toggles `hidden`, and
-     index.html's <noscript> reveals `.nojs-reveal`, so all four walkthroughs
-     must be readable with scripting disabled — the Tor-at-Safest reader this
-     site prerenders for. p3·16 measured the conditional-mount alternative at
-     ZERO panels in the document; this is the assertion that keeps it at four. */
-  const nojsCtx = await browser.newContext({ javaScriptEnabled: false });
-  const nojs = await nojsCtx.newPage();
-  await nojs.goto(BASE + MINE, { waitUntil: 'domcontentloaded' });
-  const nojsPanels = await nojs.evaluate(() => {
-    const els = [...document.querySelectorAll('.disc-panel')];
-    return { n: els.length, chars: els.reduce((a, e) => a + e.textContent.trim().length, 0) };
-  });
-  R.ok(nojsPanels.n === 4,
-    `with JavaScript OFF the document carries all four walkthrough panels (${nojsPanels.n})`);
-  R.ok(nojsPanels.chars > 2000,
-    `and they carry their real content, not empty shells (${nojsPanels.chars} chars)`);
-  await nojsCtx.close();
-
-  /* ══ §2 · the accordion ═══════════════════════════════════════════════ */
-  R.group('§2 · four disclosure rows, single-select, both aria polarities');
-
-  const domIds = await page.evaluate(() =>
-    [...document.querySelectorAll('[data-disclosure]')].map((e) => e.getAttribute('data-disclosure')));
-  R.ok(domIds.length === 4, `four disclosure rows render (${domIds.join(', ') || 'NONE'})`);
-  R.ok(PLATFORMS.every((p) => domIds.includes(p)),
-    'every platform declared in source renders a row',
-    `source: ${PLATFORMS.join(',')} · dom: ${domIds.join(',')}`);
-
-  const openCount = async (p) => p.evaluate(() =>
-    [...document.querySelectorAll('[data-disclosure] button')]
-      .filter((b) => b.getAttribute('aria-expanded') === 'true').length);
-
-  R.ok((await openCount(page)) === 1, 'exactly one row is open on arrival');
-
-  /* Click through Playwright and WAIT for the commit. `page.evaluate(() => {
-     btn.click(); return read(); })` measures the PREVIOUS render, because a
-     React-state-controlled component does not change in the same synchronous
-     tick — the race p4·03 recorded as producing two reds with one cause. */
-  for (const id of domIds) {
-    await page.click(`[data-disclosure="${id}"] button`);
-    await page.waitForFunction(
-      (x) => document.querySelector(`[data-disclosure="${x}"] button`)?.getAttribute('aria-expanded') === 'true',
-      id, { timeout: 4000 });
-    const n = await openCount(page);
-    const panelChars = await page.evaluate((x) => {
-      const b = document.querySelector(`[data-disclosure="${x}"] button`);
-      const p = document.getElementById(b.getAttribute('aria-controls'));
-      return p && !p.hasAttribute('hidden') ? p.innerText.trim().length : -1;
-    }, id);
-    R.ok(n === 1, `opening "${id}" leaves exactly one row open (${n})`);
-    R.ok(panelChars > 400, `"${id}" reveals a complete walkthrough (${panelChars} chars)`);
-  }
-
-  /* ══ §3 · every command matches its upstream quote ════════════════════ */
-  R.group('§3 · every rendered command matches the recorded upstream line');
-
-  /* textContent, NOT innerText, and this is the difference between a real check
-     and a vacuous one. The accordion is SINGLE-SELECT, so three of the four
-     panels carry `hidden` at any moment — and `innerText` returns '' for a
-     hidden element. Reading it here would have compared the UPSTREAM list
-     against ONE platform's commands and silently ignored the other three,
-     while reporting the same green. `textContent` sees every panel, which is
-     also the honest subject: the question is what the PAGE contains, not what
-     happens to be expanded. */
-  const allCmdText = await page.evaluate(() =>
-    [...document.querySelectorAll('.disc-panel code.mono')].map((c) => c.textContent.trim()));
-  R.ok(allCmdText.length >= 15,
-    `the opened walkthroughs render ${allCmdText.length} command lines`);
-
-  // The rendered text is prefixed with the shell prompt "$ " by <Cmd>.
-  const rendered = allCmdText.map((t) => t.replace(/^\$\s*/, ''));
-  const body0 = await page.evaluate(() => document.querySelector('.page-shell').textContent);
-  const missing = UPSTREAM.filter((u) => !rendered.some((r) => r === u));
-  R.ok(missing.length === 0,
-    `all ${UPSTREAM.length} recorded upstream command lines render VERBATIM`,
-    missing.length ? `not found on the page: ${missing.map((m) => JSON.stringify(m)).join(' · ')}` : '');
-
-  // The other direction: nothing on the page invents a command shape that no
-  // upstream README uses. Checked structurally rather than by whitelist — every
-  // command must invoke one of the four programs this page is about.
-  const KNOWN_PROGRAM = /(monerod|p2pool|xmrig|brew|pkg|sudo sysctl|git clone|cmake|grep|cd )/i;
-  const alien = rendered.filter((c) => !KNOWN_PROGRAM.test(c));
-  R.ok(alien.length === 0,
-    'every rendered command invokes one of the programs this page documents',
-    alien.join(' · '));
-
-  // Source and DOM agree on the COUNT too — a command deleted from the render
-  // but left in source (or the reverse) is drift this catches.
-  R.ok(rendered.length === CMDS.length,
-    `source cmd() count and rendered command count agree (${CMDS.length} / ${rendered.length})`);
-
-  /* THE PAGE'S OWN CLAIM, HELD TO ITS WORD. It says every command is quoted
-     upstream "with ONE exception, marked where it appears". Found by READING
-     rather than by any assertion: an earlier draft made the claim unqualified
-     while carrying a macOS monerod line I had composed by dropping two flags,
-     and an Android line with an adapted host. The macOS line is now the
-     verbatim upstream invocation; the Android one is declared in ADAPTED.
-     This asserts the exception count has not grown past what the page admits. */
-  const derivedCmds = DERIVED.map(([c]) => c);
-  const unquoted = rendered.filter((c) => !UPSTREAM.includes(c));
-  const undeclared = unquoted.filter((c) => !derivedCmds.includes(c));
-  R.ok(undeclared.length === 0,
-    `every rendered command is a verbatim quote or one of the ${DERIVED.length} declared derivations`,
-    undeclared.length ? `UNDECLARED: ${undeclared.join(' · ')}` : '');
-  R.ok(unquoted.length === DERIVED.length,
-    `the non-quoted set is exactly the declared one (${unquoted.length} of ${DERIVED.length})`);
-  R.ok(/not (a )?quote|standard CMake|adapted|exception/i.test(body0),
-    'and the PAGE says it carries non-quoted lines rather than claiming a clean sweep');
-
-  /* ══ §4 · the honesty invariants ══════════════════════════════════════ */
-  R.group('§4 · what this page must never print, and what it must');
-
-  /* textContent again — see §3. Three walkthroughs are `hidden` at any moment
-     and innerText cannot see them, so an innerText body would have let a
-     forbidden claim hide in a collapsed panel and still reported green. */
-  const body = await page.evaluate(() => document.querySelector('.page-shell').textContent);
-  R.ok(body.length > 4000, `read the rendered page body (${body.length} chars)`);
-
-  /* NO EARNINGS FIGURE. `$` alone is unusable as a probe — every command row
-     renders a shell prompt and `$(nproc)` is a real substitution — so this
-     keys on a dollar immediately followed by a digit.
-     THE RETURN-WORD CHECK IS DELIBERATELY NOT A WORD BAN, and the first draft
-     of it was. Banning `/profit/` outright would have reddened an HONEST
-     sentence ("mining one CPU is not profitable, and that is not the point"),
-     which is the opposite of what this section is for: the defect is a
-     QUANTIFIED claim of return, not the vocabulary of return. So it fires only
-     on a NUMBER standing within a clause of one of those words — a shape that
-     honest prose does not have and an earnings estimate cannot avoid. */
-  const EARNINGS = [
-    [/\$\s?\d/, 'a dollar figure'],
-    [/\bROI\b/, 'ROI'],
-    [/\bpayback\b/i, 'payback'],
-    [/\d[^.]{0,40}\b(profit|earn|earning|earnings|revenue|income|payout per|per day|per month)\b/i,
-     'a number within a clause of a return word'],
-    [/\b(profit|earn|earning|earnings|revenue|income)\b[^.]{0,40}\d/i,
-     'a return word within a clause of a number'],
-  ];
-  const earningsHits = EARNINGS.filter(([re]) => re.test(body)).map(([, why]) => why);
-  R.ok(earningsHits.length === 0,
-    'the page quantifies no return — no earnings estimate anywhere',
-    earningsHits.join(' · '));
-
-  /* NO DEVICE HASHRATE. The invariant is positional, not lexical: every "H/s"
-     on the page must sit inside the one live element that carries a NODE badge.
-     A sentence like "a phone does a few hundred H/s" would land outside it and
-     red — which is the drift worth catching, since that number depends on core
-     count, cache, memory bandwidth and whether huge pages were granted. */
-  const hs = await page.evaluate(() => {
-    const all = (document.querySelector('.page-shell').textContent.match(/H\/s/g) || []).length;
-    const el = document.querySelector('[data-live-hashrate]');
-    const inside = el ? (el.textContent.match(/H\/s/g) || []).length : 0;
-    return { all, inside };
-  });
-  R.ok(hs.all === hs.inside,
-    `every "H/s" on the page sits inside the live NODE readout (${hs.inside} of ${hs.all})`,
-    'a device-hashrate claim would land outside it');
-
-  /* AND THE ABOVE IS 0-of-0 IN THIS FEED STATE, WHICH IS NOT COVERAGE.
-     Found by reading this gate's own first green run: serve-dist answers
-     /api/** with 501, so the readout is an em-dash and the page contains NO
-     "H/s" at all — the positional assertion is then trivially true and proves
-     only that nothing ELSE carries one. It still catches the defect it exists
-     for (a prose hashrate reds it), but "0 of 0" must not be read as "the
-     readout was checked". So the unit is pinned at SOURCE instead, where the
-     live branch is visible whatever the feed is doing: exactly one "GH/s"
-     template exists in the page, and it is inside the marked span. */
-  const gh = [...SRC.matchAll(/GH\/s/g)].length;
-  R.ok(gh === 1, `the page declares exactly one hashrate unit in source (${gh})`);
-  // Sliced between the marker and its closing tag rather than matched with a
-  // character class: the JSX in between contains `}` (from `${…}`), which any
-  // `[^}]*` would stop at — a regex that fails against correct code.
-  const flat = SRC.replace(/\s+/g, ' ');
-  const openAt = flat.indexOf('data-live-hashrate');
-  const closeAt = flat.indexOf('</span>', openAt);
-  const inSpan = openAt >= 0 && closeAt > openAt ? flat.slice(openAt, closeAt) : '';
-  R.ok(inSpan.includes('GH/s'),
-    'and that unit is inside the [data-live-hashrate] span, not loose in prose');
-
-  /* NO POOL RANKING, plus the POSITIVE control that says why. Without the
-     second assertion, "no share figure" cannot be told apart from "the page
-     never mentions the subject". */
-  R.ok(!/network share|% of the network|share of (the )?network/i.test(body),
-    'the page states no pool network-share figure');
-  R.ok(/not.{0,40}measur|cannot be measured|do not tag|don't tag/i.test(body),
-    'and it SAYS why — pool attribution is not measurable from here');
-
-  /* THE PRIVACY CAVEAT. Case-insensitive deliberately: this repo has already
-     paid for a case-SENSITIVE regex run against text a stylesheet uppercases. */
-  R.ok(/wallet addresses are public on p2pool/i.test(body),
-    'the P2Pool address-publicity caveat renders in full');
-  R.ok(/new (mainnet )?wallet/i.test(body),
-    'and the page gives the remedy (a fresh wallet for mining)');
-
-  /* THE MINER'S OWN DONATION. The reader is being told to run software that
-     pays its author by default; that belongs on the page telling them to. */
-  R.ok(/1%/.test(body) && /donat/i.test(body),
-    "XMRig's default 1% donation is disclosed on the page");
-
-  /* NO INVENTED SUCCESSOR-POW CLAIM. Work on the next proof of work is real and
-     upstream; nothing about it may be asserted here. */
-  R.ok(!/RandomX\s*2(\.0)?\b/i.test(body),
-    'no RandomX-successor version number is asserted');
-  R.ok(!/\b(RandomX|proof of work)[^.]{0,80}\b(will|guaranteed|forever remain|always remain)\b/i.test(body),
-    'no guarantee is made about the proof of work staying CPU-friendly');
-
-  /* ══ §5 · the one live number ═════════════════════════════════════════ */
-  R.group('§5 · the live reading is real or an em-dash, and names its source');
-
-  const live = await page.evaluate(() => {
-    const el = document.querySelector('[data-live-hashrate]');
-    const tile = el && el.closest('.stat');
-    return {
-      present: !!el,
-      value: el ? el.innerText.trim() : null,
-      label: tile ? tile.querySelector('.lbl')?.innerText.trim() : null,
-      prov: tile ? !!tile.querySelector('.prov') : false,
-    };
-  });
-  R.ok(live.present, 'the live hashrate readout element exists');
-  R.ok(live.label && /hashrate/i.test(live.label),
-    `and it is the labelled network-hashrate tile ("${live.label}")`);
-  // serve-dist answers /api/** with 501, so this is the DEGRADED face.
-  R.ok(live.value === '—',
-    `with the feed unavailable it renders an em-dash, never a number ("${live.value}")`);
-  R.ok(live.prov, 'and it carries a provenance badge saying where the figure comes from');
-
-  /* ══ §6 · the visual ══════════════════════════════════════════════════ */
-  R.group('§6 · the decentralization field — DOM labels, no numerals, reserved box');
-
-  const field = await page.evaluate(() => {
-    const svg = document.querySelector('svg[data-mine-field]');
-    if (!svg) return null;
-    const fig = svg.closest('figure');
-    const box = svg.parentElement.getBoundingClientRect();
-    return {
-      mode: svg.getAttribute('data-mine-field'),
-      peers: svg.querySelectorAll('circle:not([data-mine-pulse])').length,
-      pulses: svg.querySelectorAll('[data-mine-pulse]').length,
-      links: svg.querySelectorAll('line').length,
-      svgText: svg.querySelectorAll('text, tspan').length,
-      smil: svg.querySelectorAll('animate, animateTransform, animateMotion, set').length,
-      radii: [...new Set([...svg.querySelectorAll('circle:not([data-mine-pulse])')].map((c) => c.getAttribute('r')))],
-      caption: fig ? (fig.querySelector('figcaption')?.innerText.trim().length ?? 0) : 0,
-      w: Math.round(box.width), h: Math.round(box.height),
-    };
-  });
-  R.ok(field !== null, 'the field renders');
-  if (field) {
-    R.ok(field.peers >= 30, `it draws a field of peers (${field.peers})`);
-    R.ok(field.links >= 30, `connected to each other (${field.links} links)`);
-    R.ok(field.radii.length === 1,
-      `every peer is drawn at the SAME radius — no node is bigger (r=${field.radii.join('/')})`);
-    /* NO SVG TEXT AT ALL, and this is a constraint rather than an aesthetic:
-       an <svg> with a viewBox is DOWNSCALED at 390, and verify-mobile §6
-       measures SVG text through getScreenCTM in RENDERED space against a
-       BOUNDED offender list. A label in here would be a second offender. */
-    R.ok(field.svgText === 0,
-      `the field contains no SVG text node (${field.svgText}) — every label is DOM`);
-    R.ok(field.caption > 120,
-      `and the DOM caption carries the meaning instead (${field.caption} chars)`);
-    R.ok(field.smil === 0,
-      `no SMIL (${field.smil}) — it is invisible to CSS reduced motion, so it may not be used`);
-    R.ok(field.h > 100 && field.w > 100,
-      `the box is reserved before paint (${field.w}×${field.h})`);
-  }
-
-  /* THE MOTION, BOTH POLARITIES. Without the moving control, "it is still under
-     reduce" cannot be told apart from "it never moved at all". */
-  const sample = () => page.evaluate(() =>
-    [...document.querySelectorAll('[data-mine-pulse]')].map((c) => c.getAttribute('cx')).join(','));
-  const s1 = await sample();
-  await page.waitForTimeout(1200);
-  const s2 = await sample();
-  R.ok(s1 !== s2, 'with motion allowed the pulses actually move (positive control)');
-
-  /* ══ §7 · links ═══════════════════════════════════════════════════════ */
-  R.group('§7 · every in-app link resolves to a route that exists');
-
-  const hrefs = await page.evaluate(() =>
-    [...document.querySelectorAll('.page-shell a[href^="/"]')].map((a) => a.getAttribute('href')));
-  R.ok(hrefs.length >= 4, `the page carries in-app links (${hrefs.length})`);
-  // ROUTES is used as a MEMBERSHIP PREDICATE here and never iterated — see the
-  // header, and verify-coldboot-live §0's own carve-out for exactly this shape.
-  const TAB_OK = /^\/(monero|learn)\/[a-z-]+(\?[a-z]+=[a-z-]+)?$/;
-  const bad = hrefs.filter((h) => {
-    const path = h.split('?')[0].split('#')[0];
-    return !ROUTES.includes(path) && !TAB_OK.test(h);
-  });
-  R.ok(bad.length === 0, 'every in-app link is a real route or a real tab path', bad.join(' · '));
-  R.ok(hrefs.some((h) => h.startsWith('/operate/node')),
-    'the node page — this page\'s stated prerequisite — is linked');
-
-  /* ══ §8 · 390px ═══════════════════════════════════════════════════════ */
-  R.group('§8 · 390px');
-
-  const phone = await browser.newPage();
-  await phone.setViewportSize({ width: 390, height: 844 });
-  await phone.goto(BASE + MINE, { waitUntil: 'networkidle' });
-
-  /* Measured with BOUNDING RECTS, not documentElement.scrollWidth: html/body
-     carry `overflow-x: clip` below 769px, so the scroll metric structurally
-     cannot move and an assertion on it is vacuous. p4·02's finding. */
-  const over = await phone.evaluate(() => {
-    const out = [];
-    for (const el of document.querySelectorAll('.page-shell *')) {
-      const r = el.getBoundingClientRect();
-      if (r.width > 0 && r.right > window.innerWidth + 1) out.push(`${el.tagName}.${el.className}`.slice(0, 60));
-    }
-    return out;
-  });
-  R.ok(over.length === 0, `nothing overflows the viewport at 390px (${over.length})`, over.slice(0, 4).join(' · '));
-
-  const small = await phone.evaluate(() => {
-    const out = [];
-    for (const el of document.querySelectorAll('.page-shell *')) {
-      if (el.namespaceURI === 'http://www.w3.org/2000/svg') continue;
-      if (el.classList && el.classList.contains('sr-only')) continue;
-      const own = [...el.childNodes].filter((n) => n.nodeType === 3 && n.textContent.trim()).length;
-      if (!own) continue;
-      const fs = parseFloat(getComputedStyle(el).fontSize);
-      if (fs < 12) out.push(`${el.tagName}.${el.className}@${fs}px`.slice(0, 70));
-    }
-    return out;
-  });
-  R.ok(small.length === 0,
-    `no HTML text under 12px at 390px (${small.length})`, small.slice(0, 5).join(' · '));
-
-  /* ══ §9 · reduced motion ══════════════════════════════════════════════ */
-  R.group('§9 · reduced motion — nothing runs, and the field still reads');
-
-  const rm = await browser.newPage();
-  await rm.emulateMedia({ reducedMotion: 'reduce' });
-  await rm.goto(BASE + MINE, { waitUntil: 'networkidle' });
-
-  const anims = await rm.evaluate(() =>
-    (document.getAnimations ? document.getAnimations() : []).filter((a) => a.playState === 'running').length);
-  R.ok(anims === 0, `zero running animations under reduced motion (active: ${anims})`);
-
-  const rmMode = await rm.evaluate(() =>
-    document.querySelector('svg[data-mine-field]')?.getAttribute('data-mine-field'));
-  R.ok(rmMode === 'static', `the field reports its static mode ("${rmMode}")`);
-
-  const rmA = await rm.evaluate(() =>
-    [...document.querySelectorAll('[data-mine-pulse]')].map((c) => c.getAttribute('cx')).join(','));
-  await rm.waitForTimeout(1200);
-  const rmB = await rm.evaluate(() =>
-    [...document.querySelectorAll('[data-mine-pulse]')].map((c) => c.getAttribute('cx')).join(','));
-  R.ok(rmA === rmB && rmA.length > 0, 'and nothing moves (negative control, paired with §6\'s positive one)');
-
-  /* THE STILL FRAME LOSES NO INFORMATION, asserted on the PHASE rather than
-     inferred from pixels. Under reduce the animation clock is 0, so each
-     pulse's phase collapses to its SEEDED offset — six distinct, spread values
-     are what keeps "a solution can originate at any peer" legible with nothing
-     moving. Drop the seeded offset and every phase becomes 0.000: this reds. */
-  const us = await rm.evaluate(() =>
-    [...document.querySelectorAll('[data-mine-pulse]')].map((c) => parseFloat(c.getAttribute('data-mine-pulse-u'))));
-  R.ok(us.length >= 4, `the still frame draws its pulses (${us.length})`);
-  R.ok(new Set(us).size === us.length,
-    `every pulse sits at its own distinct phase (${us.map((u) => u.toFixed(2)).join(', ')})`);
-  R.ok(Math.max(...us) - Math.min(...us) > 0.4,
-    `and they are spread along their paths, not bunched (span ${(Math.max(...us) - Math.min(...us)).toFixed(2)})`);
-
-  /* A walkthrough must still be readable with motion off — the primitive
-     animates no height at any preference, so this is true by construction and
-     asserted anyway, because "by construction" is how things stop being true. */
-  await rm.click(`[data-disclosure="${domIds[1]}"] button`);
-  await rm.waitForFunction(
-    (x) => document.querySelector(`[data-disclosure="${x}"] button`)?.getAttribute('aria-expanded') === 'true',
-    domIds[1], { timeout: 4000 });
-  const rmChars = await rm.evaluate((x) => {
-    const b = document.querySelector(`[data-disclosure="${x}"] button`);
-    return document.getElementById(b.getAttribute('aria-controls')).innerText.trim().length;
-  }, domIds[1]);
-  R.ok(rmChars > 400, `a walkthrough opens and loses no information under reduce (${rmChars} chars)`);
-} catch (err) {
-  R.ok(false, `gate crashed: ${err.message}\n${err.stack}`);
-} finally {
-  await browser.close();
+/** The rules of the list. Each gives the reason why a command breaks it, or nothing. */
+const RULES = {
+  'no command opens a port to the world': ({ run }) => {
+    if (/0\.0\.0\.0|\[::\]|--(public-node|confirm-external-bind|rpc-login|upnp-stratum|rpc-bind-ip|rpc-restricted-bind-ip)/.test(run)) return 'listens for the world';
+    // both ask the router for a port unless they are told not to
+    if (/^\S*monerod\S* /.test(run) && !/ --no-igd\b/.test(run)) return 'lets the node ask the router';
+    return /^\S*p2pool(\.exe)? -/.test(run) && !/ --no-upnp\b/.test(run) ? 'lets P2Pool ask the router' : '';
+  },
+  'none runs as root without need': ({ run, root }) => {
+    const as = /\b(sudo|su|doas)\b/.test(run);
+    if (as !== !!root) return as ? 'runs as root and gives no reason' : 'gives a reason and does not run as root';
+    return as && run !== 'sudo sysctl vm.nr_hugepages=3072' ? 'runs as root' : '';
+  },
+  'none fetches a program without the one that checks it': ({ run, check }) => {
+    const got = /https?:\/\/\S+|\b(brew|pkg|apt|pip) install\b/.exec(run)?.[0];
+    if (!got || /^pkg install gnupg /.test(run)) return ''; // what the check itself is made with, by Termux, which checks it
+    if (check === 'itself') return /^pkg install [\w -]+$/.test(run) ? '' : `fetches ${got} and says that it checks itself`;
+    return COMMANDS[check] ? '' : `fetches ${got}`;
+  },
+  'and each word that is the reader’s own is marked as one': ({ run, own }) => {
+    const word = /YOUR_\w+|192\.168\.[\d.]+/.exec(run)?.[0];
+    return word === own ? /\b[48][1-9A-HJ-NP-Za-km-z]{94}/.test(run) ? 'has somebody’s address in it' : '' : `has ${word} and marks ${own}`;
+  },
+};
+for (const [rule, broken] of Object.entries(RULES)) {
+  const bad = Object.entries(COMMANDS).map(([k, c]) => [k, broken(c)]).filter(([, why]) => why);
+  R.ok(!bad.length, rule, bad.map(([k, why]) => `${k} ${why}`).join(', '));
 }
 
+const READ = '2026-12-26', RANDOMX = 'https://github.com/tevador/RandomX', P2POOL = 'https://github.com/SChernykh/p2pool', XMRIG = 'https://github.com/xmrig/xmrig';
+const NOTES = [RANDOMX + '#readme', 'RandomX’s own notes'], WAYS = [P2POOL + '#pool-mining-vs-solo-mining-vs-p2pool-mining', 'P2Pool’s comparison'], STEPS = [P2POOL + '#mining-on-gnulinux', 'P2Pool’s own steps'];
+/** Each fact: its day, its source, what the link is called, and what it says. */
+const KNOWN = {
+  memory: [READ, ...NOTES, '2,080 MiB'],
+  light: [READ, ...NOTES, '256 MiB'],
+  cache: [READ, ...NOTES, '2 MiB'],
+  speeds: [READ, RANDOMX + '#cpu-performance', 'RandomX’s own table', 'how fast four processors are'],
+  pool: [READ, ...WAYS, '0 to 3%, from 0.001 to 0.01 XMR'],
+  alone: [READ, ...WAYS, 'no fee, from 0.6 XMR'],
+  p2pool: [READ, ...WAYS, 'no fee, from about 0.00027 XMR'],
+  sixHours: [READ, ...WAYS, 'shares go unpaid if P2Pool needs more than six hours for a block'],
+  sync: [READ, 'https://github.com/getumbrel/umbrel-apps/blob/master/monero/umbrel-app.yml', 'Umbrel’s Monero app', 'several days'],
+  tips: [READ, P2POOL + '#general-considerations', 'Its authors’ advice', 'a new wallet, and a user account with few rights'],
+  firstSync: [READ, ...STEPS, 'no more than ten minutes'],
+  upload: [READ, ...STEPS, '10 Mbit'],
+  mac: ['2026-12-27', P2POOL + '/releases/latest', 'P2Pool', 'macos-aarch64 for an Apple chip, macos-x64 for an Intel one'],
+  termux: [READ, 'https://github.com/termux/termux-app#installation', 'Termux’s own notes', 'from F-Droid or its own GitHub page, not from Google Play'],
+  key: [READ, XMRIG + '/blob/master/doc/gpg_keys/xmrig.asc', 'XMRig’s key', KEY],
+  superbrain: [READ, '/operate/superstress', 'Superbrain', 'P2Pool and XMRig in one app'],
+  tail: [READ, 'https://www.getmonero.org/resources/moneropedia/tail-emission.html', 'Tail emission', '0.6 XMR'],
+  since: ['2019-11-30', 'https://github.com/monero-project/monero#scheduled-softwarenetwork-upgrades', 'Monero’s upgrades', '30 November 2019'],
+  reviews: ['2019-08', RANDOMX + '#audits', 'The four reviews', 'four outside reviews'],
+  donation: [READ, XMRIG + '#donations', 'XMRig’s notes', '1%'],
+};
+/** Every link that leaves the site: what it is called, and where it goes. The one of `sync` stands in the sentence itself. */
+const LINKS = [
+  ...Object.entries(KNOWN).map(([id, [, to, name, says]]) => [id === 'sync' ? says : name, to]).filter(([, to]) => to[0] !== '/'),
+  ['Monero', 'https://www.getmonero.org/downloads/'], ['P2Pool', P2POOL + '/releases/latest'], ['XMRig', XMRIG + '/releases/latest'],
+  ['P2Pool’s own steps', P2POOL + '#mining-on-windows'], ['Open research', 'https://github.com/monero-project/research-lab/issues'],
+].map(([name, to]) => `${name} → ${to}`);
+/** And every link inside the site, in the order of the page. */
+const INSIDE = ['The Mempool page → /live/mempool', 'Legality → /monero/legality', 'Will it fit on your drive? → /operate/node', 'Node → /operate/node', 'Superbrain → /operate/superstress'];
+const facts = Object.fromEntries(Object.entries(FACTS).map(([k, f]) => [k, [f.day, f.link, f.of, f.says]]));
+R.ok(same(facts, KNOWN), `all ${Object.keys(KNOWN).length} fixed facts have the words, the day and the source this gate knows`, differ(facts, KNOWN));
+
+// RandomX's own table, in hashes a second: i9-9900K 5770, Ryzen 7 1700 4100, i7-8550U 1700, i3-3220 510
+R.ok(same(CPUS.map((c) => [c.name, c.rate]), [['Intel i9-9900K', 5770], ['AMD Ryzen 7 1700', 4100], ['Intel i7-8550U', 1700], ['Intel i3-3220', 510]]), 'four processors are as fast as in RandomX’s table', JSON.stringify(CPUS));
+/** Years until a block, by hand: difficulty / hashes a second / 31,557,600 seconds. In the order of CPUS. */
+const HAND = [[815733328494, [4.48, 6.305, 15.205, 50.684]], [1.6e12, [8.787, 12.366, 29.824, 99.414]]];
+const off = HAND.flatMap(([d, years]) => years.map((y, k) => [wait(d, CPUS[k].rate), y])).filter(([got, y]) => !/^\d+\.\d years$/.test(got) || Math.abs(parseFloat(got) - y) > 0.0501);
+R.ok(!off.length, 'the time to a block is right to a tenth, for four processors and two network rates', JSON.stringify(off));
+// 1 H/s against small difficulties, and networks no larger than a room
+const SMALL = [[wait(31557600, 1), '1.0 years'], [wait(31557599, 1), '12.0 months'], [wait(864000, 1), '10.0 days'], [wait(9000, 1), '2.5 hours'], [wait(90, 1), '1.5 minutes'], [wait(3, 1), '3.0 seconds'], [equals(51000, 510), '100'], [equals(100, 510), '1'], [speed(6797777737), '6.80 GH/s'], [speed(1.25e6), '1.25 MH/s'], [dollars(0.0099), 'less than a cent'], [dollars(12.345), '$12.35']];
+R.ok(SMALL.every(([got, want]) => got === want), 'and stays a sentence for a network of any size', JSON.stringify(SMALL.filter(([got, want]) => got !== want)));
+
+/* ══ the page ═════════════════════════════════════════════════════════════ */
+const hex = (c) => c.repeat(64), NOW = Math.floor(Date.now() / 1000);
+const version = (id, value, on) => ({ id, name: id, value, on, note: '', links: [] });
+/** Later than any copy of the daily facts that a build can have in it, so the page takes the answer. */
+const checkedAt = new Date((NOW + 86400) * 1000).toISOString();
+/** What the site's server says. What is left out goes unanswered. */
+const answer = ({ difficulty, size, rewards, price, p2pool, xmrig }) => ({
+  ...(difficulty ? {
+    '/api/xmr/tip': { height: 3836621, hash: hex('a'), timestamp: NOW - 40 },
+    '/api/xmr/network': { height: 3836622, difficulty, hashrate_ghs: difficulty / 120 / 1e9, target_seconds: 120, major_version: 16, version: '0', database_size: size, synchronized: true, nettype: 'mainnet', adjusted_time: NOW, top_block_hash: hex('a') },
+  } : {}),
+  '/api/xmr/blocks': rewards?.map((reward, k) => ({ height: 3836621 - k, hash: hex('abc'[k]), timestamp: NOW - 40 - 120 * k, reward: reward * 1e12, difficulty, block_weight: 9e4, tx_count: 30 })),
+  '/api/coingecko': price && { monero: { usd: price, usd_24h_change: 1.2 }, bitcoin: { usd: 9e4, usd_24h_change: 0.4 } },
+  '/api/feeds?src=upgrade&part=versions': p2pool && { source: 'upgrade', status: 'live', facts: { schema: 1, checkedAt, versions: [version('p2pool', ...p2pool), version('xmrig', ...xmrig)] } },
+});
+const A = { difficulty: 815733328494, size: 311385128960, rewards: [0.6012, 0.604, 0.6068], price: 412.5, p2pool: ['4.19', '2026-12-01'], xmrig: ['6.27.0', '2026-11-23'] };
+/** Twice the network, other rewards, another price, newer versions. */
+const B = { difficulty: 1.6e12, size: 342523641856, rewards: [0.7, 0.75, 0.8], price: 88, p2pool: ['5.0.1', '2027-02-03'], xmrig: ['7.1', '2027-03-04'] };
+
+const { browser } = await launchChromium({ gl: true });
+async function open(what, { width = 1440, height = 900, scripts = true, moving = false, touch = false, before } = {}) {
+  const ctx = await browser.newContext({ viewport: { width, height }, javaScriptEnabled: scripts, reducedMotion: moving ? 'no-preference' : 'reduce', hasTouch: touch, permissions: ['clipboard-read', 'clipboard-write'] });
+  const page = await ctx.newPage(), says = what ? answer(what) : {};
+  page.errors = [];
+  page.on('pageerror', (e) => page.errors.push(e.message));
+  await page.route('**/api/**', (r) => {
+    const u = new URL(r.request().url()), body = says[Object.keys(says).find((k) => (u.pathname + u.search).startsWith(k))];
+    return body ? r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) }) : r.fulfill({ status: 503, contentType: 'application/json', body: '{}' });
+  });
+  await before?.(page);
+  await page.goto(PAGE, { waitUntil: 'load' });
+  if (scripts) await page.waitForFunction(() => document.documentElement.dataset.boot === 'ok');
+  return page;
+}
+const live = (page) => page.$$eval(`${ROOT} [data-live]`, (all) => Object.fromEntries(all.map((e) => [e.dataset.live, e.textContent])));
+/** Every answer has reached the page, or a while has passed: what is missing then, the line that asks for it says. */
+const settled = (page, want) => page.waitForFunction(([root, want]) => Object.entries(want).every(([k, v]) => document.querySelector(`${root} [data-live="${k}"]`)?.textContent === v), [ROOT, want], { timeout: 15000 }).catch(() => {});
+const text = (page) => page.$eval(ROOT, (e) => e.innerText.replace(/\s+/g, ' '));
+/** Words that a figure leaves behind when it isn't there. */
+const BROKEN = /NaN|undefined|null|Infinity|\[object|— (XMR\b|years|GH)/i;
+
+/** What stands there when nobody answers, and in the static file: an em-dash, or the version in the build's own copy of the daily facts. */
+const COPY = JSON.parse(readFileSync(new URL('./src/updates/snapshot/updates.json', import.meta.url), 'utf8'));
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const day = (iso) => { const [y, m, d] = iso.slice(0, 10).split('-'); return `${+d} ${MONTHS[m - 1]} ${y}`; };
+const inCopy = (id) => { const v = COPY.versions?.find((x) => x.id === id); return v ? `${v.value}, ${day(v.on)}` : '—'; };
+const SILENT = { network: '—', equals: '—', wait: '—', earns: '—', worth: '—', p2pool: `P2Pool ${inCopy('p2pool')}`, xmrig: `XMRig ${inCopy('xmrig')}` };
+
+/** By hand, for each processor: how many the network is, a day's part of 720 blocks in XMR, and in dollars. */
+const WANT = [
+  [A, { network: '6.80 GH/s', chain: '311 GB', p2pool: 'P2Pool 4.19, 1 Dec 2026', xmrig: 'XMRig 6.27.0, 23 Nov 2026' }, [['1,178,000', '0.00037 XMR', '$0.15'], ['1,658,000', '0.00026 XMR', '$0.11'], ['3,999,000', '0.00011 XMR', '$0.04'], ['13,329,000', '0.000033 XMR', '$0.01']]],
+  [B, { network: '13.33 GH/s', chain: '343 GB', p2pool: 'P2Pool 5.0.1, 3 Feb 2027', xmrig: 'XMRig 7.1, 4 Mar 2027' }, [['2,311,000', '0.00023 XMR', '$0.02'], ['3,252,000', '0.00017 XMR', '$0.01'], ['7,843,000', '0.000069 XMR', 'less than a cent'], ['26,144,000', '0.000021 XMR', 'less than a cent']]],
+];
+/** The page as it opens: the third processor is picked. */
+const asOpened = (k) => ({ ...WANT[k][1], equals: WANT[k][2][2][0], wait: `${HAND[k][1][2].toFixed(1)} years`, earns: WANT[k][2][2][1], worth: WANT[k][2][2][2] });
+const shown = Object.values(TERMS).flat().filter((l) => RUN[l]).map((k) => RUN[k]);
+
+/**
+ * Every word of the page, line by line and in order. A figure of a feed stands there by its name, and the terminals have
+ * lists of their own. Whoever changes a sentence there has to change it here too: on this page a word left out can cost
+ * somebody an evening, his coins or his privacy. The size of the chain stands there only once it has come.
+ */
+const wordsOf = (chain) => `Mine Monero. On the computer you already own.
+RandomX is proof of work made for ordinary processors, so yours stays in the race.
+Memory
+2,080 MiB
+Every program reads from it at random. One dot is 32 KiB.
+256 MiB
+Light mode needs an eighth of it and is much slower. It is meant for checking blocks.
+A hit
+0.6 XMR and the fees
+A hash under the target is a block. Any core can find one.
+Your cores
+Random programs, all day
+Each thread wants 2 MiB of the shared cache. That is what a processor is good at.
+Fast mode
+Light mode
+Start mining ↓
+Network
+{network}
+Model
+Memory and cache: RandomX’s own notes ↗
+You and the rest of them
+One grain is 1,000 computers like the one you pick. All of them together are as fast as the network is now.
+Intel i9-9900K
+AMD Ryzen 7 1700
+Intel i7-8550U
+Intel i3-3220
+The network equals
+{equals}
+of the Intel i7-8550U
+A block of your own
+{wait}
+on average, mining alone
+What it earns in a day
+{earns}
+on average, before the power bill
+At today’s price: {worth}
+Speeds from RandomX’s own table ↗ · the rest from the live feed
+Three ways to point it
+They are not the same for the network. The steps below all go to P2Pool.
+Figures from P2Pool’s comparison ↗
+A hosted pool
+The easiest. You point a miner at someone’s server. They hold your unpaid coins and decide what you mine, and with enough miners they could attack the network.
+Fee
+0 to 3%
+Paid from
+0.001 to 0.01 XMR
+Alone
+Your own node builds the block, so nobody else chooses anything. You are paid when you find one, and the silences in between are long.
+Fee
+none
+Paid from
+0.6 XMR
+P2Pool
+Our pick
+A pool without an operator. It is a chain of its own beside Monero’s, and its blocks pay each miner directly. No one holds your coins.
+Fee
+none
+Paid from
+about 0.00027 XMR
+The weak spot of P2Pool. If it can’t find a block about every six hours, some of your shares go unpaid. Over time it evens out. That is no promise for your week.
+Who found a block can’t be read from the chain alone. The Mempool page marks the pools that prove their blocks with a published key.
+Before you paste an address
+On P2Pool, your address is public.
+P2Pool’s chain is open to read, and it pays miners directly. So make a new wallet just for mining. Monero’s own privacy stays the same. What shows is that this address belongs to a miner, and what it was paid.
+Two more tips from its authors: mine from a separate user account with few rights, and use Tor or I2P if you need to.
+Its authors’ advice ↗
+Start on what you have
+Is mining allowed where you are? Legality has an answer for each country on its list.
+Windows, Linux and macOS get all three programs: your node, P2Pool, a miner. A phone gets the miner. Give each one a window of its own, and put the address of a wallet made just for mining, the kind that starts with 4, in place of YOUR_WALLET_ADDRESS.
+Your node comes first. It fetches the whole chain${chain}, and that can take several days ↗. Will it fit on your drive? If not, add --prune-blockchain to the line that starts your node. P2Pool works with a pruned one too.
+{p2pool}
+{xmrig}
+Windows
+ready-made programs
+Linux
+ready-made or from source
+macOS
+ready-made, Apple or Intel
+Android
+Termux and a compiler
+Windows
+Get the newest P2Pool and XMRig, unpack both into one folder, and put Monero’s programs into a folder named Monero inside it.
+Before you unpack a file, compare its SHA-256 with the one on the page you got it from. In PowerShell, Get-FileHash shows yours.
+Windows may still block files from the internet. Open each program once, choose More info, then Run anyway, and close it again. If its firewall asks, choose Allow.
+Then run XMRig once as administrator, so that it gets large memory pages.
+Open a command prompt for each step in the folder with P2Pool in it. Typing cmd into its address bar does that.
+XMRig shows its own speed, and P2Pool logs each share it takes from you. Both together mean that it works.
+The address in the P2Pool line is the one that gets paid.
+Nothing here opens your router. For more peers, open ports 18080 and 37888 yourself. Leave 3333 closed, because that is where P2Pool waits for your own miners.
+Monero ↗ · P2Pool ↗ · XMRig ↗ · P2Pool’s own steps ↗
+Linux
+Get Monero, P2Pool and XMRig, and start each one in its own folder. All three want large memory pages, so set them aside first.
+Before you unpack a file, compare its SHA-256 with the one on the page you got it from. sha256sum shows yours.
+P2Pool’s first sync should take no more than ten minutes. With less than 10 Mbit of upload, use --out-peers 8 --in-peers 16.
+XMRig shows its own speed, and P2Pool logs each share it takes from you. Both together mean that it works.
+The address in the P2Pool line is the one that gets paid.
+Nothing here opens your router. For more peers, open ports 18080 and 37888 yourself. Leave 3333 closed, because that is where P2Pool waits for your own miners.
+Monero ↗ · P2Pool ↗ · XMRig ↗ · P2Pool’s own steps ↗
+macOS
+Get Monero, P2Pool and XMRig, and start each one in its own folder. All three come ready-made.
+P2Pool has two files for Macs. Take the one with macos-aarch64 in its name for an Apple chip, and the one with macos-x64 for an Intel one.
+Before you unpack a file, compare its SHA-256 with the one on the page you got it from. shasum -a 256 shows yours.
+macOS may still block a program from the internet. If its SHA-256 was right, go to System Settings, Privacy & Security, and choose Open Anyway.
+A laptop gets hot and loud. Give XMRig fewer threads if the fans bother you.
+XMRig shows its own speed, and P2Pool logs each share it takes from you. Both together mean that it works.
+The address in the P2Pool line is the one that gets paid.
+Nothing here opens your router. For more peers, open ports 18080 and 37888 yourself. Leave 3333 closed, because that is where P2Pool waits for your own miners.
+Monero ↗ · P2Pool ↗ · XMRig ↗
+Android
+To take part, not to earn. The phone must be 64-bit. Install Termux from F-Droid or its own GitHub page, not from Google Play, and don’t mix the two.
+Full load means heat, and heat ages a battery. Mine on a charger, somewhere cool, for short stretches.
+Go on after step 3 only if it says Good signature with the key 9AC4 CEA8 E66E 35A5 C7CD DC1B 446A 5363 8BE9 4409.
+In place of 192.168.1.10 goes the address of the computer that runs your P2Pool.
+XMRig shows its own speed, and P2Pool logs each share it takes from you. Both together mean that it works.
+The address in the P2Pool line on that computer is the one that gets paid.
+Termux’s own notes ↗ · XMRig’s key ↗
+Running the node in Docker? Leave out --no-zmq, because P2Pool needs that channel. Open it to your own machine with -p 127.0.0.1:18083:18083 before the image and --zmq-pub=tcp://0.0.0.0:18083 after it, and give P2Pool --rpc-port 18089. More ways to run a node stand under Node. On Umbrel, Superbrain brings P2Pool and XMRig in one app.
+Always something to mine for
+Every block pays 0.6 XMR and its fees, with no end date. That half is written into the protocol.
+The other half is a choice the network keeps making: that RandomX stays kind to processors. It has done so since 30 November 2019, after four outside reviews that year.
+Open research ↗ · Tail emission ↗ · Monero’s upgrades ↗ · The four reviews ↗
+Good to know
+XMRig gives 1% of your mining time to its authors, one minute in every hundred.
+An option can raise that. Turning it off takes a change in the source code.
+XMRig’s notes ↗`.split('\n');
+/** The page as such lines: a new one begins wherever the page itself begins one. */
+const lines = (page) => page.$eval(ROOT, (root) => {
+  const out = [''], walk = (n) => {
+    if (n.nodeType === 3) out[out.length - 1] += n.data;
+    if (n.nodeType !== 1 || n.matches('.term, svg')) return;
+    const alone = getComputedStyle(n).display !== 'inline';
+    if (alone) out.push('');
+    if (n.dataset.live) out[out.length - 1] += `{${n.dataset.live}}`; else n.childNodes.forEach(walk);
+    if (alone) out.push('');
+  };
+  walk(root);
+  return out.map((s) => s.replace(/\s+/g, ' ').trim()).filter(Boolean);
+});
+const holds = (got, want, when) => R.ok(same(got, want), `every word is the one this gate knows, in ${want.length} lines, ${when}`, [...want.filter((l) => !got.includes(l)).map((l) => 'not there: ' + l), ...got.filter((l) => !want.includes(l)).map((l) => 'there instead: ' + l), 'or in another order'].join('\n     '));
+
+/* ══ §2 · without a script ════════════════════════════════════════════════ */
+for (const width of [390, 1440]) {
+  R.group(`§2 · scripts blocked, ${width} px`);
+  const page = await open(A, { width, scripts: false });
+  const seen = await page.evaluate((root) => {
+    const at = document.querySelector(root), visible = (e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && e.getBoundingClientRect().width > 0;
+    const first = [...at.querySelectorAll('code')].find((e) => e.textContent.includes('YOUR_WALLET_ADDRESS')), warning = at.querySelector('.warn');
+    return {
+      titles: document.querySelectorAll('h1#page-title').length,
+      hidden: [...at.querySelectorAll('.pin, .way, .way :is(h3, p, li, .ln), section h2, section :is(p, dt, dd):not(.sr-only)')].filter((e) => !visible(e)).map((e) => e.textContent.slice(0, 40)),
+      memory: [...at.querySelectorAll('[data-pin=mem] :is(b, p)')].filter(visible).map((e) => e.textContent),
+      terms: Object.fromEntries([...at.querySelectorAll('.way')].map((w) => [w.id, [...w.querySelectorAll('.tb, .ln')].filter(visible).map((e) => (e.querySelector('code') ?? e).textContent)])),
+      unmarked: [...at.querySelectorAll('.ln code')].filter((e) => [...e.querySelectorAll('mark')].map((m) => m.textContent).join() !== (e.textContent.match(/\/YOUR_DRIVE|YOUR_[A-Z_]+|VERSION|192\.168[\d.]+/g) ?? []).join()).map((e) => e.textContent),
+      links: [...at.querySelectorAll('a')].filter((a) => new URL(a.href).origin !== location.origin).map((a) => `${a.textContent.replace(' ↗', '')} → ${a.getAttribute('href')}`),
+      facts: [...at.querySelectorAll('a[data-fact]')].filter(visible).flatMap((a) => a.dataset.fact.split(' ').map((id) => [id, a.getAttribute('href')])),
+      warned: visible(warning) && !!(warning.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING),
+      fields: at.querySelectorAll('input, textarea, select, form, [contenteditable]').length,
+      inside: [...at.querySelectorAll('a[href^="/"]')].map((a) => `${a.textContent} → ${a.getAttribute('href')}`),
+      small: Math.min(...[...at.querySelectorAll('*')].filter((e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.data.trim())).map((e) => parseFloat(getComputedStyle(e).fontSize))),
+    };
+  }, ROOT);
+  R.ok(seen.titles === 1 && !seen.hidden.length, 'one title, and every pin, system, line and paragraph stands there', JSON.stringify(seen.hidden));
+  R.ok(same(seen.memory, ['2,080 MiB', 'Every program reads from it at random. One dot is 32 KiB.', '256 MiB', 'Light mode needs an eighth of it and is much slower. It is meant for checking blocks.']), 'and what each of the two modes would say', JSON.stringify(seen.memory));
+  const terms = Object.fromEntries(Object.entries(TERMS).map(([id, all]) => [id, all.map((l) => RUN[l] ?? l)]));
+  R.ok(!differ(seen.terms, terms) && Object.values(RUN).every((run) => shown.includes(run)), `${shown.length} lines of four systems, each from the list, in its terminal and its place`, differ(seen.terms, terms));
+  R.ok(!seen.unmarked.length, 'and what the reader puts his own word for is marked in it', seen.unmarked.join('\n     '));
+  R.ok(same([...new Set(seen.links)].sort(), [...new Set(LINKS)].sort()), `${new Set(LINKS).size} links leave the site, and each goes where its name says`, [...seen.links.filter((l) => !LINKS.includes(l)), ...LINKS.filter((l) => !seen.links.includes(l)).map((l) => 'not there: ' + l)].join('\n     '));
+  holds(await lines(page), wordsOf(''), 'as long as nobody answers');
+  R.ok(same(seen.facts.map(([id]) => id).sort(), Object.keys(KNOWN).sort()) && seen.facts.every(([id, href]) => href === KNOWN[id][1]), `${Object.keys(KNOWN).length} facts, and each links its source`, JSON.stringify(Object.keys(KNOWN).filter((id) => !seen.facts.some(([had]) => had === id))));
+  R.ok(seen.warned, 'the warning that an address is public stands before the first line that asks for one');
+  R.ok(!seen.fields, 'and the page has no field to put one in', `${seen.fields} are there`);
+  const there = await Promise.all(seen.inside.map(async (l) => (await fetch(BASE + l.split(' → ')[1])).status));
+  R.ok(same(seen.inside, INSIDE) && there.every((s) => s === 200), 'each link inside the site has its name and its place, and the page behind it is there', seen.inside.map((l, k) => `${l}: ${there[k]}`).join('\n     '));
+  R.ok(seen.small >= 12, 'no text is under 12 px', `${seen.small} px`);
+  const figures = await live(page), words = await text(page);
+  R.ok(!differ(figures, SILENT) && !BROKEN.test(words), 'no figure stands there but those of the build’s own copy', differ(figures, SILENT));
+  await page.context().close();
+}
+
+R.group('§2b · the sections and their script, which comes after the picture');
+for (const comes of [true, false]) {
+  let free;
+  const held = new Promise((done) => (free = done));
+  const page = await open(A, { before: (p) => p.route('**/assets/mine-below-*.js', async (r) => (comes ? (await held, r.continue()) : r.abort())) });
+  const open4 = () => page.$$eval(`${ROOT} .way`, (all) => all.filter((e) => e.checkVisibility()).length);
+  if (comes) {
+    // figures have come and a button is pressed while they still wait: either could make React throw their text away
+    await page.waitForFunction(() => performance.getEntriesByType('resource').filter((e) => e.name.includes('/api/')).length > 3);
+    await settled(page, { network: WANT[0][1].network });
+    await page.click('.dock >> text=Light mode');
+    await page.waitForSelector('.dock [aria-pressed=true] >> text=Light mode');
+    const waiting = [await page.locator(`${ROOT} .ln code`).count(), await open4()];
+    free();
+    await settled(page, asOpened(0));
+    await page.click('#tab-android');
+    const kept = await page.evaluate(() => window.__XMR_BOOT__.recoverable.length);
+    R.ok(same(waiting, [shown.length, 1]) && await page.isVisible('#android') && !kept && !page.errors.length, 'they stand while it is on its way, and answer once it is there', JSON.stringify({ waiting, kept, errors: page.errors }));
+  } else {
+    await page.waitForSelector(`${ROOT} .bare`, { timeout: 20000 }).catch(() => {});
+    const words = await text(page).catch(() => '');
+    R.ok(await open4() === 4 && shown.every((run) => words.includes(run)), 'if it never comes they stay, with every system open', words.slice(0, 120) || 'the page is gone');
+  }
+  await page.context().close();
+}
+
+/* ══ §3 · the figures, and the keyboard ═══════════════════════════════════ */
+R.group('§3 · every live figure is what the server says, for each processor, by keyboard');
+const pressed = (page, group) => page.$$eval(`[aria-label="${group}"] button`, (all) => all.map((e) => e.getAttribute('aria-pressed')).join());
+for (const [k, [what, , rows]] of WANT.entries()) {
+  const page = await open(what);
+  await settled(page, asOpened(k));
+  const got = await live(page);
+  R.ok(!differ(got, asOpened(k)) && await pressed(page, 'Your processor') === 'false,false,true,false', `${Object.keys(got).length} figures at ${got.network}`, differ(got, asOpened(k)));
+  holds(await lines(page), wordsOf(', about {chain} today'), 'with those figures');
+  const seen = [], want = rows.map(([many, xmr, usd], c) => { const years = HAND[k][1][c].toFixed(1) + ' years'; return [many, years, xmr, usd, `${CPUS[c].name}. The network equals ${many} of them. A block of your own: ${years}, on average. In a day: ${xmr}, on average.`]; });
+  await page.focus('[aria-label="Your processor"] button');
+  for (let c = 0; c < 4; c++) {
+    if (c) await page.keyboard.press('Tab');
+    await page.keyboard.press(c % 2 ? 'Space' : 'Enter');
+    const f = await live(page);
+    seen.push([f.equals, f.wait, f.earns, f.worth, await page.$eval('.dr [role=status]', (e) => e.textContent)]);
+  }
+  R.ok(same(seen, want), 'four processors, each as by hand, and read out', differ(seen, want));
+  const words = await text(page);
+  R.ok(!BROKEN.test(words) && !page.errors.length, 'and no broken word round them', BROKEN.exec(words)?.[0] ?? page.errors[0]);
+  // with the systems that are closed at the moment
+  const all = await page.$eval(ROOT, (e) => e.textContent);
+  R.ok(all.match(/H\/s/gi)?.length === 1, 'the network’s is the only speed in the text: how fast a computer is, the table says', `${all.match(/.{0,30}H\/s/gi)}`);
+  await page.context().close();
+}
+for (const [what, gone, name] of [
+  [null, SILENT, 'a silent feed leaves an em-dash for each that the copy hasn’t either'],
+  [{ ...A, price: 0 }, { ...asOpened(0), worth: '—' }, 'without a price only the dollars are missing'],
+  [{ ...A, rewards: undefined }, { ...asOpened(0), earns: '—', worth: '—' }, 'without the blocks only what a day earns'],
+  [{ ...A, difficulty: 0 }, { ...SILENT, ...Object.fromEntries(['p2pool', 'xmrig'].map((id) => [id, WANT[0][1][id]])) }, 'without the network nothing is worked out from the rest'],
+]) {
+  const page = await open(what);
+  await settled(page, gone);
+  // the feed says that it has failed before the page can say that it has nothing
+  await page.waitForFunction(() => performance.getEntriesByType('resource').filter((e) => e.name.includes('/api/')).length > 3);
+  const got = await live(page), words = await text(page), dot = await page.locator('.dock .dot').count();
+  R.ok(!differ(got, gone) && dot === +(gone.network !== '—') && !BROKEN.test(words) && !page.errors.length, name, differ(got, gone));
+  if (!what) holds(await lines(page), wordsOf(''), 'when nobody answers');
+  await page.context().close();
+}
+
+/* ══ §4 · the disc ════════════════════════════════════════════════════════ */
+R.group('§4 · a grain for each thousand computers');
+/** How many grains of the disc are lit where the spiral puts them, and how many beyond the last one of them. */
+const count = (page, grains, most) => page.waitForSelector('.crowd canvas').then((cv) => cv.evaluate((cv, [grains, most]) => {
+  const c = cv.getContext('2d'), w = cv.getBoundingClientRect().width, pr = cv.width / w, k = w / 620, mid = w / 2;
+  const step = Math.min(2.6 * k, (Math.min(mid - 8 * k, (mid - 30 * k - 27) / 0.814 - 16 * k)) / Math.sqrt(most));
+  const all = c.getImageData(0, 0, cv.width, cv.height).data;
+  let inside = 0, beyond = 0;
+  for (let i = 1; i <= grains + 400; i++) {
+    const a = i * 2.399963, r = step * Math.sqrt(i), dx = Math.cos(a) * r, dy = Math.sin(a) * r, at = 4 * (Math.floor((mid + dy) * pr) * cv.width + Math.floor((mid + dx) * pr));
+    if (all[at + 3] < 70) continue; // the glow behind them is at most 51
+    if (i <= grains) inside++; else if (Math.abs(Math.atan2(dy, dx) + 0.62) > 0.4) beyond++; // up there on the right stands "you"
+  }
+  return [inside, beyond];
+}, [grains, most]));
+for (const [what, k, many, most] of [[A, 0, [3999, 13329], 13329], [B, 1, [7843, 26144], 26144]]) {
+  const page = await open(what);
+  await settled(page, asOpened(k));
+  await page.locator('.crowd').scrollIntoViewIfNeeded();
+  const first = await count(page, many[0], most);
+  await page.click('text=Intel i3-3220');
+  await page.waitForFunction((want) => document.querySelector('[data-live=equals]').textContent === want, WANT[k][2][3][0]);
+  const last = await count(page, many[1], most);
+  R.ok(same([first, last], [[many[0], 0], [many[1], 0]]), `${many.join(' and ')} grains for two processors at ${WANT[k][1].network}`, JSON.stringify([first, last]));
+  await page.context().close();
+}
+{
+  const page = await open(null), label = () => page.$eval('.crowd', (e) => e.getAttribute('aria-label'));
+  await page.locator('.crowd').scrollIntoViewIfNeeded();
+  const orange = await page.waitForSelector('.crowd canvas').then((cv) => cv.evaluate((cv) => { const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 9 && d[i] - d[i + 2] > 60) n++; return n; }));
+  R.ok(!orange && await label() === 'One small dot that is you. How large the network is hasn’t come through.', 'none without the network, and the picture’s label says so', `${orange} points of a disc · ${await label()}`);
+  await page.click('text=Intel i9-9900K');
+  const said = await page.waitForSelector('.dr [role=status]:not(:empty)', { state: 'attached' }).then((e) => e.textContent());
+  R.ok(said === 'Intel i9-9900K. How large the network is hasn’t come through.', 'and a processor picked meanwhile is read out without a figure', said);
+  await page.context().close();
+}
+{
+  let free;
+  const held = new Promise((done) => (free = done));
+  const page = await open(A, { before: (p) => p.route('**/api/xmr/network', async (r) => { await held; await r.fallback(); }) }), said = () => page.$eval('.dr [role=status]', (e) => e.textContent);
+  // a button of the static file answers only once its part of the page is awake, and there the version is another
+  await settled(page, { p2pool: WANT[0][1].p2pool });
+  await page.click('text=Intel i9-9900K');
+  const early = await page.waitForSelector('.dr [role=status]:not(:empty)', { state: 'attached' }).then(said);
+  free();
+  await page.waitForFunction((many) => document.querySelector('[data-live=equals]').textContent === many, WANT[0][2][0][0], { timeout: 15000 }).catch(() => {});
+  R.ok(early.endsWith('hasn’t come through.') && await said() === '' && (await live(page)).equals === WANT[0][2][0][0], 'which is gone as soon as the figures have come', `${early} → ${await said()}`);
+  await page.context().close();
+}
+
+/** The button over the picture has led to the warning: all of it is on the screen, below the site's header, and the heading after it too. */
+const lands = (page) => page.waitForFunction(() => {
+  const box = (e) => e.getBoundingClientRect(), bar = document.querySelector('.n-head'), top = Math.max(0, box(bar).bottom), after = document.querySelector('.warn').closest('section').nextElementSibling.querySelector('h2');
+  return box(document.querySelector('.warn')).top >= top - 1 && box(after).bottom <= innerHeight;
+}, null, { timeout: 5000 }).then(() => true, () => false);
+
+/* ══ §5 · the other controls, by keyboard ═════════════════════════════════ */
+R.group('§5 · by keyboard, with a picture that rests');
+{
+  const page = await open(A), key = (k) => page.keyboard.press(k);
+  await settled(page, asOpened(0));
+  const pin = () => page.$eval('[data-pin=mem]', (e) => e.innerText.replace(/\s+/g, ' ')), states = [];
+  await page.focus('.dock button');
+  for (const go of [['Tab', 'Enter'], ['Shift+Tab', 'Space']]) { for (const k of go) await key(k); states.push([await pressed(page, 'How RandomX runs'), await pin()]); }
+  const chip = await page.$$eval('.dock .chip.model', (all) => all.map((e) => e.textContent));
+  R.ok(same(chip, ['Model']) && same(states, [['false,true', 'MEMORY 256 MiB Light mode needs an eighth of it and is much slower. It is meant for checking blocks.'], ['true,false', 'MEMORY 2,080 MiB Every program reads from it at random. One dot is 32 KiB.']]), 'light mode and back, each read out and alone in its pane, and the picture is a model', JSON.stringify([chip, states]));
+  await key('Tab'); await key('Tab'); await key('Enter');
+  const down = await lands(page);
+  R.ok(down && await page.$eval('.n-head', (e) => e.getBoundingClientRect().top === 0), 'the button leads down to the warning, with the four systems right below, and the site’s header stays where it is');
+
+  // every system by its arrow, every line by its button, and what the clipboard holds
+  const order = [], copied = [];
+  await page.focus('[role=tab][aria-selected=true]');
+  for (const [w, id] of Object.keys(TERMS).entries()) {
+    if (w) await key('ArrowRight');
+    order.push(await page.evaluate(() => { const t = document.activeElement, on = [...document.querySelectorAll('[role=tabpanel]')].filter((e) => e.checkVisibility()); return on.length === 1 && on[0].id === t.getAttribute('aria-controls') && t.getAttribute('aria-selected') === 'true' ? on[0].id : 'none'; }));
+    for (const button of await page.locator(`#${id} .cp`).all()) {
+      const line = await button.evaluate((e) => document.getElementById(e.getAttribute('aria-describedby')).textContent);
+      await button.focus(); await key('Enter');
+      await page.waitForFunction((e) => e.textContent === 'Copied', await button.elementHandle(), { timeout: 3000 }).catch(() => {});
+      const got = await page.evaluate(() => navigator.clipboard.readText());
+      copied.push(got === line && await button.evaluate((e) => e.closest('.term').querySelector('[role=status]').textContent === 'Copied.') ? got : `not ${line}`);
+    }
+    await page.focus('[role=tab][aria-selected=true]');
+  }
+  R.ok(same(order, Object.keys(TERMS)), 'four systems, one at a time', order.join());
+  R.ok(same(copied, shown), 'each line is copied as it is shown', copied.filter((s, k) => s !== shown[k]).join('\n     '));
+
+  // a browser that does not let the page copy
+  await page.evaluate(() => { navigator.clipboard.writeText = () => Promise.reject(new Error('no')); });
+  await page.focus('#android .cp'); await key('Enter');
+  await page.waitForFunction(() => getSelection().toString(), null, { timeout: 3000 }).catch(() => {});
+  const chosen = await page.evaluate(() => [getSelection().toString(), document.activeElement.textContent]);
+  R.ok(same(chosen, [RUN.phoneNeeds, 'Selected']) && !page.errors.length, 'where copying is refused, the line is selected instead', JSON.stringify(chosen));
+  await page.context().close();
+}
+
+{
+  const page = await open(A, { height: 800 });
+  const hit = await page.$$eval(`${ROOT} .dock :is(a, button)`, (all) => all.map((e) => { const r = e.getBoundingClientRect(); return e.contains(document.elementFromPoint(r.x + r.width / 2, r.bottom - 1)); }));
+  R.ok(same(hit, [true, true, true]), 'the buttons over the picture stand on the first screen of a window 800 px high', JSON.stringify(hit));
+  await page.context().close();
+}
+
+/* ══ §6 · touch, and a picture that moves ═════════════════════════════════ */
+R.group('§6 · by touch, 390 px, with a picture that moves');
+{
+  const page = await open(A, { width: 390, height: 844, touch: true, moving: true });
+  await settled(page, asOpened(0));
+  await page.waitForSelector(`${ROOT} .live canvas.on`, { timeout: 60000 });
+  await page.tap('.dock >> text=Light mode');
+  await page.tap('text=Start mining');
+  const warned = await lands(page);
+  await page.tap('text=Intel i9-9900K');
+  await page.tap('#tab-android');
+  await page.tap('#android .cp >> nth=2');
+  await page.waitForFunction(() => document.querySelector('#android [role=status]').textContent === 'Copied.', null, { timeout: 3000 }).catch(() => {});
+  const got = [await page.$eval('[data-pin=mem] b', (e) => e.textContent), (await live(page)).wait, await page.isVisible('#android') && !(await page.isVisible('#windows')), await page.evaluate(() => navigator.clipboard.readText())];
+  R.ok(warned && same(got, ['256 MiB', '4.5 years', true, RUN.phoneCheck]), 'the mode, the way to the warning, a processor, a system and its line answer to a finger', JSON.stringify([warned, ...got]));
+  const small = await page.$$eval(`${ROOT} .cp, ${ROOT} .seg button, ${ROOT} [role=tab]`, (all) => all.filter((e) => e.checkVisibility()).map((e) => e.getBoundingClientRect()).filter((r) => r.height < 32 || r.width < 40).length);
+  R.ok(!small && !page.errors.length, 'nothing to hit is too small for one', `${small} are`);
+  await page.context().close();
+}
+
+/* ══ §7 · what was ruled ══════════════════════════════════════════════════ */
+R.group('§7 · the words that were ruled');
+{
+  const page = await open(A, { scripts: false }), words = (await text(page)).toLowerCase();
+  const gone = /can be turned down|configuration option|randomx 2|guarantee|will earn|you earn|profit|cannot be measured|network share|share of (the )?network|% of the network|yellow words|each one is complete|(randomx|proof of work)[^.]{0,80}\b(will|guaranteed|forever|always)\b/.exec(words);
+  R.ok(!gone, 'none of those that are wrong, or that promise something', gone?.[0]);
+  await page.context().close();
+}
+
+await browser.close();
 process.exit(R.finish());

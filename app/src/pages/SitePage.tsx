@@ -12,8 +12,8 @@
  *
  * ── THE OVERVIEW IS DERIVED, NOT WRITTEN ─────────────────────────────────
  * The "what is on this site" section walks `nav/ia.ts`'s `IA` — the same
- * runtime source NavTop's dropdowns, the ⌘K palette, the mobile tab bar and
- * the breadcrumbs read. A hand-written list of the site's own contents is a
+ * runtime source the header, the map of all pages and the doors read. A
+ * hand-written list of the site's own contents is a
  * list that rots on the next route, and this repo has the receipts: p3·16
  * shipped a route that appeared in NO nav surface because one list was
  * hand-copied.
@@ -52,7 +52,7 @@
  * the records are thin the page says they are thin rather than smoothing it.
  *
  * ── THE PHRASINGS THIS SECTION MAY NOT USE ───────────────────────────────
- * `verify-future.mjs:99` walks the WHOLE REPO — every .ts/.tsx/.js/.mjs/.css/
+ * `verify-future.mjs` §15 walks the WHOLE REPO — every .ts/.tsx/.js/.mjs/.css/
  * .json/.md/.html from the root, skipping only node_modules/.git/dist/.vercel,
  * and exempting only itself — for a set of phrasings that would assert an
  * unproven MoneroSpace lineage. Two of its alternates are shapes a history
@@ -80,7 +80,7 @@
  *                               browser counting off-origin requests; p4·05 adds
  *                               /about/site to that list, so the page's claim covers
  *                               the page itself.
- *   · 12 self-hosted woff2      `ls app/public/fonts` → 12.
+ *   · 14 self-hosted woff2      `ls app/public/fonts` → 14.
  *   · prerendered, JS-off       scripts/prerender.mjs + verify-nojs.mjs.
  *   · no tracking code          swept for analytics/gtag/plausible/fathom/
  *                               umami/posthog/segment/mixpanel/sentry/
@@ -112,7 +112,7 @@ import * as React from "react";
 import { R } from "../../scripts/routes.mjs";
 import { Link } from "react-router-dom";
 import { PageShell, PageHeader } from "@/layout/PageShell";
-import { Card, Crumbs, Pill } from "@/design/primitives";
+import { Card, Pill } from "@/design/primitives";
 import { IA } from "@/nav/ia";
 import { CloverOverlay } from "./about/CloverOverlay";
 
@@ -249,7 +249,6 @@ export function SitePage() {
           returns null before a canvas or a rAF exists. */}
       <CloverOverlay />
 
-      <Crumbs path={R.ABOUT_SITE} />
       <PageHeader
         kicker="non-profit · educational · no trackers"
         title='<em style="color:var(--tk-accent);text-shadow:var(--glow-1);font-style:normal">xmr.irish</em>: a non-profit educational system &amp; blockchain explorer'
@@ -368,8 +367,8 @@ export function SitePage() {
         <P>
           Version stamps stopped after v6.1.9. That is measured rather than remembered — the
           repository carries no tags and no recent commit subject parses as a version — so
-          releases are identified by their pull request number now, and the label in the top bar
-          is checked against the project's own log on every build. Beyond the v4 era the records
+          releases are identified by their pull request number now, and the label at the foot of
+          every page is checked against the project's own log on every build. Beyond the v4 era the records
           in this repository run out, and this page will not invent what they do not hold.
         </P>
         <div style={{ marginTop: 2 }}>
@@ -398,7 +397,7 @@ export function SitePage() {
             browser counting the requests that actually leave, this page among them.
           </Claim>
 
-          <Claim head="Even the fonts are local" mech="app/public/fonts — 12 files, no CDN">
+          <Claim head="Even the fonts are local" mech="app/public/fonts — 14 files, no CDN">
             Typefaces are served from this origin. No font network sees a request for a page you
             opened, because there is no font network in the loop.
           </Claim>
@@ -471,8 +470,8 @@ export function SitePage() {
       {/* ── What is on it — DERIVED from nav/ia.ts ──────────────────────── */}
       <Section id="overview" kicker="the whole site" title="Six sections, and everything under them.">
         <P>
-          This list is not written down anywhere. It is read at render time from the same
-          information architecture the navigation, the ⌘K palette and the breadcrumbs use, so it
+          This list is not written down here. It is read at render time from the one list that
+          the header, the map of all pages and the door at the end of each page use, so it
           cannot fall behind the site it describes.
         </P>
         <div

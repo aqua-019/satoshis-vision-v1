@@ -22,17 +22,17 @@
 //   npm run build && npm run wait-preview && node verify-protocol.mjs
 //
 // NO COLD-BOOT BYPASS IS INSTALLED HERE, and that is structural rather than
-// asserted: the splash gate's own predicate (coldboot/gate.ts) ends
-// `pathname === R.HOME`, and this gate never visits `/`. Adding a bypass would
+// asserted: landing/boot/gate.ts lets the boot run at `/` alone, and this gate
+// never visits `/`. Adding a bypass would
 // red verify-coldboot-live §0, which audits the set of gates that install one.
 
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { launch } from './verify-lib.mjs';
+import { launch, mockStatus, BASE } from './verify-lib.mjs';
 import { makeReporter } from './verify-reporter.mjs';
+import { oldPage } from './scripts/folders.mjs';
 
-const BASE = 'http://localhost:4173';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const R = makeReporter('verify-protocol');
 
@@ -40,12 +40,17 @@ const DATA = readFileSync(join(__dirname, 'src', 'pages', 'future', 'data.ts'), 
 const { R: ROUTE, REDIRECTS } = await import(pathToFileURL(join(__dirname, 'scripts', 'routes.mjs')).href);
 
 /* The five ids, PARSED from data.ts rather than typed here. A hardcoded list
- * would make this gate agree with itself instead of with the app — the
- * mempool-meta.ts idiom, and the defect p3·19 recorded when a gate compared
- * the source to itself through the DOM. */
+ * would make this gate agree with itself instead of with the app — the defect
+ * p3·19 recorded when a gate compared the source to itself through the DOM. */
 const FUTURE_SRC = (DATA.match(/export\s+const\s+FUTURE_PROTOCOLS\s*:[^=]*=\s*\[([\s\S]*?)\];/) || [])[1] || '';
 const IDS = [...FUTURE_SRC.matchAll(/\{\s*id:\s*"([a-z0-9-]+)"/g)].map((m) => m[1]);
 const TAGS = [...FUTURE_SRC.matchAll(/\btag:\s*"([^"]+)"/g)].map((m) => m[1]);
+
+/** What this gate asks of a page, it asks while that page is an old one. */
+const INDEX = oldPage('/future/protocol', '§1, §3: without ?p= the list of all five, and an unknown ?p= is named, announced and replaced by nothing', R);
+const OWN = IDS.filter((id) => oldPage(`/future/protocol?p=${id}`, '§2, §9: it shows itself and no other, marks itself in the row of the five, and its button leads to its own simulator', R));
+const FCMP = oldPage('/future/protocol?p=fcmp', '§7, §10, §11: the audit with who, when, what was reviewed and what was found, no claim beyond it, and the pulse of its repository with and without an answer', R);
+const PEERS = oldPage('/operate/peers', '§5, §6, §8: the old address leads to its cards, they stand in 3, 2 and 1 columns, and xmr.club is told as a directory, without counts and apart from kyc.rip', R);
 
 const { browser } = await launch();
 const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
@@ -77,6 +82,7 @@ try {
     }));
   };
 
+  if (INDEX) {
   const bare = await state('/future/protocol');
   R.ok(bare.index && !bare.notfound, 'bare /future/protocol renders the INDEX, not a protocol and not an error');
   R.ok(bare.links.length === IDS.length && IDS.every((id) => bare.links.includes(id)),
@@ -89,6 +95,7 @@ try {
    * fabricated id and shows a not-found for something nobody asked for. */
   const empty = await state('/future/protocol?p=');
   R.ok(empty.index && !empty.notfound, 'a valueless ?p= falls through to the index rather than erroring');
+  }
 
   // ══ §2 · five ids, five DISTINCT pages ═════════════════════════════════
   /* THE SECTION THIS GATE EXISTS FOR. One component renders five URLs, so the
@@ -98,8 +105,8 @@ try {
   R.group('§2 · each ?p= renders its OWN protocol (the silent-substitution class)');
 
   const titles = [];
-  for (let i = 0; i < IDS.length; i++) {
-    const id = IDS[i];
+  for (const id of OWN) {
+    const i = IDS.indexOf(id);
     const s = await state(`/future/protocol?p=${id}`);
     titles.push(s.h1);
     R.ok(!s.index && !s.notfound && s.switcher,
@@ -109,15 +116,16 @@ try {
     R.ok(s.current === 1, `?p=${id} marks exactly one switcher chip aria-current (${s.current})`);
   }
   const distinct = new Set(titles.map((t) => t.trim()));
-  R.ok(distinct.size === IDS.length,
-    `all ${IDS.length} ids render DISTINCT titles (${distinct.size} distinct) — no id silently substitutes another`);
+  if (OWN.length) R.ok(distinct.size === OWN.length,
+    `all ${OWN.length} ids render DISTINCT titles (${distinct.size} distinct) — no id silently substitutes another`);
 
   // ══ §3 · the unknown id names it and substitutes nothing ═══════════════
-  /* verify-future §11c's shape: a positive AND a negative. Naming the id is
+  /* The shape of §9's unknown simulator: a positive AND a negative. Naming the id is
    * not enough on its own — a page could name it and still render a fallback
    * underneath, which is the v6.0.9 defect. */
   R.group('§3 · an unknown ?p= names what it could not find and renders no protocol');
 
+  if (INDEX) {
   const BOGUS = 'definitely-not-a-protocol';
   const nf = await state(`/future/protocol?p=${BOGUS}`);
   R.ok(nf.notfound && !nf.index, 'an unknown id renders the not-found, not the index and not a protocol');
@@ -130,67 +138,37 @@ try {
    * Counted rather than asserted as a boolean, and PAIRED against a known id
    * in the same run — otherwise "0 canvases" would also pass on a page whose
    * visualization had simply broken everywhere. */
+  if (OWN.length) {
   const nfCanvas = await page.locator('canvas').count();
-  await page.goto(`${BASE}/future/protocol?p=${IDS[0]}`, { waitUntil: 'networkidle' });
+  await page.goto(`${BASE}/future/protocol?p=${OWN[0]}`, { waitUntil: 'networkidle' });
   const okCanvas = await page.locator('canvas').count();
   R.ok(okCanvas > nfCanvas,
     `the not-found renders no artboard while a real id does (${nfCanvas} vs ${okCanvas} canvases)`);
+  }
+  }
 
   // ══ §4 · the hollow anchors are gone from the RENDERED nav ═════════════
-  /* verify-ia §7c asserts this over the exported IA object. This asserts it
-   * over what a reader can actually click, which is a different subject: a
-   * nav that renders a link the IA does not contain is invisible to §7c.
+  /* What a reader can press in the header, on the page itself: each word is
+   * pointed at, and its row is read.
    *
    * -11 folded Outlook into /future as a real `<section id="outlook">`, so a
-   * `/future#<id>` nav link is hollow only when /future has no element with
-   * that id — verified against the live ids collected from /future once here,
+   * `/future#<id>` link is hollow only when /future has no element with that
+   * id — verified against the live ids collected from /future once here,
    * paired with a `/future#nope` planted control. */
   R.group('§4 · no rendered nav link is a hollow /future# fragment (every /future#<id> resolves on /future)');
 
-  /* THE DROPDOWN MUST BE OPENED, AND EVERY SECTION'S, and the first run of
-   * this section is why. Read off a freshly-loaded page the sweep found 55
-   * anchors and ZERO protocol links — the panel only renders the section
-   * currently open, so the absence assertion below was passing against a page
-   * that contained no nav leaves at all. The paired positive control is what
-   * caught it, which is the entire reason it is here.
-   *
-   * Sweeping only the Future column would be the same mistake one level in: a
-   * hollow anchor that reappeared in any OTHER column would go unseen. So all
-   * six open in turn and the hrefs accumulate. Hover, never click — the
-   * section button's onClick NAVIGATES. */
   await page.goto(`${BASE}/future`, { waitUntil: 'networkidle' });
   const futureIds = new Set(await page.evaluate(() =>
     [...document.querySelectorAll('[id]')].map((el) => el.id).filter(Boolean)));
   R.ok(futureIds.size > 0, `collected ${futureIds.size} element id(s) on /future (floor: empty set would misclassify every fragment)`);
-  const navShape = await page.evaluate(() => ({
-    direct: [...document.querySelectorAll('nav.nav-main a.navitem')].map((a) => a.textContent.trim()),
-    menus: [...document.querySelectorAll('nav.nav-main button.navitem')].map((b) => b.textContent.trim()),
-  }));
-  const sectionKeys = navShape.menus;
-  R.ok(navShape.direct.length === 1 && sectionKeys.length === 4,
-    `5 top-level nav items (1 direct: ${navShape.direct.join(', ')}; ${sectionKeys.length} dropdown sections to open: ${sectionKeys.join(', ')})`);
-
-  const navHrefs = [];
-  for (let i = 0; i < sectionKeys.length; i++) {
-    await page.locator('button.navitem').nth(i).hover();
-    /* WAIT ON *THIS* BUTTON, not on "some panel is open". The first version
-       waited for `[aria-expanded="true"].length === 1` plus a non-empty panel
-       — both already true of the PREVIOUS section, so the read raced the
-       switch: 108 anchors accumulated where six sections hold 67, the Future
-       column was missed entirely, and the positive control below read 0. The
-       p4·03 click-and-read race, in a hover. */
-    await page.waitForFunction(
-      (idx) => {
-        const btns = [...document.querySelectorAll('button.navitem')];
-        return btns[idx]?.getAttribute('aria-expanded') === 'true' &&
-               document.querySelectorAll('#nav-dd-panel a[href]').length > 0;
-      },
-      i, { timeout: 5000 },
-    ).catch(() => {});
-    navHrefs.push(...await page.evaluate(() =>
-      [...document.querySelectorAll('#nav-dd-panel a[href]')].map((a) => a.getAttribute('href'))));
+  const words = await page.$$eval('.n-words a', (all) => all.map((a) => a.textContent)), navHrefs = [];
+  for (const name of words) {
+    await page.hover(`.n-words a:text-is("${name}")`);
+    await page.waitForSelector(`.n-row[aria-label="${name}"]`, { timeout: 5000 }).catch(() => {});
+    navHrefs.push(...await page.$$eval('.n-row a', (all) => all.map((a) => a.getAttribute('href'))));
   }
-  R.ok(navHrefs.length > 0, `${navHrefs.length} rendered dropdown anchors across ${sectionKeys.length} sections (floor: a closed nav would pass vacuously)`);
+  R.ok(words.length === 5 && navHrefs.length > 20 && new Set(navHrefs).size === navHrefs.length,
+    `each of the five words shows a row of its own (${words.join(', ')}; ${navHrefs.length} names, ${new Set(navHrefs).size} addresses)`);
   const findHollowFutureAnchors = (hrefs, idSet) => hrefs.filter((h) => {
     if (!h || !h.includes('/future#')) return false;
     const frag = h.split('#')[1] || '';
@@ -206,8 +184,8 @@ try {
   R.ok(ctrlHollow.length === 1 && ctrlHollow[0] === '/future#nope',
     `CONTROL · injected /future#nope (id absent on /future) goes RED through the same hollow-anchor check (got: ${ctrlHollow.join(', ') || 'none'})`);
   const protoHrefs = navHrefs.filter((h) => h && h.includes('/future/protocol?p='));
-  R.ok(protoHrefs.length >= IDS.length,
-    `the protocol destinations render as real anchors (${protoHrefs.length} found) — the positive half, so the absence above cannot pass on a page with no links at all`);
+  R.ok(protoHrefs.length === IDS.length,
+    `each protocol has its name in a row (${protoHrefs.length} of ${IDS.length}) — the positive half, so the absence above cannot pass on a page with no links at all`);
 
   // ══ §5 · the peers relocation, in BOTH layers ══════════════════════════
   R.group('§5 · /about/peers -> /operate/peers is redirected server-side AND client-side');
@@ -240,6 +218,7 @@ try {
   await page.waitForFunction(() => location.pathname !== '/about/peers', null, { timeout: 8000 }).catch(() => {});
   const landed = new URL(page.url()).pathname;
   R.ok(landed === ROUTE.OPERATE_PEERS, `visiting the old /about/peers lands on ${landed}`);
+  if (PEERS) {
   const peerCards = await page.locator('.v6-peer-grid > .v6-stagger').count();
   R.ok(peerCards >= 3, `and it lands on REAL CONTENT, not an empty shell (${peerCards} partner cards)`);
 
@@ -359,8 +338,10 @@ try {
 
   const n = await cols(320, 844);
   R.ok(n && n.tracks === 1 && n.over === 0, `320: ${n ? n.tracks : '?'} column, ${n ? n.over : '?'} elements past the edge`);
+  }
 
   // ══ §7 · the FCMP++ audit is cited, and cited accurately ═══════════════
+  if (FCMP) {
   R.group('§7 · the Trail of Bits audit renders as two dated, sourced resources');
 
   await page.goto(`${BASE}/future/protocol?p=fcmp`, { waitUntil: 'networkidle' });
@@ -395,6 +376,7 @@ try {
     overclaim.length === 0
       ? 'no completion claim is made about the audit — the links say what they are'
       : `overclaim(s) on the page: ${overclaim.join(', ')}`);
+  }
 
   // ══ §8 · xmr.club is described as what it is ═══════════════════════════
   /* A PAIR, and it has to be. The old copy called xmr.club "the social layer"
@@ -404,6 +386,7 @@ try {
    * checkable against the live site from CI — the gateway answers 403 to
    * CONNECT for xmr.club — and this gate does not pretend otherwise: it
    * checks what the repo SAYS, which is the operator's to review. */
+  if (PEERS) {
   R.group('§8 · the xmr.club entry describes a directory, not a social hub');
 
   await page.goto(`${BASE}${ROUTE.OPERATE_PEERS}`, { waitUntil: 'networkidle' });
@@ -466,6 +449,126 @@ try {
     staleBrief.length === 0
       ? 'no superseded description survives in the brief either'
       : `superseded copy in the brief: ${staleBrief.join(' | ')}`);
+  }
+
+  // ══ §9 · each protocol leads to its own simulator ══════════════════════
+  R.group('§9 · each protocol leads to its own simulator');
+
+  for (const id of OWN) {
+    const i = IDS.indexOf(id);
+    await page.goto(`${BASE}/future/protocol?p=${id}`, { waitUntil: 'domcontentloaded' });
+    const button = page.locator('main button.proto-btn');
+    await button.first().waitFor();
+    const label = `RUN THE ${TAGS[i].toUpperCase()} SIMULATOR`;
+    const shown = (await button.allInnerTexts()).join(' | ');
+    R.ok(shown.includes(label) && !shown.includes('SIMULATOR PENDING') && (await button.first().isEnabled()), `${TAGS[i]} offers it ("${shown}")`);
+    await button.first().click();
+    await page.waitForURL((u) => u.pathname === ROUTE.LEARN_SIM, { timeout: 8000 }).catch(() => {});
+    const at = new URL(page.url());
+    R.ok(at.pathname === ROUTE.LEARN_SIM && at.searchParams.get('p') === id, `and its button lands on it, not on another (${at.pathname}${at.search})`);
+  }
+
+  // Comments are stripped, or the words that describe the button would do for the button.
+  const detail = readFileSync(join(__dirname, 'src', 'pages', 'future', 'ProtocolDetail.tsx'), 'utf8')
+    .replace(/\/\*[\s\S]*?\*\//g, ' ')
+    .split('\n').map((l) => l.replace(/(^|[^:])\/\/.*$/, '$1')).join('\n');
+  R.ok(/SIM_IDS\.has\(p\.sim\)/.test(detail) && /SIMULATOR PENDING/.test(detail),
+    'a protocol without a simulator would say so and lead nowhere (ProtocolDetail.tsx, without its comments)');
+
+  if (oldPage(ROUTE.LEARN_SIM, '§9: an unknown ?p= is named and no other simulator stands in for it', R)) {
+  await page.goto(`${BASE}${ROUTE.LEARN_SIM}?p=definitely-not-a-simulator`, { waitUntil: 'domcontentloaded' });
+  await page.locator('[role="alert"]').waitFor({ timeout: 8000 }).catch(() => {});
+  const alert = (await page.locator('[role="alert"]').allInnerTexts()).join(' ');
+  R.ok(alert.includes('definitely-not-a-simulator') && !/decoy selection/i.test(alert),
+    'an unknown simulator is named and no other one stands in for it');
+  }
+
+  // ══ §10 · the review of FCMP++ ═════════════════════════════════════════
+  if (FCMP) {
+  R.group('§10 · the review of FCMP++ is told on its page, and claims no more than it found');
+
+  await page.goto(`${BASE}/future/protocol?p=fcmp`, { waitUntil: 'domcontentloaded' });
+  await page.locator('[data-proto-review]').waitFor({ timeout: 8000 }).catch(() => {});
+  const review = await page.evaluate(() => {
+    const el = document.querySelector('main [data-proto-review]');
+    const flat = (n) => (n?.textContent || '').replace(/\s+/g, ' ').trim();
+    return el && { text: flat(el), kicker: flat(el.querySelector('.kicker')), scope: flat(el.querySelector('[data-review-scope]')), hrefs: [...el.querySelectorAll('a[href]')].map((a) => a.getAttribute('href')), all: flat(document.querySelector('main')) };
+  });
+  R.ok(!!review, 'the page has a block about it');
+  if (review) {
+    R.ok(/Trail of Bits/i.test(review.text) && /\bJuly 2026/.test(review.kicker), `it names who reviewed, and when ("${review.kicker}")`);
+    R.ok(/six/i.test(review.text) && /informational/i.test(review.text), 'what was found: six, informational');
+    // What was reviewed is what stops `audited` from being read as said of the protocol or of the network.
+    R.ok(review.scope.length > 30 && /implementation/i.test(review.scope), `what was reviewed ("${review.scope.slice(0, 72)}…")`);
+    R.ok(review.hrefs.some((h) => /trailofbits\/publications/.test(h || '')), 'and where the report is');
+    /* Not a ban of words: the page has to say that FCMP++ is not on mainnet, and it quotes the reviewers on
+     * `exploitable behavior`. What it may not do is both in one sentence, a claim that a running network is
+     * free of exploits. The two controls show that the split finds either kind. */
+    const sentences = review.all.split(/(?<=[.!?])\s+/).filter((s) => s.trim());
+    const exploit = (s) => /\bexploit\w*\b|\bvulnerab\w*\b/i.test(s), deployed = (s) => /\bmainnet\b|\bin production\b|\bdeployed\b/i.test(s);
+    const both = sentences.filter((s) => exploit(s) && deployed(s));
+    R.ok(sentences.length > 8 && sentences.some(exploit) && sentences.some(deployed) && both.length === 0,
+      `no sentence claims that a running network is free of exploits (${both.length} of ${sentences.length}: ${JSON.stringify(both.slice(0, 2))})`);
+    R.ok(/not (a review of a running network|on mainnet)|has not activated on mainnet/i.test(review.all), 'and the page says that FCMP++ is not on mainnet');
+  }
+
+  // ══ §11 · the pulse of a protocol's repository ═════════════════════════
+  R.group("§11 · the pulse of a protocol's repository");
+
+  const pulsed = async ({ fails = false, width = 1440 } = {}) => {
+    const c = await browser.newContext({ viewport: { width, height: 900 } });
+    await c.route('**/api/**', (r) => r.fulfill({ status: 503, json: { error: 'off' } }));
+    await mockStatus(c);
+    const asked = [];
+    await c.route('**/api/feeds?*', (r) => {
+      const repo = new URL(r.request().url()).searchParams.get('repo');
+      const ago = (days) => new Date(Date.now() - days * 86_400_000).toISOString();
+      asked.push(repo);
+      return fails
+        ? r.fulfill({ status: 500, json: { error: 'upstream', hint: null } })
+        : r.fulfill({ json: { source: 'ghrepo', fetchedAt: ago(0), repo, stars: 4242, pushed: ago(repo === 'Cuprate/cuprate' ? 200 : 3), issues: 17, issueAt: ago(2) } });
+    });
+    return { page: await c.newPage(), asked, close: () => c.close() };
+  };
+  {
+    const { page: p, asked, close } = await pulsed();
+    const read = async (id) => {
+      await p.goto(`${BASE}/future/protocol?p=${id}`, { waitUntil: 'load' });
+      await p.waitForFunction(() => document.querySelector('main').innerText.includes('★ 4,242'), null, { timeout: 8000 }).catch(() => {});
+      await p.evaluate(() => new Promise((go) => requestAnimationFrame(() => requestAnimationFrame(go))));
+      return (await p.locator('main').innerText()).replace(/\s+/g, ' ');
+    };
+    const both = OWN.includes('cuprate');
+    if (both) {
+    const quiet = await read('cuprate');
+    R.ok(/last push 200d ago · push quiet/.test(quiet) && !/repo quiet/i.test(quiet), 'a repository without a push for 200 days is "push quiet", which is said of its pushes and not of the whole repository');
+    }
+    const fcmp = await read('fcmp');
+    R.ok(/★ 4,242 · open issues 17 \(incl\. PRs\)/.test(fcmp) && /last push 3d ago/.test(fcmp) && !/push quiet/.test(fcmp), 'its figures are the answer\'s, and the issues say that they count the pull requests');
+    R.ok(/read \d+[mhd] ago via \/api\/feeds/.test(fcmp) && !/refreshed every/i.test(fcmp), `it says how old its reading is, and no promise of when it is read again ("${(fcmp.match(/read \d+\w ago[^★]{0,16}/) || ['none'])[0]}")`);
+    const cold = [...asked];
+    const again = await read('fcmp');
+    R.ok(cold.length === (both ? 2 : 1) && (!both || cold[0] === 'Cuprate/cuprate') && again.includes('★ 4,242') && asked.length === cold.length, `each repository is asked for once, and not again on a reload within a day (${asked.join(', ')})`);
+    await close();
+  }
+  for (const width of [1440, 820, 390]) {
+    const { page: p, close } = await pulsed({ fails: true, width });
+    await p.goto(`${BASE}/future/protocol?p=fcmp`, { waitUntil: 'domcontentloaded' });
+    await p.locator('[data-pulse-state="fail"]').waitFor({ timeout: 15_000 }).catch(() => {});
+    const down = await p.evaluate(() => {
+      const main = document.querySelector('main.main');
+      return {
+        said: (document.querySelector('[data-pulse-state="fail"]')?.innerText ?? '').replace(/\s+/g, ' '),
+        rest: !!document.querySelector('main [data-proto-review]'),
+        over: Math.max(main.scrollWidth - main.clientWidth, document.documentElement.scrollWidth - innerWidth),
+        past: [...main.querySelectorAll('*')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.right > innerWidth + 0.5; }).length,
+      };
+    });
+    if (width === 1440) R.ok(down.said.includes('/api/feeds') && down.said.includes('src=ghrepo') && !/fetching via/i.test(down.said) && down.rest, `without an answer it names what failed, no longer says that it is fetching, and the rest of the page stands ("${down.said.slice(0, 90)}…")`);
+    R.ok(down.said !== '' && down.over <= 0 && down.past === 0, `${width}: and that long address widens nothing (over by ${down.over}px, ${down.past} elements past the edge)`);
+    await close();
+  }
+  }
 
 } catch (err) {
   R.ok(false, `Test crashed: ${err.message}`);

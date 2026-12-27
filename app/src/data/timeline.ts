@@ -24,7 +24,7 @@
  *
  * `d` is the DISPLAY string and it is the ONLY thing any surface may print as
  * this event's date. It is editorial, and it is deliberately imprecise where
- * the history is: "2013 – 2014", "Mid-2026 (tentative)", "2026".
+ * the history is: "2013 – 2014", "Mar–Apr 2024", "2026".
  *
  * `iso` / `iso2` are POSITION ONLY — the interval the display string denotes,
  * added so an event can be placed on a time axis. `iso` is the interval's
@@ -34,6 +34,11 @@
  * the annotation layer draws the interval as a BAND, so the reader sees the
  * uncertainty instead of a false point. `tent` marks a date the source itself
  * calls tentative, and the flag renders visibly tentative.
+ *
+ * AN EVENT NOBODY HAS SET A DATE FOR SAYS "No date set" AND HAS NO `iso`. It has
+ * no place on an axis, so it stands last wherever events are sorted, the chart
+ * counts it as undated and never draws it, and `verify-markets-dom` fails when
+ * it is given a position after all.
  *
  * Derived mechanically from `d` (see the p3·13 session note) and reviewed line
  * by line; `verify-markets-dom` re-derives every one of them from `d` at build
@@ -63,8 +68,9 @@ export interface TlEvent {
   c: TlCat;
   /** body */
   b: string;
-  /** ISO start of the interval `d` denotes. POSITION ONLY — never displayed. */
-  iso: string;
+  /** ISO start of the interval `d` denotes. POSITION ONLY — never displayed.
+   *  Absent exactly when `d` is "No date set". */
+  iso?: string;
   /** ISO end, present exactly when `d` is not day-precise. */
   iso2?: string;
   /** `d` calls itself tentative. */
@@ -136,9 +142,9 @@ export const TL_ERAS: TlEra[] = [
     { d: "Jan 2026", t: "EU DAC8 Directive Activates", c: "regulatory", b: "Crypto providers must report transaction data to tax authorities across all EU member states — the most comprehensive surveillance framework yet.", iso: "2026-01-01", iso2: "2026-01-31", slug: "eu-dac8-directive-activates" },
     { d: "2026", t: "CLARITY Act & GENIUS Act", c: "regulatory", b: "US expands crypto reporting (Form 1099-DA), creating a comprehensive surveillance framework — and driving demand for privacy alternatives.", iso: "2026-01-01", iso2: "2026-12-31", slug: "clarity-act-and-genius-act" },
     { d: "May 6, 2026", t: "FCMP++ Beta Stressnet Launches", c: "monero", b: "Final scaling parameters and wallet integrations (watch-only, hardware, multisig, tx proofs) are exercised before the mainnet hard fork.", iso: "2026-05-06", slug: "fcmp-beta-stressnet-launches" },
-    { d: "Mid-2026 (tentative)", t: "FCMP++ Mainnet Hard Fork", c: "monero", b: "Replaces ring signatures with full-chain membership proofs (anonymity set of 150M+). Bundled with CARROT addressing; backward compatible with 95-char addresses.", iso: "2026-05-01", iso2: "2026-09-30", tent: true, slug: "fcmp-mainnet-hard-fork" },
     { d: "2026", t: "Cuprate Rust Node", c: "monero", b: "Implementation diversity reduces the risk that one bug affects all nodes. Rust's memory safety shrinks the attack surface.", iso: "2026-01-01", iso2: "2026-12-31", slug: "cuprate-rust-node" },
     { d: "2026", t: "Seraphis & Jamtis in Beta", c: "monero", b: "Seraphis redesigns the transaction protocol; Jamtis brings new addressing with forward secrecy and tiered wallet permissions.", iso: "2026-01-01", iso2: "2026-12-31", slug: "seraphis-and-jamtis-in-beta" },
+    { d: "No date set", t: "FCMP++ Mainnet Hard Fork", c: "monero", b: "Replaces ring signatures with full-chain membership proofs (anonymity set of 150M+). It needs new addresses: the curves it is moving to don't fit today's.", slug: "fcmp-mainnet-hard-fork" },
   ] },
 ];
 
@@ -146,17 +152,20 @@ export const TL_ERAS: TlEra[] = [
  *  wants, which is NOT the order the eras declare (era 4 lists "Mar–Apr 2024"
  *  after "2024 – 2025"). Sorted once at module scope: the annotation layer's
  *  clustering pass assumes ascending time and would silently mis-group without
- *  it. Ties break on slug so the order is total and stable across engines. */
+ *  it. Ties break on slug so the order is total and stable across engines.
+ *  What has no date comes last. */
 export const TL_EVENTS: readonly TlEvent[] = TL_ERAS
   .flatMap((e) => e.events)
-  .map((e) => ({ ...e, t0: Date.parse(e.iso + "T00:00:00Z") }))
-  .sort((a, b) => a.t0 - b.t0 || (a.slug < b.slug ? -1 : 1))
-  .map(({ t0: _t0, ...e }) => e);
+  .map((ev) => ({ ev, t0: tlSpan(ev)?.from ?? Number.MAX_VALUE }))
+  .sort((a, b) => a.t0 - b.t0 || (a.ev.slug < b.ev.slug ? -1 : 1))
+  .map(({ ev }) => ev);
 
 /** Interval, in ms, that an event's date denotes. `to` is the END of the last
  *  named day, so a day-precise event spans its whole day rather than an
- *  instant — which is what makes a 4h candle bucket able to contain it. */
-export function tlSpan(e: TlEvent): { from: number; to: number } {
+ *  instant — which is what makes a 4h candle bucket able to contain it. NULL
+ *  for an event without a date: there is no interval to give. */
+export function tlSpan(e: TlEvent): { from: number; to: number } | null {
+  if (!e.iso) return null;
   const from = Date.parse(e.iso + "T00:00:00Z");
   const to = Date.parse((e.iso2 ?? e.iso) + "T23:59:59.999Z");
   return { from, to };

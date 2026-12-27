@@ -65,26 +65,17 @@
  *
  * Any EcoEntry that carries a `repo` (currently only Superbrain) also gets a
  * live GitHub pulse readout on its card, via future/repoPulse.tsx's
- * RepoPulseReadout — the same markup DevLabPulseCard renders on /future, in
- * its own leaf module rather than in future/cards.tsx (see that file's
- * header for why a shared component that big cannot live in the fat module).
+ * RepoPulseReadout.
  */
 
 import * as React from "react";
 
 import { PageShell, PageHeader } from "@/layout/PageShell";
-import { Card, Crumbs, Pill } from "@/design/primitives";
+import { Card, Pill } from "@/design/primitives";
 import { ECOSYSTEM } from "./future/data";
 import { EcoPopup } from "./future/EcoPopup";
-// Imported from the LEAF, not from "./future/cards" — cards.tsx also
-// re-exports this name (so ProtoPopup's existing import keeps working), but
-// importing it from here means TrustedPeersPage's chunk never pulls in
-// ProtocolCard/MoneroNewsCard. See repoPulse.tsx's header: routing this
-// import through cards.tsx once already put /about/peers at 101,152 B gzip
-// against a 100,000 B ceiling.
 import { RepoPulseReadout } from "./future/repoPulse";
 import { useUrlState } from "@/routes/useUrlState";
-import { R } from "../../scripts/routes.mjs";
 
 /* Hoisted to module scope on `useUrlState`'s own instruction: `values` is
    deliberately not a dependency of its setter, so an inline array literal would
@@ -114,14 +105,13 @@ export function TrustedPeersPage() {
   // D0666 — retain the last-opened brief so V6Modal can play its exit before
   // unmounting. Dropping <EcoPopup> on close (what this used to do) removes
   // the dialog from the DOM on the same frame, which is the exact absence of
-  // an exit frame the change fixes. See FuturePage.tsx for the full note.
+  // an exit frame the change fixes. See V6Modal.tsx for the full note.
   const lastE = React.useRef<typeof openE>(undefined);
   if (openE) lastE.current = openE;
   const shownE = openE ?? lastE.current;
 
   return (
     <PageShell width="standard">
-      <Crumbs path={R.OPERATE_PEERS} status={partners.length + " collaborators"} />
       <PageHeader
         kicker="Trusted peers · the surfaces around the protocol"
         title='The projects we <em style="color:var(--p-50);text-shadow:var(--glow-soft-p);font-style:normal">stand beside</em>.'
@@ -131,7 +121,7 @@ export function TrustedPeersPage() {
 
       {/* D0661: each card is wrapped in `.v6-stagger`, which carries the
           entrance animation and the 0-based --stagger-i index — the same
-          wrapper the /future grid uses, and for the same reason: `.panel`'s
+          wrapper the /future/protocol grid uses, and for the same reason: `.panel`'s
           `animation` slot already belongs to the ambient breathe (see the
           CSS rule). The wrapper is `display: grid`, so it becomes the grid
           item and the card stretches inside it unchanged. */}
@@ -163,11 +153,7 @@ export function TrustedPeersPage() {
                   <div className="serif" style={{ fontSize: 15, color: "var(--ink-80)", fontStyle: "italic" }}>{e.head}</div>
                   <p className="mono dim" style={{ margin: 0, fontSize: "var(--fs-body)", lineHeight: 1.7, flex: 1 }}>{e.blurb}</p>
                   {/* Live repo pulse — only the entries that carry a `repo`
-                      get one (today: Superbrain). Not rendered on /future:
-                      neither FuturePage nor EcoPopup imports this component,
-                      so the page's pinned data-pulse="live" count (9) is
-                      unaffected — see TrustedPeersPage's own header note if
-                      that assumption is ever revisited. */}
+                      get one (today: Superbrain). */}
                   {e.repo ? (
                     <div data-peer-pulse={e.repo}>
                       <div className="kicker" style={{ marginBottom: 4 }}>Live repo pulse · {e.repo}</div>
@@ -300,7 +286,7 @@ export function TrustedPeersPage() {
                         rel="noopener noreferrer"
                         onClick={(ev) => ev.stopPropagation()}
                         aria-label={`Visit ${e.name} (opens in a new tab)`}
-                        style={{ fontSize: "var(--fs-mono)", color: e.c, textDecoration: "none" }}
+                        style={{ fontSize: "var(--fs-mono)", letterSpacing: "-0.01em", color: e.c, textDecoration: "none" }}
                       >
                         visit {primary} ↗
                       </a>

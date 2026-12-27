@@ -1,23 +1,24 @@
 /**
- * pages/future/V6Modal.tsx — the FUTURE tab's dialog shell.
+ * pages/future/V6Modal.tsx — the app's dialog shell: the partner briefs, the
+ * thesis briefs and the map behind "All pages".
  *
  * Ported from the v6 future.jsx prototype's V6Modal, hardened for
  * accessibility: portal to document.body (`.art` is `overflow:hidden` +
  * `isolation:isolate` and `.main` is its own scroll container — a fixed
  * veil rendered inside that subtree is one `transform` away from breaking),
  * a real dialog role with focus capture/restore and a focus trap, Escape-
- * to-close registered on `document` (mirrors layout/NavTop.tsx), and a
+ * to-close registered on `document`, and a
  * two-target scroll lock (`document.body` always scrolls-locked; `main.main`
  * is the desktop scroll container but goes `overflow: visible` under the
  * site's mobile breakpoint, so both are locked and restored independently).
  *
- * No modal/dialog component exists anywhere else in app/src — this is new,
- * and every future dialog in the app should be able to build on it.
+ * No other modal/dialog component exists in app/src, and every future dialog
+ * in the app should be able to build on it.
  *
  * D0666 — THE EXIT FRAME. This used to be `if (!open) return null`, which
- * gives a dialog no exit at all: it is in the DOM, then it is not. And
- * `open` was never even false, because both consumers UNMOUNTED <ProtoPopup>
- * / <EcoPopup> outright, so the prop's false branch was dead code.
+ * gives a dialog no exit at all: it is in the DOM, then it is not. So a
+ * consumer keeps the last entry and flips `open`, rather than unmounting the
+ * dialog outright.
  *
  * The fix is one piece of internal state, `present`, decoupled from `open`:
  *
@@ -31,10 +32,9 @@
  *
  * TWO THINGS THIS DELIBERATELY DOES NOT DO:
  *
- *  - It does not stay mounted when closed. verify-future.mjs:249 asserts
- *    ZERO [role="dialog"] on a page where nothing has been opened, which
- *    rules out the usual "always-mounted portal, toggle a class" shape. The
- *    dialog role must not exist when there is no dialog.
+ *  - It does not stay mounted when closed: the dialog role must not exist
+ *    when there is no dialog (verify-discrete §3), which rules out the usual
+ *    "always-mounted portal, toggle a class" shape.
  *  - It does not hardcode the exit duration. The delay is READ from the
  *    element's own computed transition-duration, so styles.css stays the
  *    single source of truth and a reduced-motion reader (where --d-* are
@@ -44,15 +44,15 @@
  * CONSEQUENCE FOR GATES, and it is not optional: `role="dialog"` now
  * survives one exit's worth of frames past a close. Sampling visibility on
  * the line after `keyboard.press('Escape')` reads the dialog mid-exit and
- * fails. verify-future.mjs:495 did exactly that and was changed to
- * `waitFor({ state: 'hidden' })` — the idiom the same file already used
- * correctly at :308.
+ * fails: use `waitFor({ state: 'hidden' })`.
  */
 
 import * as React from "react";
 import ReactDOM from "react-dom";
 
-const FOCUSABLE_SELECTOR = 'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])';
+/** Of a group of radio buttons only the chosen one stands in the tab order. */
+const FOCUSABLE_SELECTOR =
+  'a[href], button:not([disabled]), input:not([disabled], [type="radio"]:not(:checked)), [tabindex]:not([tabindex="-1"])';
 
 /** Longest (duration + delay) across an element's computed transition list,
  *  in ms. `transition-duration`/`transition-delay` are comma-separated lists
@@ -75,8 +75,8 @@ export interface V6ModalProps {
   onClose: () => void;
   labelledBy: string; // id of the <h2> that titles the dialog
   children: React.ReactNode;
-  /** p4·M9b — an OPTIONAL geometry variant, added so the mobile section sheet
-   *  could reuse every behaviour in this file (portal, trap, capture/restore,
+  /** p4·M9b — an OPTIONAL geometry variant, so that another dialog
+   *  can reuse every behaviour in this file (portal, trap, capture/restore,
    *  Escape, two-target scroll lock, the D0666 exit frame) without a second
    *  copy of any of it. When present it APPENDS `v6-modal--<variant>` to the
    *  box and `v6-modal-veil--<variant>` to the veil; both base classes stay,
@@ -84,9 +84,11 @@ export interface V6ModalProps {
    *  its `.v6-modal-veil.is-open` stylesheet assertion are untouched. Omitted
    *  by every pre-existing caller, which therefore renders byte-identically. */
   variant?: string;
+  /** What gets the focus at the end where the one that had it is gone. */
+  back?: React.RefObject<HTMLElement>;
 }
 
-export function V6Modal({ open, onClose, labelledBy, children, variant }: V6ModalProps) {
+export function V6Modal({ open, onClose, labelledBy, children, variant, back }: V6ModalProps) {
   const boxRef = React.useRef<HTMLDivElement | null>(null);
   const veilRef = React.useRef<HTMLDivElement | null>(null);
   const priorFocusRef = React.useRef<HTMLElement | null>(null);
@@ -101,7 +103,7 @@ export function V6Modal({ open, onClose, labelledBy, children, variant }: V6Moda
   const [present, setPresent] = React.useState(open);
   if (open && !present) setPresent(true);
 
-  // Escape → close. Registered on document, matching NavTop.tsx's pattern.
+  // Escape → close. Registered on document.
   React.useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
@@ -118,7 +120,7 @@ export function V6Modal({ open, onClose, labelledBy, children, variant }: V6Moda
       const last = focusable[focusable.length - 1];
       const active = document.activeElement as HTMLElement | null;
       if (e.shiftKey) {
-        if (active === first || !box.contains(active)) {
+        if (active === first || active === box || !box.contains(active)) {
           e.preventDefault();
           last.focus();
         }
@@ -137,11 +139,14 @@ export function V6Modal({ open, onClose, labelledBy, children, variant }: V6Moda
   React.useEffect(() => {
     if (!open) return;
     priorFocusRef.current = document.activeElement as HTMLElement | null;
-    boxRef.current?.focus();
+    boxRef.current?.focus({ preventScroll: true });
     return () => {
-      priorFocusRef.current?.focus();
+      // Up to 768 px `main`'s page scrolls in the window, and the lock below makes the body scroll instead. The header, which
+      // sticks to that, is far above then, and a focus that scrolls would take the reader to it.
+      const prior = priorFocusRef.current;
+      (prior?.isConnected ? prior : back?.current)?.focus({ preventScroll: true });
     };
-  }, [open]);
+  }, [open, back]);
 
   // Scroll lock on document.body and main.main, saving/restoring each
   // previous inline overflow value exactly.

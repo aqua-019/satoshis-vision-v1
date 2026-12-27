@@ -1,0 +1,64 @@
+@layer frame, page;
+
+@layer page {
+.p-thesis7 { --hue: #8FDCFF; --hue2: #DDF5FF; }
+.p-thesis7 h1.t { margin-top: 24px; max-width: 6.27em; font-size: clamp(40px, 4.4vw, 64px); }
+.p-thesis7 .lede { margin-top: 18px; width: fit-content; }
+.p-thesis7 .stage .pin { right: 28px; top: 54px; width: 290px; }
+
+/* the names beside their streams: where the still has them, and once the picture moves the page carries them along */
+.p-thesis7 .over > .names { position: absolute; inset: 0; container-type: size; pointer-events: none; }
+/* a stream shines as soon as it is picked: each name brings its own shadow, on which it can be read before any light */
+.p-thesis7 .ftag {
+  --x: var(--x1); --y: var(--y1); --a: calc(16 / 9); --r: 12px; --b: 100cqh;
+  position: absolute; left: 0; top: 0; margin-top: -20px; pointer-events: auto; will-change: transform; white-space: nowrap; font: italic 500 21px/1.1 var(--voice); color: var(--tx);
+  transform: translate(clamp(12px, 50cqw + var(--x) * max(50cqw, 50cqh * var(--a)) + var(--dx), 100cqw - 100% - var(--r)), min(50cqh + var(--y) * max(50cqw / var(--a), 50cqh) + var(--dy), var(--b)));
+}
+@media (max-aspect-ratio: 1/1) { .p-thesis7 .ftag { --x: var(--x2); --y: var(--y2); --a: calc(4 / 5); } }
+/* in some windows the third and the fourth would run under the card, and the second on the row of buttons: they end before it.
+   Where the window is higher than wide the fourth stands below the card, and moved it would lie on the seventh */
+.p-thesis7 .ftag:nth-child(3) { --r: 330px; }
+@media not all and (max-aspect-ratio: 1/1) { .p-thesis7 .ftag:nth-child(4) { --r: 330px; } }
+.p-thesis7 .ftag:nth-child(2) { --b: calc(100cqh - 100% - 50px); }
+.p-thesis7 .ftag::before { content: ""; position: absolute; z-index: -1; inset: -11px -17px; border-radius: 20px; background: rgba(4, 4, 7, .8); filter: blur(11px); }
+.p-thesis7 .ftag:nth-child(-n+2) { text-align: right; }
+.p-thesis7 .ftag i { display: block; font: 500 12px/1.3 var(--mono); letter-spacing: .06em; color: var(--c); }
+/* for where no script runs, or none has come. The site's own .nojs-reveal cannot do it here: frame.css keeps shut what is [hidden] */
+.p-thesis7 .noscript { display: none; color: var(--mut); }
+@media (scripting: none) { .p-thesis7 .noscript { display: block; } }
+.p-thesis7:is([data-boot="dead"] *) .noscript { display: block; }
+
+/* seven, in grains: a number, what it says, and the count of it */
+.p-thesis7 .sevens { list-style: none; margin: 0; padding: 0; }
+.p-thesis7 .sevens li { display: grid; grid-template-columns: 64px minmax(0, 1fr) minmax(0, 1.3fr); gap: 34px; align-items: center; padding: 34px 0; border-top: 1px solid var(--line); }
+.p-thesis7 .ro { font: italic 500 44px/1 var(--voice); color: var(--c); }
+.p-thesis7 .sevens h3 { font: italic 500 32px/1.08 var(--voice); letter-spacing: 0; }
+.p-thesis7 .sevens p { margin-top: 9px; max-width: 46ch; color: var(--mut); }
+.p-thesis7 .sevens .src { display: block; margin-top: 12px; line-height: 1.6; }
+
+.p-thesis7 .draw { position: relative; }
+/* the canvas lies in its box without holding it open: else the box would grow with every drawing */
+.p-thesis7 .cv { position: relative; aspect-ratio: 700 / 196; }
+.p-thesis7 .cv canvas { position: absolute; }
+.p-thesis7 .draw span { position: absolute; transform: translateX(-50%); font: 500 16px/1.25 var(--sans); text-align: center; white-space: nowrap; color: var(--tx); }
+.p-thesis7 .draw small { display: block; font: 500 12.5px/1.4 var(--mono); color: var(--mut); }
+.p-thesis7 [data-force="II"] .draw span { transform: translateX(-100%); font-size: 17px; }
+.p-thesis7 [data-force="VII"] .draw span { transform: translate(-50%, -50%); font-size: 15px; }
+
+.p-thesis7 .endc { padding: 44px 40px; text-align: center; background: radial-gradient(60% 120% at 50% 120%, rgba(120, 220, 255, .22), transparent 70%), var(--sf); }
+.p-thesis7 .endc p { margin-bottom: 14px; font: italic 500 clamp(26px, 2.8vw, 40px)/1.15 var(--voice); text-wrap: balance; }
+
+@media (max-width: 900px) {
+  .p-thesis7 .names { display: none; }
+  .p-thesis7 .sevens li { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .p-thesis7 .draw { margin-top: 6px; }
+  .p-thesis7 [data-force="I"] .draw { margin-bottom: 12px; }
+  .p-thesis7 [data-force="I"] .draw span { font-size: 14px; }
+  .p-thesis7 [data-force="I"] .draw small { font-size: 12px; }
+  /* the first and the last date stay inside the drawing */
+  .p-thesis7 [data-force="I"] .draw span:first-of-type { transform: translateX(-36%); }
+  .p-thesis7 [data-force="I"] .draw span:last-of-type { transform: translateX(-60%); }
+  .p-thesis7 [data-force="II"] .draw span { font-size: 14px; }
+  .p-thesis7 [data-force="VII"] .draw span { font-size: 12px; }
+}
+}

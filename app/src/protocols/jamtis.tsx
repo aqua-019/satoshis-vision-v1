@@ -14,7 +14,7 @@
 import * as React from "react";
 import { ProtoArtboard, ProtoStep } from "@/design/ProtoArtboard";
 import { Stat, Provenance } from "@/design/primitives";
-import { ProtoCanvas } from "@/protocols/use-proto-canvas";
+import { FONT, ProtoCanvas } from "@/protocols/use-proto-canvas";
 import type { MoneroLive } from "@/data/types";
 
 interface ViewProps {
@@ -118,7 +118,7 @@ export function JamtisView({ bg }: ViewProps) {
     ctx.clearRect(0, 0, w, h);
     const rowH = h / SPANS.length;
     SPANS.forEach((sp, i) => {
-      const y = rowH * i + rowH / 2;
+      const y = rowH * i + rowH / 2 + 4; // 4: the first row's label stands inside the canvas
       const broken = !valid && sp.key === "checksum";
       const active = sp.key === activeKey;
       ctx.beginPath();
@@ -129,10 +129,7 @@ export function JamtisView({ bg }: ViewProps) {
       ctx.strokeStyle = broken ? "rgba(255,60,60,0.9)" : `rgba(${sp.rgb},${active ? 0.95 : 0.5})`;
       ctx.lineWidth = active ? 3 : 1.5;
       ctx.stroke();
-      // A CSS custom property never resolves inside ctx.font — the assignment
-      // is silently ignored and the canvas keeps its 10px sans-serif default.
-      // Name the stack literally, as the other five sims do.
-      ctx.font = "11px 'JetBrains Mono', ui-monospace, monospace";
+      ctx.font = FONT;
       ctx.fillStyle = broken ? "rgba(255,60,60,0.95)" : `rgba(${sp.rgb},0.9)`;
       ctx.fillText(sp.key.toUpperCase().slice(0, 7), 16, y - 6);
     });
@@ -141,7 +138,7 @@ export function JamtisView({ bg }: ViewProps) {
   return (
     <ProtoArtboard
       label="F2 · Jamtis"
-      kicker="FUTURE PROTOCOL · 02 · ADDRESS FORMAT · BETA · SHIPS WITH SERAPHIS · FORK v18"
+      kicker="FUTURE PROTOCOL · 02 · ADDRESS FORMAT · BETA · NO DATE SET · LEANING FOR THE NEXT FORK"
       title='Jamtis — the address that <em>defends itself</em>'
       sub="95 characters of undifferentiated base58 become a 75-character format with six named spans and a checksum over all of them. Swap one character anywhere and the address stops verifying — before a single atomic unit moves."
       badges={[
@@ -153,7 +150,7 @@ export function JamtisView({ bg }: ViewProps) {
       bg={bg}
       stage={
         <>
-          <div style={{ position: "absolute", top: 0, right: 0, fontFamily: "var(--f-mono)", fontSize: "var(--fs-label)", color: "var(--ink-40)", letterSpacing: "0.18em" }}>
+          <div className="proto-fig">
             FIG. 02 · ADDRESS LOOM · 6 SPANS
           </div>
 
@@ -183,7 +180,7 @@ export function JamtisView({ bg }: ViewProps) {
                       padding: "3px 4px", letterSpacing: "-0.01em", wordBreak: "break-all",
                     }}>
                     {text}
-                    {broken ? <sup style={{ marginLeft: 2 }}>✕</sup> : changed ? <sup style={{ marginLeft: 2 }}>Δ</sup> : null}
+                    {broken || changed ? <sup style={{ marginLeft: 2, fontSize: "var(--fs-label)" }}>{broken ? "✕" : "Δ"}</sup> : null}
                   </button>
                 );
               })}
@@ -238,7 +235,7 @@ export function JamtisView({ bg }: ViewProps) {
             <Stat k="LENGTH" v="75 ch" sub="vs 95 legacy (−21%)" tone="acc" />
             <Stat k="CHECKSUM" v={valid ? "OK" : "FAIL"} sub="in-file model" tone={valid ? "g" : "dn"} />
             <Stat k="VIEW KEYS" v="2" sub="balance / received split" tone="p" />
-            <Stat k="STATUS" v="BETA" sub="ships with Seraphis · v18" />
+            <Stat k="STATUS" v="BETA" sub="no date set" />
           </div>
         </>
       }
@@ -272,7 +269,7 @@ export function JamtisView({ bg }: ViewProps) {
           </div>
 
           <div className="body" style={{ borderTop: "1px dashed var(--ink-10)", paddingTop: 12 }}>
-            <em>Paired protocol:</em> Jamtis is the addressing layer for <span style={{ color: "var(--accent-data)" }}>Seraphis</span>'s transaction format — see <span style={{ color: "var(--accent-data)" }}>F1 · Seraphis</span>. Neither ships without the other.
+            <em>Paired protocol:</em> Jamtis was designed as the addressing layer for <span style={{ color: "var(--accent-data)" }}>Seraphis</span>'s transaction format — see <span style={{ color: "var(--accent-data)" }}>F1 · Seraphis</span>. For the next fork the developers lean to a cut-down form of it, with no date set.
           </div>
         </>
       }

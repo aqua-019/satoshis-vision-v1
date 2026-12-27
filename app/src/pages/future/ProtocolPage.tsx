@@ -37,7 +37,7 @@
  * index rather than erroring, and nothing is ever substituted: no detail, no
  * `aria-current` on any index row.
  *
- * The wired gate for this class is verify-future.mjs §11c, a positive+negative
+ * The wired gate for this class is verify-protocol.mjs (§3, and §9 for the simulators), a positive+negative
  * PAIR — the page must NAME the requested id AND must not render the fallback.
  * (verify-sims.mjs states the same rule at its item 2, but it is an ORPHAN
  * wired to neither npm nor CI and every route literal in it is stale, so it is
@@ -45,16 +45,14 @@
  *
  * ── WHAT THIS PAGE DOES NOT DO ──────────────────────────────────────────
  * It does not fork the data. Every string comes from FUTURE_PROTOCOLS, and the
- * body is ./ProtocolDetail — the same component the /future modal renders, so
- * the two surfaces cannot drift. It also does not import ProtoPopup, V6Modal
- * or ./cards: see ProtocolDetail's header for the byte reason.
+ * body is ./ProtocolDetail.
  */
 
 import * as React from "react";
 import { Link } from "react-router-dom";
 
 import { PageShell, PageHeader } from "@/layout/PageShell";
-import { Crumbs, Pill } from "@/design/primitives";
+import { Pill } from "@/design/primitives";
 import { useUrlState } from "@/routes/useUrlState";
 import { FUTURE_PROTOCOLS } from "./data";
 import { ProtocolDetail } from "./ProtocolDetail";
@@ -78,21 +76,6 @@ export function ProtocolPage() {
 
   return (
     <PageShell width="standard">
-      {/* `status` is carried on every state EXCEPT the index, and that is the
-          p3·16 duplicate-label rule rather than a whim: on the index the header
-          Pill already says "5 protocols", so both slots said the same thing
-          within ~120px — and the crumbs LED PULSES, which implies a live
-          reading for a constant. On a detail page the Pill carries that
-          protocol's PHASE instead, so the two say different things and both
-          earn their place. TrustedPeersPage is the precedent that keeps both
-          ("4 collaborators" / "4 partners"). Found by looking at the render;
-          nothing compares two labels for saying the same thing. */}
-      <Crumbs
-        path={active ? `${R.FUTURE_PROTOCOL}?p=${active.id}` : R.FUTURE_PROTOCOL}
-        tail={notFound ? "not found" : undefined}
-        status={active || notFound ? `${FUTURE_PROTOCOLS.length} protocols` : undefined}
-      />
-
       {active ? (
         <>
           <PageHeader
@@ -158,12 +141,12 @@ function ProtocolIndex() {
               padding: "20px 22px", textDecoration: "none", borderColor: p.c + "44",
             }}
           >
-            <span className="v6-status" style={{ color: p.sc }}>
+            <span className="v6-status" style={{ color: p.sc, letterSpacing: "0.04em" }}>
               <span className="led" style={{ background: p.sc, boxShadow: `0 0 8px ${p.sc}`, margin: 0 }} />
               {p.status}
             </span>
             <span className="serif" style={{ fontSize: "clamp(24px, 2vw, 32px)", color: p.c, textShadow: `0 0 14px ${p.c}55` }}>{p.tag}</span>
-            <span className="kicker">{p.sub} · ETA {p.eta}</span>
+            <span className="kicker" style={{ letterSpacing: "0.08em" }}>{[p.sub, p.etaLabel ? `${p.etaLabel} ${p.eta}` : p.eta].join(" · ")}</span>
             <span className="mono dim" style={{ fontSize: "var(--fs-body)", lineHeight: 1.7 }}>{p.head}</span>
           </Link>
         </div>
@@ -173,8 +156,8 @@ function ProtocolIndex() {
 }
 
 /** Names what was asked for and what exists. Never substitutes a protocol.
- *  Modelled on SimulatePage's SimNotFound, which is the shape verify-future
- *  §11c pins for the sibling route. */
+ *  Modelled on SimulatePage's SimNotFound, which is the shape verify-protocol
+ *  §9 pins for the sibling route. */
 function ProtocolNotFound({ requested }: { requested: string }) {
   return (
     /* No kicker here. PageHeader above already carries one, and an earlier

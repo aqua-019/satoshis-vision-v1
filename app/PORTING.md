@@ -143,8 +143,7 @@ For .onion / static-only hosts, swap `BrowserRouter` → `HashRouter` in
 | Color tokens         | `src/styles.css` (`:root`)           |
 | Type stack           | `src/styles.css` (`--f-serif` etc.)  |
 | Add a route          | `src/pages/*.tsx` + `src/App.tsx`    |
-| Add a mempool view   | `src/mempool/*` + `src/views/index.tsx` |
-| Add a protocol sim   | `src/protocols/*` + `src/views/index.tsx` |
+| Add a protocol sim   | `src/protocols/*` + `src/views/protocols.tsx` |
 
 ---
 

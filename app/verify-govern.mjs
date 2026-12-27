@@ -319,18 +319,27 @@ R.group("── 6 · consumers: micro-delay (D0697) + the dial ─────�
   // listed where it "should be adopted" and that list stayed a list. Asserting
   // the threshold constant while nothing imports the hook is exactly the class of
   // defect this suite exists to catch: a gate green on something that does not run.
-  const detail = read("src/mempool/tx-detail.tsx");
-  R.ok(/import \{ usePendingDelay \}/.test(detail),
-    "D0697 is actually ADOPTED — src/mempool/tx-detail.tsx imports the hook");
-  const calls = (detail.match(/usePendingDelay\(/g) || []).length;
-  R.ok(calls >= 3,
-    `all three tx-detail loading sites are gated (${calls} usePendingDelay call sites)`,
-    'LiveTxDetail, LiveBlockDetail and the ring-age decoy resolve — the three the hook\'s own header names as the strongest candidates');
-  // The hook must gate the INDICATOR, never the identity the page already knows.
-  // Hiding the txid behind the threshold replaces a 90ms spinner with a 90ms
-  // hole, which is the same flicker wearing different clothes.
-  R.ok(/\{showPending \? \(/.test(detail) && /\{txid\}/.test(detail),
-    "it gates the pending INDICATOR, not the data — the txid still renders while the lookup is in flight");
+  const users = ["src/pages/NetworkPage.tsx", "src/pages/network/NodePopulationPanel.tsx", "src/pages/MarketsPage.tsx"]
+    .map((f) => [f, read(f).replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "")]);
+  const without = users.filter(([, s]) => !/import \{ usePendingDelay \}/.test(s)).map(([f]) => f);
+  R.ok(without.length === 0,
+    `D0697 is actually ADOPTED — the ${users.length} files that the hook's own header names import the hook`,
+    without.join(", "));
+  // Every flag it returns goes into a panel's `refreshing` and nowhere else: the
+  // hook must gate the INDICATOR, never what the panel already knows. Hiding that
+  // behind the threshold replaces a 90ms spinner with a 90ms hole, which is the
+  // same flicker wearing different clothes.
+  const flags = users.flatMap(([f, s]) => [...s.matchAll(/const (\w+) = usePendingDelay\(/g)].map((m) => [f, m[1], s]));
+  const calls = users.reduce((n, [, s]) => n + (s.match(/usePendingDelay\(/g) || []).length, 0);
+  R.ok(calls === users.length && flags.length === calls,
+    `all three refresh sites are gated (${calls} usePendingDelay call sites)`);
+  const astray = flags.filter(([, name, s]) => {
+    const chip = `refreshing={${name}}`, rest = s.replace(`const ${name} = `, "").replaceAll(chip, "");
+    return !s.includes(chip) || new RegExp(`(?<![\\w.])${name}(?![\\w:])`).test(rest);
+  });
+  R.ok(astray.length === 0,
+    "it gates the pending INDICATOR, not the data — what a panel holds still renders while a refresh is in flight",
+    astray.map(([f, name]) => `${f}: ${name}`).join(", "));
 
   const art = read("src/design/ArtBackground.tsx");
   R.ok(/governorScale\(\)/.test(art), "ParticleField consumes the dial");

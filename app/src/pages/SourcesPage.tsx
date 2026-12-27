@@ -5,7 +5,7 @@
  * (design/provenance.tsx). It explains, in order: what the site is, where every
  * number comes from (NODE / NETWORK / COINGECKO / SESSION / MODEL — the exact
  * badge vocabulary, FIVE of them), why the peer panel is paused, and a
- * reverse-chronological release log. The NavTop version label links to the
+ * reverse-chronological release log. The version in the foot links to the
  * #release-notes section below.
  *
  * NETWORK was missing from this list until p4·01. `b78dfe2` (2026-08-03) added
@@ -26,7 +26,7 @@
 import * as React from "react";
 import { useLocation } from "react-router-dom";
 import { PageShell, PageHeader } from "@/layout/PageShell";
-import { Card, Crumbs, Provenance, NodeProvenance } from "@/design/primitives";
+import { Card, Provenance, NodeProvenance } from "@/design/primitives";
 import type { ProvSource } from "@/design/primitives";
 import { Swap, SkeletonRows } from "@/design/Skeleton";
 import { useReleaseLedger, agoStr, LEDGER_ENDPOINT } from "@/data/useCachedFeed";
@@ -35,7 +35,6 @@ import { Disclosure } from "@/design/Disclosure";
 import { useApiStatus } from "@/data/useApiStatus";
 import { useMoneroLive } from "@/data/DataContext";
 import { FEED_KEYS, FEED_ENDPOINT } from "@/data/feed-status";
-import { R } from "../../scripts/routes.mjs";
 
 // ── small in-page atoms ─────────────────────────────────────────
 
@@ -59,10 +58,10 @@ function P({ children }: { children: React.ReactNode }) {
 /** One row of the five-source legend: the real badge + a one-line gloss + detail. */
 function SourceRow({ source, gloss, children }: { source: ProvSource; gloss: string; children: React.ReactNode }) {
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "150px 1fr", gap: 16, padding: "14px 0", borderTop: "1px solid var(--rule)", alignItems: "start" }}>
+    <div style={{ display: "grid", gridTemplateColumns: "164px 1fr", gap: 16, padding: "14px 0", borderTop: "1px solid var(--rule)", alignItems: "start" }}>
       <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
         <Provenance source={source} />
-        <span className="mono" style={{ fontSize: "var(--fs-label)", color: "var(--ink-40)", letterSpacing: "0.04em" }}>{gloss}</span>
+        <span className="mono" style={{ fontSize: "var(--fs-label)", color: "var(--ink-40)" }}>{gloss}</span>
       </div>
       <div>{children}</div>
     </div>
@@ -120,7 +119,8 @@ export function SourcesPage() {
         },
         {
           k: "endpoints",
-          v: apiStatus.data.endpoints.map((e) => `${e.path} (${e.kind})`).join(" · "),
+          // a line breaks after the point and never before it
+          v: apiStatus.data.endpoints.map((e) => `${e.path}\u00a0(${e.kind})`).join("\u00a0· "),
         },
         { k: "note", v: `“${apiStatus.data.note}”` },
         { k: "reported at", v: apiStatus.data.at },
@@ -146,8 +146,6 @@ export function SourcesPage() {
 
   return (
     <PageShell width="standard">
-      <Crumbs path={R.ABOUT_SOURCES} />
-
       <PageHeader
         kicker="provenance · where every number comes from"
         title='Data &amp; <em style="color:var(--tk-accent);text-shadow:var(--glow-1);font-style:normal">sources</em>'
@@ -389,8 +387,8 @@ export function SourcesPage() {
           {/* The honest-empty state, per the house vocabulary (`FeedEmpty` in
               pages/future/repoPulse.tsx). Written inline rather than imported,
               and the reason is measured: repoPulse.tsx sits in a chunk whose
-              importers are exactly FuturePage and TrustedPeersPage, so importing
-              it here adds a third importer group to a route with ~2.9 KB of gzip
+              importers are the protocol pages, TrustedPeersPage and SuperstressPage,
+              so importing it here adds another importer group to a route with ~2.9 KB of gzip
               margin. Rollup chunks per MODULE, so the import would drag
               RepoPulseReadout in too. The shared thing here is a six-line dashed
               box and a sentence pattern, not a fact that can drift; the endpoint

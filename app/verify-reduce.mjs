@@ -2,9 +2,11 @@
 //
 // Run from app/: `npm run build && (node scripts/serve-dist.mjs &) && node verify-reduce.mjs`
 //
-// The 27 surfaces are the 21 registered simulators (`/simulate?p=<id>`) and the
-// 6 mempool views (`/mempool?v=<id>`). CLAUDE.md's standing rule is that "every
-// animation ships a `prefers-reduced-motion` path that loses no information."
+// The 27 surfaces were the 21 registered simulators (`/simulate?p=<id>`) and
+// 6 mempool views (`/mempool?v=<id>`). The mempool has one page now, so it is
+// 22: the 21 simulators and `/live/mempool` itself. CLAUDE.md's standing rule is
+// that "every animation ships a `prefers-reduced-motion` path that loses no
+// information."
 // Until v6.1.3 that rule was enforced nowhere: the reduced-motion audit for
 // this change hand-drove all 27 and found FIVE files where motion simply never
 // stopped — reactor, sediment and terminal in mempool/, ringct and dandelion in
@@ -32,8 +34,8 @@
 // The obvious next move on a red line is to add an exemption. Resist it, and
 // note what the audit found instead: every one of the 27 surfaces reaches zero
 // without one, because in every case the meaning was already carried by
-// something static — a `<Stat>` grid, a `MemViewShell` `table` slot, an
-// unconditional SVG label, or a colour/geometry distinction that does not blink.
+// something static — a `<Stat>` grid, a table, an unconditional SVG label, or a
+// colour/geometry distinction that does not blink.
 // "This animation must keep running" has been claimed twice in this repo and
 // been wrong twice. If a genuinely-must-move case ever appears, the honest
 // shape is a named constant here with the reason inline — not a file list.
@@ -55,38 +57,22 @@
 // a "no motion" assertion and call the contract discharged.
 
 import { launch, BASE, makeReporter } from './verify-lib.mjs';
+import { oldSim } from './scripts/folders.mjs';
 
 const R = makeReporter('verify-reduce');
 
-/** The 21 registered simulators — views/protocols.tsx's id list. */
+/** The registered simulators — views/protocols.tsx's id list — that run as they were. One in a folder is held by
+ *  verify-p-sim: with reduced motion no animation runs, no canvas is there, and every control still works. */
 const SIMS = [
   'decoy', 'dandelion', 'viewtags', 'ringct', 'stealth', 'fcmp',
   'seraphis', 'jamtis', 'carrot', 'cuprate', 'stressnet', 'ospead',
   'hearth', 'metronome', 'silo', 'thermostat', 'lighthouse', 'auction',
   'skyline', 'bloodhound', 'balance',
-];
-
-/** SIX of the TEN registered mempool views.
- *
- *  THE PATH IN THIS COMMENT WAS STALE FOR SIX MERGES AND THAT IS THE TELL. It
- *  read "mempool/views.tsx's registry"; `find app -name 'views.tsx'` returns
- *  NOTHING. The real registry is `src/views/mempool-meta.ts`, and it carries
- *  TEN ids — so orbital, abyss, pulse and circuit, every canvas view added
- *  since v6.1.3, are not driven by this gate at all.
- *
- *  DO NOT "FIX" THIS BY EDITING THE LITERAL TO TEN. A hand copy corrected by
- *  hand is still a hand copy, and the eleventh view lands this same finding.
- *  SIMS above is the proof: it diffs IDENTICAL against protocols.tsx's ids
- *  today, and that is luck rather than structure — `withComponents()` couples
- *  the two REGISTRIES to each other, and nothing couples either array here to
- *  either registry. The fix is to derive both from the registries, which needs
- *  its own break tests because widening this gate adds four surfaces to a check
- *  that has found real running-animation defects before. */
-const MEM = ['reactor', 'bridge', 'sediment', 'constellation', 'terminal', 'classic'];
+].filter(oldSim);
 
 const SURFACES = [
   ...SIMS.map((p) => ({ name: `simulate?p=${p}`, url: `${BASE}/learn/sim?p=${p}` })),
-  ...MEM.map((v) => ({ name: `mempool?v=${v}`, url: `${BASE}/live/mempool?v=${v}` })),
+  { name: 'mempool', url: `${BASE}/live/mempool` },
 ];
 
 /** Long enough for entrance transitions to settle and for a 1.2s-3.5s ambient
@@ -171,7 +157,7 @@ for (const s of SURFACES) {
      smil.length ? `SMIL: ${[...new Set(smil)].slice(0, 6).join(' | ')}` : ''].filter(Boolean).join('\n     '));
 }
 R.ok(stillMoving === 0, `1 · ${SURFACES.length - stillMoving} of ${SURFACES.length} surfaces reach zero motion under reduce`);
-R.ok(unmounted === 0, `1 · all ${SIMS.length} simulator surfaces mounted before being censused`,
+if (SIMS.length) R.ok(unmounted === 0, `1 · all ${SIMS.length} simulator surfaces mounted before being censused`,
   `${unmounted} censused a Suspense fallback — their motion results above are vacuous`);
 await reduceCtx.close();
 
@@ -180,7 +166,7 @@ await reduceCtx.close();
  * A "no animations found" result is indistinguishable from "the page never
  * loaded" unless the same census finds animations when motion is ALLOWED. This
  * section is what stops §1 from passing green against a blank server. It is a
- * sample, not a sweep: one canvas-free simulator and one mempool view, chosen
+ * sample, not a sweep: one canvas-free simulator and the mempool page, chosen
  * because both were confirmed by hand to animate under no-preference.
  */
 
@@ -193,7 +179,10 @@ const motionCtx = await browser.newContext({
   // (deviceTier.ts folds low-core/small-viewport into it) cannot silently
   // suppress the very motion this control is looking for.
 });
-for (const probe of [`${BASE}/learn/sim?p=dandelion&tier=high`, `${BASE}/live/mempool?v=sediment&tier=high`]) {
+// Measured: the mempool page runs 2 CSS animations with motion allowed and 0
+// under reduce, so the control separates a live page from a blank one. (Its
+// canvases are drawn from the shared clock, which verify-mm holds.)
+for (const probe of [...(oldSim('dandelion') ? [`${BASE}/learn/sim?p=dandelion&tier=high`] : []), `${BASE}/live/mempool?tier=high`]) {
   const { css, smil } = await census(motionCtx, probe);
   R.ok(css.length + smil.length > 0,
     `2 · ${probe.replace(BASE, '')} · animates when motion is allowed (css ${css.length}, smil ${smil.length}) — proves §1 measured a live page`);

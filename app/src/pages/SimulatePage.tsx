@@ -21,10 +21,8 @@ import { useMoneroLive } from "@/data/DataContext";
 import { PROTOCOL_VIEWS } from "@/views/protocols";
 import { PROTOCOL_GROUP_ORDER } from "@/views/protocol-meta";
 import { PageShell } from "@/layout/PageShell";
-import { Crumbs } from "@/design/primitives";
 import { Provenance } from "@/design/provenance";
 import { useUrlState } from "@/routes/useUrlState";
-import { R } from "../../scripts/routes.mjs";
 
 const DEFAULT_ID = "decoy";
 
@@ -42,9 +40,8 @@ export function SimulatePage() {
   // v6.0.9 bug (a "RUN THE JAMTIS SIMULATOR" button silently opening decoy
   // selection). Collapsing both to the fallback would resurrect it.
   //
-  // The write was also the same query-clobbering bug MempoolPage had:
-  // `setParams({ p: p.id })` replaced the whole query string. Functional form
-  // now, via the hook.
+  // The write was also a query-clobbering bug: `setParams({ p: p.id })`
+  // replaced the whole query string. Functional form now, via the hook.
   const [activeSim, setSim, { raw: requested, isKnown }] = useUrlState({
     key: "p",
     values: PROTOCOL_IDS,
@@ -58,7 +55,8 @@ export function SimulatePage() {
 
   return (
     <PageShell width="fluid">
-      <div style={{ height: "100%", display: "grid", gridTemplateRows: "auto 1fr" }}>
+      {/* as high as the window leaves room for, whatever stands under it */}
+      <div style={{ flex: "none", height: "100%", display: "grid", gridTemplateRows: "auto 1fr" }}>
         {/* D0744 — the simulator surface's visible title is ProtoArtboard's
             `<div class="title">`, rendered by 21 protocol modules; promoting
             that to an <h1> would put a heading inside every embedded artboard,
@@ -70,17 +68,11 @@ export function SimulatePage() {
           {notFound ? `Simulate · no such simulator “${requested}”` : `Simulate · ${meta.label}`}
         </h1>
         <div style={{ padding: "12px 20px", display: "flex", gap: 18, alignItems: "flex-start", borderBottom: "1px solid var(--rule)", flexWrap: "wrap" }}>
-          <div style={{ display: "flex", flexDirection: "column", gap: 6, minWidth: 220 }}>
-            <Crumbs
-              path={notFound ? R.LEARN_SIM : `${R.LEARN_SIM}?p=${activeSim}`}
-              tail={notFound ? "not found" : undefined}
-            />
-            <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-              <Provenance source="model" />
-              <span className="mono" style={{ fontSize: "var(--fs-label)", color: "var(--ink-40)", letterSpacing: "0.04em" }}>
-                educational models of protocol behaviour — not live chain data
-              </span>
-            </div>
+          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", minWidth: 220 }}>
+            <Provenance source="model" />
+            <span className="mono" style={{ fontSize: "var(--fs-label)", color: "var(--ink-40)", letterSpacing: "0.04em" }}>
+              educational models of protocol behaviour — not live chain data
+            </span>
           </div>
           <div style={{ flex: 1, minWidth: 20 }} />
           <div style={{ display: "flex", gap: 14, flexWrap: "wrap" }}>
@@ -90,7 +82,7 @@ export function SimulatePage() {
               return (
                 <div key={group} style={{ display: "flex", flexDirection: "column", gap: 5 }}>
                   <div className="kicker" style={{ color: "var(--ink-40)" }}>{group}</div>
-                  <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                  <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
                     {inGroup.map((p) => {
                       const on = p.id === activeId;
                       return (
@@ -103,15 +95,15 @@ export function SimulatePage() {
                             appearance: "none", cursor: "pointer", background: "transparent",
                             border: "1px solid " + (on ? "var(--tk-accent)" : "var(--ink-10)"),
                             color: on ? "var(--tk-accent)" : "var(--ink-60)",
-                            padding: "6px 10px",
+                            padding: "6px",
                             fontFamily: "var(--f-mono)", fontSize: "var(--fs-label)",
-                            letterSpacing: "0.1em", textTransform: "uppercase",
+                            letterSpacing: "0.06em", textTransform: "uppercase",
                             boxShadow: on ? "var(--glow-1)" : "none",
                             display: "flex", flexDirection: "column", gap: 1, textAlign: "left",
                           }}
                         >
                           <span>{p.label}</span>
-                          <span style={{ fontSize: "var(--fs-label)", color: "var(--ink-40)", letterSpacing: "0.04em", textTransform: "none" }}>{p.kicker}</span>
+                          <span style={{ fontSize: "var(--fs-label)", color: "var(--ink-40)", letterSpacing: 0, textTransform: "none" }}>{p.kicker}</span>
                         </button>
                       );
                     })}
@@ -133,7 +125,7 @@ export function SimulatePage() {
             mechanism: prerender re-renders until nothing matches, so a matching
             fallback is what forces the real simulator into dist/simulate/
             index.html instead of baking a loading state into the static HTML. */}
-        <div style={{ position: "relative", overflow: "hidden" }}>
+        <div className="sim-frame">
           {notFound ? <SimNotFound requested={requested!} /> : (
             <React.Suspense fallback={<div className="mono dim" style={{ padding: 40 }}>loading simulator…</div>}>
               <View data={data} />

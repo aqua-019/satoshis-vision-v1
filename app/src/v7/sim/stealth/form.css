@@ -1,0 +1,5 @@
+@layer frame, page;
+
+/* the second line of a label stands under the middle of the first. Behind these two the crests of the
+   waves go by, brighter than what other labels stand on */
+@layer page { .p-sim .lab.mid { text-align: center; background: rgba(5, 5, 6, .5); box-shadow: 0 0 0 5px rgba(5, 5, 6, .5); } }

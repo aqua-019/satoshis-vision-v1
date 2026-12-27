@@ -2,38 +2,11 @@
  * pages/future/repoPulse.tsx — the live GitHub-repo-pulse readout, as its
  * own leaf. Exports `FeedEmpty` and `RepoPulseReadout` and nothing else.
  *
- * WHY THIS IS A SEPARATE FILE, NOT PART OF cards.tsx.
- *
- * `RepoPulseReadout` used to live inside cards.tsx alongside `ProtocolCard`,
- * `DevLabPulseCard` and `MoneroNewsCard`. The first time a second surface
- * (TrustedPeersPage's Superbrain card) imported anything from cards.tsx,
- * Rollup chunked the WHOLE module — every export, because chunking operates
- * on files, not on individual exports — into the chunk shared between
- * FuturePage and TrustedPeersPage. Measured on that build: `/about/peers`'s
- * first-load closure rose to 101,152 B gzip against a 100,000 B ceiling,
- * because that route was now paying for `ProtocolCard` and `MoneroNewsCard`
- * (and their own imports: react-router-dom's `Link`, `useMrlIssues`,
- * `useMoneroBlog`, `FEED_PROXY`) even though it renders neither.
- *
- * This is the exact shape `design/canvasColor.ts` was already split out of
- * `design/chart-kit.tsx` to prevent — see that file's own header and
- * CLAUDE.md's "CSS custom property → canvas colour" row: a leaf homed inside
- * a fat module costs every importer of that module, not just the leaf's own
- * callers, the instant a second importer shows up. The fix there was the fix
- * here: re-home the leaf, keep every existing import path working via a
- * re-export from the fat module, and have the NEW caller import the leaf
- * directly rather than through the module that no longer needs to carry it.
- *
- * This file must import ONLY what the readout itself needs — never
- * `ProtocolCard`, `MoneroNewsCard`, `FutureMini`, `react-router-dom`, or
- * anything else that would pull cards.tsx's other exports back in through a
- * cycle. `cards.tsx` imports `RepoPulseReadout`/`FeedEmpty` from HERE (one
- * direction only) and re-exports them, so `ProtoPopup.tsx`'s existing
- * `import { FeedEmpty } from "./cards"` and any future
- * `import { RepoPulseReadout } from "./cards"` keep resolving unchanged.
- * `TrustedPeersPage.tsx` imports straight from this file — that is the whole
- * point; importing via cards.tsx would re-merge the fat module into the
- * peers closure and reproduce the regression this file exists to prevent.
+ * It is a file of its own because Rollup chunks per MODULE, not per export:
+ * what is homed beside it is paid for by every page that shows a pulse
+ * (/operate/peers, /operate/superstress, /future/protocol). So this file
+ * imports ONLY what the readout itself needs — see `design/canvasColor.ts`
+ * for the same rule.
  */
 
 import { useRepoPulse, agoStr, isStale, repoPulseEndpoint, type FeedState } from "@/data/useCachedFeed";
@@ -46,10 +19,10 @@ export function FeedEmpty({ state, endpoint, what }: { state: FeedState; endpoin
   }
   return (
     /* overflowWrap:"anywhere" is load-bearing, not tidiness. `endpoint` is a
-       query-string URL with no spaces, so it is ONE unbreakable token: in
-       /future's wide col-2 panel it fits and nothing shows, but in the ~290px
-       /about/peers partner card it ran straight out of this dashed box and was
-       clipped at the card edge. Found by looking at the degraded render — no
+       query-string URL with no spaces, so it is ONE unbreakable token: in the
+       ~290px partner card on /operate/peers it ran straight out of this dashed
+       box and was clipped at the card edge. Found by looking at the degraded
+       render — no
        gate sees it, because the box does not overflow the PAGE (the card clips
        it), so a scrollWidth check reads zero while the text is unreadable. */
     <div className="mono" style={{ fontSize: "var(--fs-body)", lineHeight: 1.7, color: "var(--y-50)", border: "1px dashed var(--ink-20)", padding: "10px 12px", overflowWrap: "anywhere" }}>
@@ -60,20 +33,12 @@ export function FeedEmpty({ state, endpoint, what }: { state: FeedState; endpoin
 }
 
 /**
- * The live star/issue/push/issue-age readout — shared by DevLabPulseCard
- * (the /future automation registry's four rows) and TrustedPeersPage (any
- * partner card whose EcoEntry carries a `repo`, today only Superbrain).
- * `DevLabPulseCard` still calls `useRepoPulse` itself, for its own
- * `data-pulse`/`data-pulse-state` attributes — a second call for the same
- * repo here costs no extra request, because `useCachedFeed`'s `fetchOnce`
- * dedupes in-flight/cached requests by cache id at module scope
- * (data/useCachedFeed.ts), not by call site.
- *
- * HARD REQUIREMENT (verify-future.mjs): this must emit exactly the DOM the
- * inline ternary used to before the first extraction — same elements, same
- * data-readout attributes, same text — so DevLabPulseCard's rendered output
- * stays byte-identical across BOTH moves (into cards.tsx, then out again
- * into this leaf).
+ * The live star/issue/push/issue-age readout — on TrustedPeersPage (any
+ * partner card whose EcoEntry carries a `repo`, today only Superbrain) and on
+ * the Superstress hub. A second readout of the same repo costs no extra
+ * request, because `useCachedFeed`'s `fetchOnce` dedupes in-flight/cached
+ * requests by cache id at module scope (data/useCachedFeed.ts), not by call
+ * site.
  */
 export function RepoPulseReadout({ repo }: { repo: string }) {
   const { pulse, state } = useRepoPulse(repo);

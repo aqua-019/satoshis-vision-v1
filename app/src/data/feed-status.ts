@@ -47,8 +47,7 @@ export type FeedKey = "mempool" | "fees" | "tip" | "network" | "blocks" | "marke
 
 export const FEED_KEYS = ["mempool", "fees", "tip", "network", "blocks", "market"] as const;
 
-/** Named in every failure message. verify-future.mjs already asserts this rule
- *  for the announcements column: explain, name the endpoint, never blank. */
+/** Named in every failure message: explain, name the endpoint, never blank. */
 export const FEED_ENDPOINT: Record<FeedKey, string> = {
   mempool: "/api/xmr/mempool",
   fees: "/api/xmr/fees",
@@ -226,9 +225,9 @@ export function feedDegraded(m: FeedStatusMap): boolean {
  * copy (verify-allreal-dom.mjs scenario A asserts CONNECTING on a cold total
  * outage — i.e. it asserts today's behaviour, error case included).
  */
-/** Chrome that shows chain numbers only (Footer, /network, the mempool pill). */
+/** Chrome that shows chain numbers only (/network). */
 export const CHAIN_CHROME_KEYS = ["network"] as const;
-/** Chrome that shows chain AND price together (NavTop's strip, the home hero),
+/** Chrome that shows chain AND price together (the home hero), or speaks for all feeds (the foot),
  *  so either one landing is enough to stop saying CONNECTING. */
 export const CHAIN_MARKET_CHROME_KEYS = ["network", "market"] as const;
 
@@ -264,35 +263,6 @@ export const oldestFreshAt = (m: FeedStatusMap, keys: readonly FeedKey[]): numbe
   for (const k of keys) oldest = Math.min(oldest, freshAt(m[k]));
   return Number.isFinite(oldest) ? oldest : 0;
 };
-
-/**
- * Newest successful response across every key.
- *
- * Used by the differs whose job is "something landed" rather than "this
- * endpoint landed" — a snapshot diff has to run whenever any tier commits, so
- * keying it on one endpoint would make it miss the others.
- *
- * Deliberately NOT wired to `MoneroLive.lastUpdate`.
- * `lastUpdate` is the feed's HEARTBEAT, not a freshness stamp: map.ts stamps it
- * at each commit, and consumers use it as tick identity — a React remount key at
- * mempool-shared.tsx (which replays the `mp-beat` flash once per tick) and a dep
- * array in mem-stats.tsx and bridge.tsx. Swapping it for "newest success" would
- * be identical in the common case and would diverge exactly during an outage:
- * the heartbeat LED would stop flashing, `ageSec` would count up instead of
- * resetting, and NetRail's UTC clock would freeze at last-good.
- *
- * Every one of those is MORE honest than today, and every one is the freshness
- * work's content, not the type unification's. This exists for per-panel
- * timestamps (D0859) to build on.
- */
-export function lastOkAt(m: FeedStatusMap): number {
-  let max = 0;
-  for (const k of FEED_KEYS) {
-    const at = m[k].at;
-    if (at !== null && at > max) max = at;
-  }
-  return max;
-}
 
 /**
  * Exhaustiveness guard for `switch (status.phase)`. Widening FeedPhase without

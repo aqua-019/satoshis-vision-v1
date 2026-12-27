@@ -1,9 +1,9 @@
 /**
- * data/useCachedFeed.ts — 24h localStorage-backed feed cache for the /future page.
+ * data/useCachedFeed.ts — 24h localStorage-backed cache for public project
+ * metadata: a GitHub repo's pulse on the protocol pages, /operate/peers and
+ * the Superstress hub, and this site's own releases.
  *
- * The /future page pulls a handful of public project-metadata feeds (GitHub
- * repo pulse, monero-project/meta "MRL" issue tracker, getmonero.org blog).
- * All of them go through the same-origin `/api/feeds` proxy — the site's CSP
+ * The feeds go through the same-origin `/api/feeds` proxy — the site's CSP
  * is `connect-src 'self'`, so the browser must never fetch a third-party
  * origin directly (same rule `useMarketHistory`/`useTickers` follow for
  * CoinGecko via `/api/coingecko`).
@@ -17,8 +17,8 @@
  * not a placeholder.
  *
  * Privacy note: what's cached here is public project metadata only — repo
- * star counts, issue titles, blog post titles/dates. No txids, no addresses,
- * no wallet state. Keep it that way if this cache is ever extended.
+ * star counts, release titles/dates. No txids, no addresses, no wallet state.
+ * Keep it that way if this cache is ever extended.
  *
  * The reusable primitives (`readCache`/`writeCache`/`safeStore`) live in
  * `useMarketHistory.ts` and are shared here at a different TTL rather than
@@ -62,7 +62,7 @@ export function writeFeedCache<T>(id: string, data: T, now = Date.now()): void {
    fetcher identity — callers for the same id are expected to fetch the
    same thing.
    This is LOAD-BEARING: everything that changes the payload must be baked
-   into `id` (see useRepoPulse/useMrlIssues/useMoneroBlog below, where a
+   into `id` (see useRepoPulse/useReleaseNotes below, where a
    varying `repo`/`n` is folded into the cache id itself). A caller that
    varies its `fetcher` without varying its `id` would silently receive
    another caller's in-flight (or cached) data. ─────────────────────── */
@@ -224,33 +224,10 @@ export function useRepoPulse(repo: string): { pulse: RepoPulse | null; at: numbe
 }
 
 /** The same-origin URL a repo pulse is fetched from. Exported so a failing
- *  surface can NAME the endpoint rather than saying "something went wrong" —
- *  the rule verify-future.mjs already enforces for the announcements column. */
+ *  surface can NAME the endpoint rather than saying "something went wrong":
+ *  verify-protocol.mjs and verify-peers.mjs hold that. */
 export const repoPulseEndpoint = (repo: string): string =>
   `${FEED_PROXY}?src=ghrepo&repo=${encodeURIComponent(repo)}`;
-
-export interface MrlIssue { n: number; t: string; u: string; url: string; c: number }
-
-export function useMrlIssues(n = 6): { issues: MrlIssue[] | null; at: number | null; state: FeedState } {
-  // `n` changes the payload's length, so — same rule as useRepoPulse — it's
-  // folded into the id. A fixed "mrl.issues" id would let a caller that
-  // switches `n` hit a cache entry sized for a different `n` and silently
-  // render the wrong item count for up to 24h.
-  const { data, at, state } = useCachedFeed<MrlIssue[]>(`mrl.issues.${n}`, () =>
-    getJSON<FeedItemsResponse<MrlIssue>>(`${FEED_PROXY}?src=mrl&n=${n}`).then(parseFeedItemsResponse<MrlIssue>),
-  );
-  return { issues: data, at, state };
-}
-
-export interface BlogPost { title: string; url: string; date: string }
-
-export function useMoneroBlog(n = 5): { posts: BlogPost[] | null; at: number | null; state: FeedState } {
-  // Same reasoning as useMrlIssues: `n` is folded into the id.
-  const { data, at, state } = useCachedFeed<BlogPost[]>(`getmonero.blog.${n}`, () =>
-    getJSON<FeedItemsResponse<BlogPost>>(`${FEED_PROXY}?src=getmonero&n=${n}`).then(parseFeedItemsResponse<BlogPost>),
-  );
-  return { posts: data, at, state };
-}
 
 /* ── the release ledger (/api/releases) ─────────────────────────────── */
 
@@ -377,8 +354,8 @@ export function useReleaseLedger(): { ledger: Ledger | null; at: number | null; 
 }
 
 export function useReleaseNotes(n = 12): { releases: ReleaseNote[] | null; at: number | null; state: FeedState } {
-  // `n` changes the payload's length, so — same rule as useMrlIssues/
-  // useMoneroBlog — it's folded into the id. A fixed "pulls.releases" id
+  // `n` changes the payload's length, so it's folded into the id. A fixed
+  // "pulls.releases" id
   // would let a caller that switches `n` hit a cache entry sized for a
   // different `n` and silently render the wrong item count for up to 24h.
   //

@@ -1,5 +1,8 @@
 # v6 mempool view contract — and the five views that don't exist yet
 
+**A record.** None of these views is left on `v7`: nine went with V7-02 and Classic, the last one,
+with MM-6b. The page is `app/src/moneromempool/` now.
+
 Status: written during v6.0.3 (chart fidelity + mempool display detail).
 
 The v6.1 prototype brief named **11** mempool views. This repo has **6**. This document records

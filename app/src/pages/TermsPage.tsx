@@ -68,12 +68,11 @@
  * places it appears, so the two cannot drift apart.
  */
 import * as React from "react";
-import { R } from "../../scripts/routes.mjs";
 import { PageShell, PageHeader } from "@/layout/PageShell";
-import { Card, Crumbs } from "@/design/primitives";
+import { Card } from "@/design/primitives";
 
 /** Written once, rendered twice. See the header: no runtime date, ever. */
-const EFFECTIVE_DATE = "8 September 2026";
+const EFFECTIVE_DATE = "25 December 2026";
 
 /** The operator's contact address. A `mailto:` is an ANCHOR — it issues no
  *  request until a reader clicks it, which is what keeps `verify-origins`
@@ -159,7 +158,6 @@ function B({ children }: { children: React.ReactNode }) {
 export function TermsPage() {
   return (
     <PageShell width="standard">
-      <Crumbs path={R.ABOUT_TERMS} />
       <PageHeader
         kicker="non-profit · educational · non-custodial"
         title="Terms of Service"
@@ -323,7 +321,7 @@ export function TermsPage() {
             is not coming.
           </li>
           <li>
-            <B>The fonts are local.</B> Twelve font files are served from this origin. No font
+            <B>The fonts are local.</B> Fourteen font files are served from this origin. No font
             network is told which page you opened.
           </li>
           <li>
@@ -362,11 +360,16 @@ export function TermsPage() {
         </Ul>
         <P>
           <B>Links you share.</B> A link copied from this site may carry a query parameter naming
-          what you were looking at: a mempool view, a block, a peer brief, a chart range, a
-          timeline event, or a tracked transaction (<C>?tx=</C>). None of these names you &mdash;
-          there is no name, account, session id, or reader identifier to put there, because none
-          exists. Note that <C>?tx=</C> names a transaction you chose to track: if you share that
-          link, whoever opens it learns which transaction you were watching. Treat it accordingly.
+          what you were looking at: a block, a peer brief, a chart range, or a timeline event. None
+          of these names you &mdash; there is no name, account, session id, or reader identifier to
+          put there, because none exists.
+        </P>
+        <P>
+          <B>A transaction is different.</B> When you open one on the Mempool page, the address bar
+          does not name it. The link that the page&rsquo;s <C>copy link</C> button makes does
+          (<C>/live/mempool/tx/&hellip;</C>), and so does the address of a page opened with such a
+          link: if you share it, whoever opens it learns which transaction you were looking at.
+          Treat it accordingly.
         </P>
       </Section>
 

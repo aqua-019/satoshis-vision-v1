@@ -48,9 +48,8 @@
    v5 main" regression test unpassable by construction.
 
    So the whole L3 field is suppressed here rather than retinted. This is
-   the ONLY honest way to answer that test. Deliberately not a third
-   ⌘ DESIGN knob: design/VisualContext.tsx documents the two-knob limit and
-   the Ambient knob still governs intensity under indigo.
+   the ONLY honest way to answer that test. Deliberately not a setting: the
+   colours are the only one there is (design/VisualContext.tsx).
 
    L3 stays theme-agnostic (verify-legibility.mjs forbids [data-theme= in
    styles-ambient.css) — the suppression lives here, in L2, where the
@@ -110,13 +109,14 @@
      --surface-ground (rgb 26,25,34) by verify-contrast.mjs, not asserted by
      hand — v6.0.2's numbers were computed against the pre-lift oklch(0.13)
      ground and §6a moved it, so they had to be re-derived.
-       100 → 14.7:1 · 80 → 10.4:1 · 60 → 7.1:1 (body floor) · 40 decorative
+       100 → 14.7:1 · 80 → 10.4:1 · 60 → 7.2:1 (body floor) · 40 → 5.0:1 (labels)
      --ink-60 was #9C98B0, which measured 6.24:1 on the lifted ground — under
      the ≥7:1 body-text bar. Raised until it cleared it. */
   --ink-100: #ECEAF6;
   --ink-80:  #C9C6D8;
   --ink-60:  #A9A4BC;
-  --ink-40:  #716D86;
+  --ink-40:  #8B86A2;
+  --mark:    #716D86;
   --ink-20:  rgba(201, 198, 216, 0.16);
   --ink-10:  rgba(201, 198, 216, 0.08);
 
@@ -251,23 +251,16 @@
   --glow-v:      0 0 10px rgba(51, 255, 51, 0.45);
   --glow-v-soft: 0 0 8px rgba(51, 255, 51, 0.3);
 
-  /* ink ramp: pale phosphor green on near-black. Alpha steps mirror
-     classic's (0.85/0.55/0.32/0.16/0.08) rather than indigo's — indigo
-     had to RAISE its alphas to clear a 7:1 body-text floor on its much
-     lighter #201E29 ground; phosphor's ground is #0A130A, darker than
-     even classic's #0a0907, so classic's alphas clear the same bar with
-     margin to spare on this ramp. Not independently re-measured by this
-     pass — flagged for verify-contrast.mjs, which is outside this
-     brief's verify commands. */
+  /* ink ramp: pale phosphor green on near-black, 15.1 · 11.0 · 7.7 · 5.0 to 1 on this ground.
+     verify-contrast.mjs measures them, and every text of the site in them. */
   --ink-100: #C8F0C8;
   --ink-80:  rgba(200, 240, 200, 0.85);
-  /* --ink-60 is the BODY-TEXT FLOOR and carries the ≥7:1 bar, so it does not
-     get to inherit classic's 0.55 by symmetry — measured, it lands at 5.18:1
-     on this ground and fails. 0.661 is the exact minimum for 7:1; 0.70 (7.74:1)
-     is used instead so a later nudge to --surface-ground doesn't silently drop
-     it back under. verify-contrast.mjs measures this rather than trusting it. */
+  /* --ink-60 is the BODY-TEXT FLOOR and carries the ≥7:1 bar. 0.661 is the exact
+     minimum for it; 0.70 (7.74:1) is used so that a later nudge to --surface-ground
+     doesn't silently drop it back under. */
   --ink-60:  rgba(200, 240, 200, 0.70);
-  --ink-40:  rgba(200, 240, 200, 0.32);
+  --ink-40:  rgba(200, 240, 200, 0.54);
+  --mark:    rgba(200, 240, 200, 0.32);
   --ink-20:  rgba(200, 240, 200, 0.16);
   --ink-10:  rgba(200, 240, 200, 0.08);
 
@@ -346,9 +339,9 @@
    LAYER NOTE — these are COMPONENT overrides, not tokens, so they live in
    `components`, not `theme`. Layer order beats specificity, and `theme` is
    declared BEFORE `components`: a rule left in `theme` loses to styles.css's
-   base `.topbar` / `.panel` / `.mblock` rules however specific it is, so all
-   49 indigo chrome overrides would silently do nothing. Nothing catches that
-   — the gates assert selector SHAPE, not which declaration won.
+   base `.panel` / `.mblock` rules however specific it is, so all these
+   overrides would silently do nothing. Nothing catches that — the gates
+   assert selector SHAPE, not which declaration won.
    The token blocks above stay in `theme`, where they belong: nothing ever
    competes with a token, it is only ever consumed. */
 @layer components {
@@ -356,17 +349,8 @@
 :root[data-theme="indigo"] a { color: var(--ui-accent-text); }
 :root[data-theme="indigo"] a:hover { color: var(--ink-100); }
 
-:root[data-theme="indigo"] .topbar { background: linear-gradient(to bottom, rgba(110,94,240,0.05), rgba(0,0,0,0)); }
-:root[data-theme="indigo"] .topbar::after { background: linear-gradient(to right, transparent, var(--ui-accent), transparent); opacity: 0.4; }
-:root[data-theme="indigo"] .brand-mark { border-color: var(--ui-accent); box-shadow: var(--glow-v-soft); }
-:root[data-theme="indigo"] .brand-mark::before { color: var(--ui-accent-text); filter: drop-shadow(0 0 4px var(--ui-accent)); }
-:root[data-theme="indigo"] .brand b { color: var(--ui-accent-text); text-shadow: var(--glow-v-soft); }
-:root[data-theme="indigo"] .topnav a { color: var(--ink-60); }
-:root[data-theme="indigo"] .topnav a:hover { color: var(--ink-100); }
-:root[data-theme="indigo"] .topnav a.on { color: var(--ui-accent-text); border-bottom-color: var(--ui-accent); text-shadow: none; }
 :root[data-theme="indigo"] .crumbs { color: var(--ink-60); }
 :root[data-theme="indigo"] .crumbs b { color: var(--ui-accent-text); text-shadow: none; }
-:root[data-theme="indigo"] .footer-tele { color: var(--ink-60); background: linear-gradient(to top, rgba(110,94,240,0.04), transparent); }
 :root[data-theme="indigo"] .art-grid { background-image: linear-gradient(to right, rgba(110,94,240,0.02) 1px, transparent 1px), linear-gradient(to bottom, rgba(110,94,240,0.02) 1px, transparent 1px); }
 :root[data-theme="indigo"] .tick { border-color: var(--ui-primary); opacity: 0.7; }
 :root[data-theme="indigo"] .proto-head { background: linear-gradient(to bottom, rgba(110,94,240,0.05), transparent) var(--surface-ground); }
@@ -391,21 +375,12 @@
 :root[data-theme="indigo"] .shell .main .panel { animation-name: panel-breathe-v; }
 
 /* ── phosphor · same rule set, green structural chrome ────────────── */
-:root[data-theme="phosphor"] ::selection { background: rgba(51, 255, 51, 0.35); color: #001a00; }
+:root[data-theme="phosphor"] ::selection { background: rgba(51, 255, 51, 0.35); color: var(--ink-100); }
 :root[data-theme="phosphor"] a { color: var(--ui-accent-text); }
 :root[data-theme="phosphor"] a:hover { color: var(--ink-100); }
 
-:root[data-theme="phosphor"] .topbar { background: linear-gradient(to bottom, rgba(51,255,51,0.05), rgba(0,0,0,0)); }
-:root[data-theme="phosphor"] .topbar::after { background: linear-gradient(to right, transparent, var(--ui-accent), transparent); opacity: 0.4; }
-:root[data-theme="phosphor"] .brand-mark { border-color: var(--ui-accent); box-shadow: var(--glow-v-soft); }
-:root[data-theme="phosphor"] .brand-mark::before { color: var(--ui-accent-text); filter: drop-shadow(0 0 4px var(--ui-accent)); }
-:root[data-theme="phosphor"] .brand b { color: var(--ui-accent-text); text-shadow: var(--glow-v-soft); }
-:root[data-theme="phosphor"] .topnav a { color: var(--ink-60); }
-:root[data-theme="phosphor"] .topnav a:hover { color: var(--ink-100); }
-:root[data-theme="phosphor"] .topnav a.on { color: var(--ui-accent-text); border-bottom-color: var(--ui-accent); text-shadow: none; }
 :root[data-theme="phosphor"] .crumbs { color: var(--ink-60); }
 :root[data-theme="phosphor"] .crumbs b { color: var(--ui-accent-text); text-shadow: none; }
-:root[data-theme="phosphor"] .footer-tele { color: var(--ink-60); background: linear-gradient(to top, rgba(51,255,51,0.04), transparent); }
 :root[data-theme="phosphor"] .art-grid { background-image: linear-gradient(to right, rgba(51,255,51,0.02) 1px, transparent 1px), linear-gradient(to bottom, rgba(51,255,51,0.02) 1px, transparent 1px); }
 :root[data-theme="phosphor"] .tick { border-color: var(--ui-primary); opacity: 0.7; }
 :root[data-theme="phosphor"] .proto-head { background: linear-gradient(to bottom, rgba(51,255,51,0.05), transparent) var(--surface-ground); }
@@ -452,32 +427,16 @@
 :root[data-theme="indigo"] .proto-ctrl-row .k { color: var(--ink-60); }
 :root[data-theme="indigo"] .proto-badge { color: var(--ink-80); }
 :root[data-theme="indigo"] .v6-res { color: var(--ink-80); }
-:root[data-theme="indigo"] .mblock .hh { color: var(--ink-60); }
-:root[data-theme="indigo"] .mblock .sz { color: var(--ink-80); }
 
 /* DATA, not chrome — bold inside body copy marks a figure. Stays orange
    in both themes; indigo just brightens it against the cooler ink. */
 :root[data-theme="indigo"] .proto-panel .body b { color: var(--o-60); }
 
-/* ── mblock tiles: solid ground, no translucent wash ─────────────────
-   Deliberately still ORANGE — .mblock is a data surface (block heights
-   and sizes), so §3d keeps it warm in both themes. Only the wash that
-   made the numerals hard to read is replaced. */
-:root[data-theme="indigo"] .mblock {
-  background: linear-gradient(180deg, #1c1210, #251708);
-  border-color: rgba(255, 138, 59, 0.5);
-  box-shadow: 0 1px 0 rgba(255,255,255,0.04) inset, 0 4px 14px rgba(0,0,0,0.45);
-}
-:root[data-theme="indigo"] .mblock.q { background: rgba(26, 15, 6, 0.75) var(--surface-ground); }
-
-/* ── phosphor · same rule set, plus one departure indigo doesn't have:
-   phosphor's DATA accent is amber (--accent-data: #ffb000), not Monero
-   orange, so its "data stays warm" analog of the rule above uses amber,
-   not --o-60. .mblock's numerals (.nm/.hh) already read --tk-accent from
-   styles.css and retint to amber automatically via the role system —
-   only the hand-authored background/border/shadow literals below need a
-   phosphor-specific value, exactly as indigo only overrides those same
-   three for the same reason. */
+/* ── phosphor · same rule set. Its DATA accent is amber (--accent-data:
+   #ffb000), not Monero orange, so the one data-bold rule below uses amber
+   where indigo's uses --o-60. (The block-tile `.mblock` overrides that
+   used to sit beside it in both themes went with the two mempool views
+   that rendered those tiles, in V7-02.) */
 :root[data-theme="phosphor"] .kicker { color: var(--ink-60); }
 :root[data-theme="phosphor"] .rail h6 { color: var(--ink-60); }
 :root[data-theme="phosphor"] .kv .k { color: var(--ink-60); }
@@ -494,15 +453,7 @@
 :root[data-theme="phosphor"] .proto-ctrl-row .k { color: var(--ink-60); }
 :root[data-theme="phosphor"] .proto-badge { color: var(--ink-80); }
 :root[data-theme="phosphor"] .v6-res { color: var(--ink-80); }
-:root[data-theme="phosphor"] .mblock .hh { color: var(--ink-60); }
-:root[data-theme="phosphor"] .mblock .sz { color: var(--ink-80); }
 
 :root[data-theme="phosphor"] .proto-panel .body b { color: var(--accent-data); }
 
-:root[data-theme="phosphor"] .mblock {
-  background: linear-gradient(180deg, #1a1206, #241a05);
-  border-color: rgba(255, 176, 0, 0.5);
-  box-shadow: 0 1px 0 rgba(255,255,255,0.04) inset, 0 4px 14px rgba(0,0,0,0.45);
-}
-:root[data-theme="phosphor"] .mblock.q { background: rgba(20, 15, 3, 0.75) var(--surface-ground); }
 }

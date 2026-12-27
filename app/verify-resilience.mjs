@@ -70,7 +70,7 @@ const COPY_FILES = [
   'src/pages/NetworkPage.tsx',
   'src/pages/MarketsPage.tsx',
   'src/pages/SourcesPage.tsx',
-  'src/mempool/mem-stats.tsx',
+  'src/landing/LiveTail.tsx',
 ];
 {
   const offenders = [];
@@ -205,12 +205,8 @@ R.group('5 · feedDegraded — the pair-AND global — has only reasoned callers
       reason: 'its own definition, plus chromePhase which is the chrome-level roll-up the pair-AND was written for.',
     },
     {
-      file: 'src/data/useFeedEvents.ts',
-      reason: 'the event ticker\'s global stale flag. verify-effects.mjs:88 pins this exact line by regex, so it must not be refactored away.',
-    },
-    {
       file: 'src/design/ChromeStatus.tsx',
-      reason: 'the degraded banner. A page-wide banner is exactly the claim the pair-AND global expresses, which is why this is the one new consumer.',
+      reason: 'the words in the header that the numbers are late. They speak for the whole site, and that is exactly the claim the pair-AND global expresses.',
     },
   ];
 
@@ -270,12 +266,6 @@ R.group('6 · skeleton CSS placement and the reduce contract');
 
   R.ok(/\.sk-swap > \.sk-body \{[^}]*transition:\s*opacity var\(--d-3\)/.test(css),
     'the crossfade uses var(--d-3), which reduce zeroes to a hard cut — arrival stays visible');
-  R.ok(/\.shell \{[\s\S]{0,400}?position: relative;/.test(css),
-    '.shell is a containing block, so the banner anchors to the topbar\'s bottom edge without naming its height');
-  R.ok(/\.degraded-banner \{[^}]*position: absolute/.test(css),
-    'the degraded banner is out of flow — in flow it would be ~0.038 CLS, ~4x the gate ceiling');
-  R.ok(!/\.degraded-banner[^{]*\{[^}]*transform:/.test(css),
-    'the banner does not slide — it appears. Movement would shift content perceptually even out of flow');
 }
 
 /* ── 7 · Swap mounts content immediately ───────────────────────────────────

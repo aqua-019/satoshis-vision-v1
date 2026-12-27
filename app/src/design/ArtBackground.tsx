@@ -31,18 +31,14 @@ export interface ArtBackgroundProps {
 }
 
 export function ArtBackground({ intensity = "busy", scan = false }: ArtBackgroundProps) {
-  // The user's ⌘ DESIGN → Ambient choice, when set, overrides every page's
-  // own `intensity` prop (see design/VisualContext.tsx); `ambient === null`
-  // means no override, so this page's own prop wins as before.
-  const { ambient, tier } = useVisual();
-  const effectiveIntensity = ambient ?? intensity;
+  const { tier } = useVisual();
   return (
     <>
       <div className="art-grid" />
       {tier === "low" ? null : (
         <ParticleField
-          density={effectiveIntensity === "calm" ? 0.45 : effectiveIntensity === "chaotic" ? 1.6 : 1.0}
-          speed={effectiveIntensity === "chaotic" ? 1.6 : 1.0}
+          density={intensity === "calm" ? 0.45 : intensity === "chaotic" ? 1.6 : 1.0}
+          speed={intensity === "chaotic" ? 1.6 : 1.0}
         />
       )}
       <div className="art-noise" />
@@ -360,9 +356,8 @@ export function ParticleField({
       // GOV state in useAnimationClock, and duplicate samples for the same
       // frame (this loop and the shared clock both running) are dropped by the
       // non-advancing-timestamp guard in governor.ts. Driving it from here is
-      // what makes the dial work on `/` at all — the shared clock has
-      // subscribers only under /mempool and /simulate, and this canvas is the
-      // most expensive thing on the home page.
+      // what makes the dial work on a page without subscribers to the shared
+      // clock. (Home has its own ground: there landing/boot/engine.ts does it.)
       sampleFrameBudget(now);
       // Clamp so a tab returning after minutes in the background doesn't
       // teleport every particle across the canvas in a single step.
@@ -404,21 +399,6 @@ export function ParticleField({
   return <canvas ref={ref} className={"art-canvas " + (className || "")} />;
 }
 
-export interface UseTickOptions {
-  /**
-   * `true` (default) — this tick drives decoration. It may be slowed on weak
-   * devices and frozen entirely under `prefers-reduced-motion`.
-   *
-   * `false` — this tick drives a real elapsed-time readout (mempool-shared's
-   * "updated Ns ago", classic's block-ETA countdown). Its interval is never
-   * stretched and it is never frozen, because a clock that lies is a bug, not
-   * a saved frame. It is still paused while the tab is hidden — nobody is
-   * reading it — and fires immediately on return so it is never stale on
-   * screen.
-   */
-  motion?: boolean;
-}
-
 /**
  * Animation tick — re-renders every `intervalMs`. Used by view-engine scenes.
  *
@@ -429,30 +409,29 @@ export interface UseTickOptions {
  * fixed at once:
  *
  *   - paused while the tab is hidden, with one immediate tick on return
- *   - frozen under `prefers-reduced-motion` (motion ticks only)
- *   - floored per device tier (motion ticks only): `mid` ≥80ms, `low` ≥200ms
+ *   - frozen under `prefers-reduced-motion`
+ *   - floored per device tier: `mid` ≥80ms, `low` ≥200ms
+ *
+ * So it is for decoration. A clock that people read must not be slowed or frozen.
  *
  * For genuine motion — SVG scenes redrawing tens of nodes — prefer
  * `useAnimationClock` (design/useAnimationClock.ts), which shares one rAF
  * across all subscribers instead of arming a timer per component.
  *
  * Known limitation: the tier is resolved once per page load, so flipping the
- * OS reduced-motion setting mid-session re-freezes motion ticks (via the
+ * OS reduced-motion setting mid-session re-freezes the ticks (via the
  * reactive `useReducedMotion`) but does not re-tier the interval floors. A
  * reload does. That trade is deliberate — see design/deviceTier.ts.
  */
-export function useTick(intervalMs = 1000, { motion = true }: UseTickOptions = {}): number {
+export function useTick(intervalMs = 1000): number {
   const reduced = useReducedMotion();
   const tier = getDeviceTier();
-  const frozen = motion && reduced;
-  const effectiveMs = motion
-    ? Math.max(intervalMs, byTier(tier, { high: 0, mid: 80, low: 200 }))
-    : intervalMs;
+  const effectiveMs = Math.max(intervalMs, byTier(tier, { high: 0, mid: 80, low: 200 }));
 
   const [n, setN] = React.useState(0);
 
   React.useEffect(() => {
-    if (frozen) return;
+    if (reduced) return;
 
     let id = 0;
     const start = () => {
@@ -476,7 +455,7 @@ export function useTick(intervalMs = 1000, { motion = true }: UseTickOptions = {
     });
 
     return () => { stop(); off(); };
-  }, [effectiveMs, frozen]);
+  }, [effectiveMs, reduced]);
 
-  return frozen ? 0 : n;
+  return reduced ? 0 : n;
 }

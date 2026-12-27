@@ -1,26 +1,29 @@
 #!/usr/bin/env node
 /**
- * verify-hydrate.mjs — D1911 hydrateRoot contract across all 29 prerendered routes.
+ * verify-hydrate.mjs — D1911 hydrateRoot contract across all 28 prerendered routes.
  *
  * Run against serve-dist (default real headers on :4173):
  *   node verify-hydrate.mjs
  *
  * Sections:
- *   §1 · Boot mode & zero recoverable errors — 29 routes × {1440, 390} × {cold, warm} = 116 loads
- *   §2 · Node reuse — pre-boot tagged main#main heading survives hydration on all 29 routes
- *   §3 · DOM equality — hydrated #root subtree equals forced createRoot #root subtree on all 29 routes
+ *   §1 · Boot mode & zero recoverable errors — 28 routes × {1440, 390} × {cold, warm} = 112 loads
+ *   §2 · Node reuse — pre-boot tagged main#main heading survives hydration on all 28 routes
+ *   §3 · DOM equality — hydrated #root subtree equals forced createRoot #root subtree on all 28 routes
  *   §4 · #421 race — 3s lazy chunk delay + immediate feed on /live/mempool, /future, /learn/sim
- *   §4b · Chunk preload timing — current route (+ nested tab) chunk starts ≤150 ms after __XMR_BOOT__.at
- *   §5 · Guard paths — tx/:txid, 404, query-string take createRoot; trailing-slash /live/mempool/ hydrates
+ *   §4a · Reading on in the static page, and following its links, before the page's script is there
+ *   §4b · Chunk preload timing — current route (+ nested tab) chunk starts ≤80 ms after __XMR_BOOT__.at
+ *   §5 · Guard paths — 404, query-string take createRoot; trailing-slash /live/mempool/ hydrates
+ *   §5b · The mempool page hydrates at every address that it has, at four widths and on two hosts
  *   §6 · Planted controls — text mutation, wrong data-prerender, attribute tamper, useId swap, theme clobber, preload disabled
  */
 
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { makeReporter, launchChromium, BASE, coldBootOff, throttle, PHONE } from './verify-lib.mjs';
+import { makeReporter, launchChromium, BASE, coldBootOff, openMap, throttle, PHONE } from './verify-lib.mjs';
 import { STATUS_FIXTURE } from './verify-fixtures.mjs';
 import { R as RT } from './scripts/routes.mjs';
+import { folderAt, oldPage } from './scripts/folders.mjs';
 
 const APP_DIR = dirname(fileURLToPath(import.meta.url));
 const DIST_DIR = join(APP_DIR, 'dist');
@@ -28,6 +31,8 @@ const GRAPH_PATH = join(APP_DIR, '.perf', 'bundle-graph.json');
 const R = makeReporter('verify-hydrate');
 
 const HYDRATION_ERR_RE = /Hydration|#41[89]|#42[1-5]|did not match|server-rendered HTML/i;
+/** So many ms after the start of the script the page's own is asked for. On CI it takes 16 to 36, and without the preload 149 to 250. */
+const SOON = 80;
 const FIXED_TIME_ISO = '2026-12-11T12:00:00.000Z';
 const FIXED_TIME_MS = Date.parse(FIXED_TIME_ISO);
 
@@ -52,20 +57,15 @@ const PRERENDER_ROUTES = existsSync(DIST_DIR)
 
 R.group('── 0 · preconditions ──');
 R.ok(
-  PRERENDER_ROUTES.length === 27 && PRERENDER_ROUTES.includes(RT.HOME),
-  `found ${PRERENDER_ROUTES.length} prerendered routes including ${RT.HOME} (expected 27)`,
+  PRERENDER_ROUTES.length === 28 && PRERENDER_ROUTES.includes(RT.HOME),
+  `found ${PRERENDER_ROUTES.length} prerendered routes including ${RT.HOME} (expected 28)`,
 );
 
 const bundleGraph = existsSync(GRAPH_PATH) ? JSON.parse(readFileSync(GRAPH_PATH, 'utf8')) : null;
 R.ok(bundleGraph !== null, 'bundle-graph.json present for chunk resolution');
 
-function chunkFileFor(moduleId) {
-  if (!bundleGraph) return null;
-  const hit = bundleGraph.chunks.find((c) => c.facadeModuleId === moduleId);
-  if (hit) return hit.fileName;
-  const base = moduleId.split('/').pop().replace(/\.tsx?$/, '');
-  return bundleGraph.chunks.find((c) => c.isDynamicEntry && c.name === base)?.fileName ?? null;
-}
+/** The file that a module of the site came into. */
+const chunkFileFor = (moduleId) => bundleGraph?.chunks.find((c) => !c.isEntry && c.modules.includes(moduleId))?.fileName ?? null;
 
 /* ── deterministic /api/** fixtures (zero wall-clock dependence) ─────────── */
 const HEX = (c) => c.repeat(64);
@@ -106,6 +106,20 @@ const API_FIXTURES = {
     })),
     count: 12,
     bytes: 21_300,
+    // The same twelve as the site's own server sends them. Without its list an answer counts as a miss.
+    pool_list: 'ok',
+    tx_count: 12,
+    bytes_total: 21_300,
+    recent_txs: Array.from({ length: 12 }, (_, i) => ({
+      txid: HEX((i % 10).toString(16)),
+      blob_size: 1_500 + i * 50,
+      fee: 30_000_000 + i,
+      fee_rate: 20_000 + i * 100,
+      receive_time: 1_796_990_300 - i * 10,
+      ring_size: 16,
+      input_count: 2,
+      output_count: 2,
+    })),
   },
   fees: { fees: [20_000, 80_000, 320_000, 4_000_000] },
   nodes: {
@@ -207,7 +221,7 @@ function attachErrorCollector(page) {
   return { consoleErrors, pageErrors };
 }
 
-async function waitBootSettled(page, route, { waitDecided = false } = {}) {
+async function waitBootSettled(page, route) {
   await page.waitForFunction(
     () => Boolean(window.__XMR_BOOT__) && document.documentElement.dataset.boot === 'ok',
     { timeout: 15_000 },
@@ -216,7 +230,7 @@ async function waitBootSettled(page, route, { waitDecided = false } = {}) {
     () => !document.querySelector('main#main .route-loading') && Boolean(document.querySelector('#page-title')),
     { timeout: 15_000 },
   );
-  if (waitDecided || route === '/') {
+  if (route === RT.HOME) {
     await page.waitForSelector('[data-coldboot-decided]', { state: 'attached', timeout: 15_000 });
   }
   await page.evaluate(
@@ -328,7 +342,8 @@ async function serializeRoot(page) {
         })
         .sort((a, b) => a[0].localeCompare(b[0]));
       const children = [];
-      for (const ch of el.childNodes) {
+      // What stands in a <noscript> is text to a parser that runs scripts, and React's client makes none of it.
+      for (const ch of tag === 'noscript' ? [] : el.childNodes) {
         const s = walk(ch);
         if (s === null || s === '') continue;
         if (typeof s === 'string' && typeof children[children.length - 1] === 'string') {
@@ -435,9 +450,9 @@ const { browser } = await launchChromium();
 
 try {
   /* ═══════════════════════════════════════════════════════════════════════
-   * §1 · Boot mode & zero recoverable errors — 27 × {1440, 390} × {cold, warm} = 108 loads
+   * §1 · Boot mode & zero recoverable errors — 28 × {1440, 390} × {cold, warm} = 112 loads
    * ═══════════════════════════════════════════════════════════════════════ */
-  R.group('── 1 · boot mode & zero recoverable errors (27 × 2 widths × cold/warm = 108 loads) ──');
+  R.group('── 1 · boot mode & zero recoverable errors (28 × 2 widths × cold/warm = 112 loads) ──');
   {
     const widths = [
       { label: '1440', viewport: { width: 1440, height: 900 } },
@@ -470,7 +485,7 @@ try {
           errs.consoleErrors.length = 0;
           errs.pageErrors.length = 0;
           await page.goto(BASE + route, { waitUntil: 'load' });
-          await waitBootSettled(page, route, { waitDecided: route === '/' });
+          await waitBootSettled(page, route);
           const snap = await page.evaluate(() => ({
             boot: window.__XMR_BOOT__,
             themeLog: Array.isArray(window.__XMR_THEME_LOG__) ? [...window.__XMR_THEME_LOG__] : [],
@@ -505,67 +520,53 @@ try {
     }
 
     R.ok(
-      totalLoads === 108 && failures.length === 0,
-      `all ${totalLoads} loads (27 × 2 widths × cold/warm) booted mode="hydrate" with 0 recoverable/console/page errors`,
+      totalLoads === 112 && failures.length === 0,
+      `all ${totalLoads} loads (28 × 2 widths × cold/warm) booted mode="hydrate" with 0 recoverable/console/page errors`,
       failures.length ? failures.slice(0, 10).join('\n  ') : '',
     );
 
     R.ok(
-      warmThemeChecked === 54 && themeFailures.length === 0,
-      `warm-pass <html data-theme> MutationObserver + first-rAF recorded only stored "indigo" (never "classic") across all ${warmThemeChecked}/54 warm loads`,
+      warmThemeChecked === 56 && themeFailures.length === 0,
+      `warm-pass <html data-theme> MutationObserver + first-rAF recorded only stored "indigo" (never "classic") across all ${warmThemeChecked}/56 warm loads`,
       themeFailures.length ? themeFailures.slice(0, 10).join('\n  ') : '',
     );
 
-    // §1b · Explicit ColdBoot active-phase check on cold `/` at 1440 (motion allowed,
-    //       storage empty, non-low tier) — proves the splash actually played under hydrateRoot.
+    // §1b · A first visit of `/`, motion allowed: the boot runs on a page that was hydrated, and does
+    //       not break that. (In §1 its cold loads open `/` too, and do not look whether it ran.)
     {
       const ctx = await browser.newContext({
         viewport: { width: 1440, height: 900 },
         reducedMotion: 'no-preference',
       });
       await installApiMocks(ctx);
-      await ctx.addInitScript(() => {
-        try { localStorage.clear(); sessionStorage.clear(); } catch { /* ignore */ }
-      });
       const page = await ctx.newPage();
       const errs = attachErrorCollector(page);
       await page.goto(BASE + RT.HOME, { waitUntil: 'load' });
-      await page.waitForSelector('[data-coldboot]', { state: 'attached', timeout: 15_000 });
-      await page.waitForFunction(
-        () =>
-          Boolean(window.__XMR_BOOT__) &&
-          Boolean(document.documentElement.dataset.tier) &&
-          document.documentElement.dataset.tier !== 'low',
-        { timeout: 10_000 },
-      );
-      const snap = await page.evaluate(() => {
-        const cb = document.querySelector('[data-coldboot]');
-        return {
-          phase: cb?.getAttribute('data-coldboot') ?? null,
-          tier: document.documentElement.dataset.tier ?? null,
-          boot: window.__XMR_BOOT__,
-        };
-      });
+      const ran = await page
+        .waitForFunction(() => window.__XMR_STAGE__?.phase === 'boot' && window.__XMR_STAGE__.frames > 2, null, { timeout: 20_000 })
+        .then(() => true, () => false);
+      const snap = await page.evaluate(() => ({
+        strips: document.querySelectorAll('[data-coldboot]').length,
+        boot: window.__XMR_BOOT__,
+      }));
       await ctx.close();
-      const activePhase = ['decrypt', 'resolved', 'handoff'].includes(snap.phase);
       const ok =
-        activePhase &&
-        Boolean(snap.tier) &&
-        snap.tier !== 'low' &&
+        ran &&
+        snap.strips === 1 &&
         snap.boot?.mode === 'hydrate' &&
         snap.boot?.recoverable?.length === 0 &&
         errs.consoleErrors.length === 0 &&
         errs.pageErrors.length === 0;
       R.ok(
         ok,
-        `cold / at 1440 (motion allowed, empty storage, tier=${snap.tier}) reached active ColdBoot phase="${snap.phase}" under mode="${snap.boot?.mode}" with 0 recoverable errors`,
-        ok ? '' : JSON.stringify({ snap, consoleErrors: errs.consoleErrors, pageErrors: errs.pageErrors }),
+        `cold / at 1440, motion allowed: its boot runs under mode="${snap.boot?.mode}" with 0 recoverable errors`,
+        ok ? '' : JSON.stringify({ ran, snap, consoleErrors: errs.consoleErrors, pageErrors: errs.pageErrors }),
       );
     }
 
-    // §1c · Live post-hydration UI theme toggle + Ambient knob + reload persistence
+    // §1c · A colour chosen in the map after hydration, and again after a reload,
     //       + `?tier=mid` override check (proves VisualContext's mount effect +
-    //       setTheme/setAmbient work cleanly with the redundant [theme]/[tier] effects removed).
+    //       setTheme work cleanly with the redundant [theme]/[tier] effects removed).
     {
       const ctx = await browser.newContext({
         viewport: { width: 1440, height: 900 },
@@ -578,7 +579,6 @@ try {
       await waitBootSettled(page, RT.ABOUT_TERMS);
       await page.evaluate(() => {
         localStorage.setItem('xmri.theme', 'indigo');
-        localStorage.setItem('xmri.ambient', 'calm');
       });
       await page.reload({ waitUntil: 'load' });
       await waitBootSettled(page, RT.ABOUT_TERMS);
@@ -587,23 +587,20 @@ try {
         rec: window.__XMR_BOOT__?.recoverable?.length ?? -1,
         theme: document.documentElement.getAttribute('data-theme'),
       }));
-      await page.locator('[data-testid="design-panel-trigger"]').click();
-      await page.locator('[data-testid="theme-toggle"] input[id$="-phosphor"]').click();
-      await page.locator('#design-panel-ambient-busy').click();
+      await (await openMap(page)).getByText('Phosphor', { exact: true }).click();
+      // the site crossfades to it, so the root names it a frame later
+      await page.waitForFunction(() => document.documentElement.dataset.theme === 'phosphor', null, { timeout: 5000 }).catch(() => {});
       const afterToggle = await page.evaluate(() => ({
         theme: document.documentElement.getAttribute('data-theme'),
         lsTheme: localStorage.getItem('xmri.theme'),
-        lsAmbient: localStorage.getItem('xmri.ambient'),
       }));
       await page.reload({ waitUntil: 'load' });
       await waitBootSettled(page, RT.ABOUT_TERMS);
-      await page.locator('[data-testid="design-panel-trigger"]').click();
+      const checked = await (await openMap(page)).getByRole('radio', { name: 'Phosphor' }).isChecked();
       const afterReload = await page.evaluate(() => ({
         mode: window.__XMR_BOOT__?.mode,
         rec: window.__XMR_BOOT__?.recoverable?.length ?? -1,
         theme: document.documentElement.getAttribute('data-theme'),
-        themeChecked: Boolean(document.querySelector('[data-testid="theme-toggle"] input[id$="-phosphor"]:checked')),
-        ambientChecked: Boolean(document.querySelector('#design-panel-ambient-busy:checked')),
       }));
       await ctx.close();
 
@@ -625,20 +622,18 @@ try {
         before.theme === 'indigo' &&
         afterToggle.theme === 'phosphor' &&
         afterToggle.lsTheme === 'phosphor' &&
-        afterToggle.lsAmbient === 'busy' &&
         afterReload.mode === 'hydrate' &&
         afterReload.rec === 0 &&
         afterReload.theme === 'phosphor' &&
-        afterReload.themeChecked &&
-        afterReload.ambientChecked &&
+        checked &&
         tierRes.mode === 'render' &&
         tierRes.tier === 'mid' &&
         errs.consoleErrors.length === 0 &&
         errs.pageErrors.length === 0;
       R.ok(
         okUi,
-        `post-hydration UI theme toggle (indigo→phosphor) + Ambient knob (calm→busy) persist across reload, and ?tier=mid stamps data-tier="mid"`,
-        okUi ? '' : JSON.stringify({ before, afterToggle, afterReload, tierRes, errs }),
+        `a colour chosen in the map after hydration (indigo→phosphor) stands after a reload, there too, and ?tier=mid stamps data-tier="mid"`,
+        okUi ? '' : JSON.stringify({ before, afterToggle, checked, afterReload, tierRes, errs }),
       );
     }
   }
@@ -646,7 +641,7 @@ try {
   /* ═══════════════════════════════════════════════════════════════════════
    * §2 · Node reuse — pre-boot tagged heading stays the exact same DOM node
    * ═══════════════════════════════════════════════════════════════════════ */
-  R.group('── 2 · node reuse (all 27 routes at 1440) ──');
+  R.group('── 2 · node reuse (all 28 routes at 1440) ──');
   {
     const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     await installApiMocks(ctx);
@@ -671,7 +666,7 @@ try {
     const failures = [];
     for (const route of PRERENDER_ROUTES) {
       await page.goto(BASE + route, { waitUntil: 'load' });
-      await waitBootSettled(page, route, { waitDecided: route === '/' });
+      await waitBootSettled(page, route);
       const res = await page.evaluate(() => {
         const h = document.querySelector('main#main h1, main#main h2');
         return {
@@ -688,15 +683,15 @@ try {
     await ctx.close();
     R.ok(
       failures.length === 0,
-      `heading DOM node tagged before module boot survived hydration on all ${PRERENDER_ROUTES.length}/27 routes`,
+      `heading DOM node tagged before module boot survived hydration on all ${PRERENDER_ROUTES.length}/28 routes`,
       failures.length ? failures.slice(0, 10).join('\n  ') : '',
     );
   }
 
   /* ═══════════════════════════════════════════════════════════════════════
-   * §3 · DOM equality — hydrated #root === forced createRoot #root (all 27 routes)
+   * §3 · DOM equality — hydrated #root === forced createRoot #root (all 28 routes)
    * ═══════════════════════════════════════════════════════════════════════ */
-  R.group('── 3 · DOM equality: hydrateRoot vs forced createRoot (27 routes at 1440) ──');
+  R.group('── 3 · DOM equality: hydrateRoot vs forced createRoot (28 routes at 1440) ──');
 
   async function measureDomPair(route, { tamperAttr = false, swapAriaRef = false } = {}) {
     const loadOne = async (forceRender) => {
@@ -759,10 +754,23 @@ try {
       const gotNetwork = page.waitForResponse((r) => r.url().includes('/api/xmr/network'), { timeout: 5_000 }).catch(() => null);
       await page.goto(BASE + route, { waitUntil: 'load' });
       await Promise.all([gotMempool, gotNetwork]);
-      await waitBootSettled(page, route, { waitDecided: true });
+      await waitBootSettled(page, route);
+      // A page that brings no words has them from the Tree's record. They are whole once its stage says how it stands.
+      if (route === RT.FUTURE_TREE) await page.waitForSelector('.t-stage[data-app]', { timeout: 10_000 }).catch(() => {});
       await page.waitForLoadState('networkidle', { timeout: 2_500 }).catch(() => {});
       await page.waitForFunction(() => !document.querySelector('.sk-veil'), { timeout: 3_000 }).catch(() => {});
-      if (route === RT.LIVE_NETWORK) {
+      // Until the reader is near, React leaves the river's names on Home as the file has them, and its stage draws one picture after the
+      // other. So the page is compared once the names are React's and all four pictures are drawn.
+      if (route === RT.HOME) {
+        await page.locator('.h-river').scrollIntoViewIfNeeded();
+        const taken = await page.waitForFunction(() => Object.keys(document.querySelector('.h-river li') ?? {}).some((k) => k.startsWith('__reactFiber')), null, { timeout: 10_000 }).then(() => true, () => false);
+        const drawn = taken && await page.waitForFunction(() => document.querySelectorAll('.h-art canvas[data-drawn], .h-water[data-drawn]').length === 4, null, { timeout: 20_000 }).then(() => true, () => false);
+        if (!drawn) {
+          await ctx.close();
+          return { mode: null, recoverable: -1, swappedRef: false, error: taken ? 'the four pictures on Home were never all drawn' : "React never took over the river's names", tree: null };
+        }
+      }
+      if (route === RT.LIVE_NETWORK && !folderAt(route)) {
         try {
           await page.waitForFunction(
             () => /Mempool size · session · 1 sample/.test(document.getElementById('root')?.textContent || ''),
@@ -807,7 +815,7 @@ try {
     }
     R.ok(
       mismatches.length === 0,
-      `serialized #root subtree after hydration equals forced createRoot on all ${PRERENDER_ROUTES.length}/27 routes`,
+      `serialized #root subtree after hydration equals forced createRoot on all ${PRERENDER_ROUTES.length}/28 routes`,
       mismatches.length ? mismatches.slice(0, 5).join('\n') : '',
     );
   }
@@ -820,12 +828,22 @@ try {
     const targets = [
       {
         route: RT.LIVE_MEMPOOL,
-        moduleId: 'src/pages/MempoolPage.tsx',
+        moduleId: 'src/moneromempool/mm.tsx',
+        // After the late chunk lands, input reaches React, changes state and writes
+        // the address: a height typed into the find box is asked for, `open` stands
+        // beside what was found, and that writes `?block=`. NOT a slab of the ribbon:
+        // this harness answers with blocks that the page cannot read, so there is
+        // none to press. Before hydration a native submit of the unnamed input would
+        // navigate to a bare `?`, never to `?block=`, and `open` is in no static
+        // page, so the wait below cannot pass on a page React has not taken over.
         checkInteractive: async (page) => {
-          await page.locator('.mp-switcher__trigger').click();
-          const btn = page.locator('.mp-switcher__item').filter({ hasText: /Orbital/i }).first();
-          await btn.click();
-          await page.waitForFunction(() => location.search.includes('v=orbital'), { timeout: 5_000 });
+          await page.route('**/api/xmr/block/3000000', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ height: 3_000_000, hash: HEX('3'), tx_count: 1, block_weight: 9_000, timestamp: 1_796_000_000, reward: 600_000_000_000, difficulty: 412_000_000_000, miner_tx_hash: HEX('4'), tx_hashes: [HEX('5')] }) }));
+          await page.locator('main form.mm-find input').fill('3000000');
+          await page.locator('main form.mm-find button[type="submit"]').click();
+          await page.locator('main [data-mm-find-open]').click({ timeout: 5_000 });
+          // `null` is the page-function argument; without it the options object
+          // is taken AS the argument and the 5s bound is silently the default.
+          await page.waitForFunction(() => new URLSearchParams(location.search).get('block') === '3000000', null, { timeout: 5_000 });
           return true;
         },
       },
@@ -834,10 +852,10 @@ try {
         moduleId: 'src/pages/FuturePage.tsx',
         checkVisibleHeading: true,
         checkInteractive: async (page) => {
-          const card = page.locator('.v6-future-card').first();
-          await card.click();
-          await page.waitForSelector('[role="dialog"]', { timeout: 5_000 });
-          await page.keyboard.press('Escape');
+          // The model's button says `Pause` in the static page. `Play` stands there
+          // only once React has taken the click.
+          await page.locator('.u-ctl > button').click();
+          await page.waitForFunction(() => document.querySelector('.u-ctl > button')?.textContent === 'Play', null, { timeout: 5_000 });
           return true;
         },
       },
@@ -854,7 +872,7 @@ try {
           return true;
         },
       },
-    ];
+    ].filter((t) => t.route !== RT.LEARN_SIM || oldPage(t.route, 'with its script three seconds late the static page stays, and then a chapter can be picked', R));
 
     for (const t of targets) {
       const chunkFile = chunkFileFor(t.moduleId);
@@ -955,9 +973,134 @@ try {
   }
 
   /* ═══════════════════════════════════════════════════════════════════════
-   * §4b · Preload timing on hydrate path (≤150 ms of __XMR_BOOT__.at)
+   * §4a · What the reader does in the static page before its script is there: they read on,
+   * and they follow links within the page, which the browser does by itself. If the router
+   * hears of such a link then, React takes the static page away and shows "loading…" until
+   * the script comes. And when it comes, nothing may move.
    * ═══════════════════════════════════════════════════════════════════════ */
-  R.group('── 4b · chunk preload timing on hydrate path (≤150 ms of __XMR_BOOT__.at) ──');
+  R.group("── 4a · reading on, and links within the page, before the page's script is there ──");
+  {
+    const early = async (width, route, modules, use, from) => {
+      const ctx = await browser.newContext({ viewport: { width, height: 900 } });
+      await coldBootOff(ctx);
+      await installApiMocks(ctx);
+      await ctx.addInitScript(() => {
+        window.__XMR_LOADING__ = 0;
+        new MutationObserver(() => { if (document.querySelector('.route-loading')) window.__XMR_LOADING__++; }).observe(document, { childList: true, subtree: true });
+      });
+      const page = await ctx.newPage();
+      const errs = attachErrorCollector(page);
+      const arrived = (at) => page.waitForFunction((to) => window.__XMR_NAV_DEBUG__?.pathname === to, at, { polling: 50 });
+      if (from) {
+        await page.goto(BASE + from);
+        await arrived(from);
+        await page.evaluate((to) => document.querySelector(`a[href="${to}"]`).click(), route);
+        await arrived(route);
+      }
+      const release = [];
+      for (const id of modules) {
+        const come = new Promise((r) => release.push(r));
+        await ctx.route(`**/${chunkFileFor(id)}`, (r) => come.then(() => r.continue()));
+      }
+      await (from ? page.reload({ waitUntil: 'commit' }) : page.goto(BASE + route, { waitUntil: 'commit' }));
+      // the frame around the page is React's, and nothing is left to do for it
+      await page.waitForFunction(() => Object.keys(document.getElementById('main') ?? {}).some((k) => k.startsWith('__reactFiber$')), null, { polling: 50 });
+      await page.evaluate(() => new Promise((r) => requestIdleCallback(r)));
+      const at = () => page.evaluate(() => Math.round(Math.max(...[document.scrollingElement, document.querySelector('main.main'), document.querySelector('[data-mm-root]')].map((el) => el?.scrollTop ?? 0))));
+      const rest = async () => { let was, same = 0; for (let i = 0; i < 80 && same < 5; i++) { const now = await at(); same = now === was ? same + 1 : 0; was = now; await page.waitForTimeout(40); } return was; };
+      const scroll = async (y) => { await page.evaluate((to) => { const m = document.querySelector('main.main'); (getComputedStyle(m).overflowY === 'visible' ? document.scrollingElement : m).scrollTop = to; }, y); return rest(); };
+      /** Where the reader was when they followed the link, and where it led. To focus a link that is out of view scrolls to it. */
+      const follow = async (href) => { await page.locator(`main a[href="${href}"], .skip-link[href="${href}"]`).first().focus({ timeout: 5_000 }); const from = await rest(); await page.keyboard.press('Enter'); await page.waitForFunction((h) => location.hash === h, href); return { from, to: await rest() }; };
+      const back = async () => { const from = page.url(); await page.evaluate(() => history.back()); await page.waitForFunction((u) => location.href !== u, from, { timeout: 5_000 }); return rest(); };
+      /** The page stands, and the router has the address that the browser is at. */
+      const told = () => page.waitForFunction(() => window.__XMR_NAV_DEBUG__?.pathname === location.pathname && window.__XMR_NAV_DEBUG__.key === (history.state?.key ?? 'default'), null, { polling: 50, timeout: 10_000 }).then(() => true, () => false);
+      /** `hydrate,0,0` as long as the static page was never taken away. */
+      const kept = async () => [await page.evaluate(() => [window.__XMR_BOOT__.mode, window.__XMR_BOOT__.recoverable.length, window.__XMR_LOADING__].join()), ...errs.consoleErrors, ...errs.pageErrors].join(' ').slice(0, 160);
+      const got = await use({ page, release, rest, scroll, follow, back, told, kept }).catch((e) => ({ error: e.message.split('\n')[0] }));
+      got.kept ??= await kept();
+      await ctx.close();
+      return got;
+    };
+    const near = (a, b) => Math.abs(a - b) <= 1;
+    const UPDATES = 'src/pages/FuturePage.tsx';
+
+    for (const width of [390, 1440]) {
+      const got = await early(width, RT.FUTURE, [UPDATES], async ({ page, release, rest, scroll, back, told, kept }) => {
+        const read = await scroll(700);
+        release[0]();
+        const got = { knows: await told(), read, stands: await rest(), kept: await kept() };
+        await page.evaluate((to) => document.querySelector(`a[href="${to}"]`).click(), RT.FUTURE_PROTOCOL);
+        await page.waitForFunction((to) => window.__XMR_NAV_DEBUG__.pathname === to, RT.FUTURE_PROTOCOL);
+        return { ...got, other: await rest(), back: await back() };
+      });
+      R.ok(got.kept === 'hydrate,0,0' && got.knows && got.read === 700 && near(got.read, got.stands) && got.other === 0 && near(got.read, got.back),
+        `${RT.FUTURE} at ${width} px: who has read on is left where they are when the script comes (${got.stands} of ${got.read}), and Back from another page leads there (${got.back})`,
+        JSON.stringify(got));
+    }
+
+    const explorer = oldPage(RT.OPERATE_SUPERSTRESS, '#explorer is reached before the script is there and stays in its place when it comes, and Back leads to where the link was followed', R);
+    for (const [route, module, href] of [[RT.FUTURE, UPDATES, '#changes'], ...(explorer ? [[RT.OPERATE_SUPERSTRESS, 'src/pages/SuperstressPage.tsx', '#explorer']] : []), [RT.LIVE_MEMPOOL, 'src/moneromempool/mm.tsx', '#main']])
+      for (const width of [390, 1440]) {
+        const got = await early(width, route, [module], async ({ page, release, rest, scroll, follow, back, told }) => {
+          const top = () => page.evaluate((h) => Math.round(document.querySelector(h)?.getBoundingClientRect().top ?? NaN), href);
+          if (href !== '#main') await scroll(300);
+          const { from } = await follow(href), was = await top();
+          release[0]();
+          const knows = await told();
+          await rest();
+          return { knows, from, was, stands: await top(), back: await back() };
+        });
+        R.ok(got.kept === 'hydrate,0,0' && got.knows && got.was >= 0 && got.was < 200 && near(got.was, got.stands) && near(got.from, got.back),
+          `${route} at ${width} px: ${href} is reached and stays in its place when the script comes (${got.was} and ${got.stands} px from the top), and Back leads to where the link was followed (${got.back} of ${got.from})`,
+          JSON.stringify(got));
+      }
+
+    {
+      const got = await early(1440, RT.FUTURE, [UPDATES], async ({ release, rest, scroll, follow, back, told }) => {
+        await scroll(200);
+        const { from: first } = await follow('#story'), returned = await back(), read = await scroll(returned + 300);
+        release[0]();
+        const knows = await told(), stands = await rest();
+        await follow('#sources');
+        return { first, returned, read, stands, knows: knows && (await told()), back: await back() };
+      });
+      R.ok(got.kept === 'hydrate,0,0' && got.knows && near(got.first, got.returned) && near(got.read, got.stands) && near(got.read, got.back),
+        `a link and Back, and reading on from there, all before the script: Back returns at once (${got.returned} of ${got.first}), nothing moves when the script comes (${got.stands} of ${got.read}), and the router hears of the next link (Back ${got.back})`,
+        JSON.stringify(got));
+    }
+    {
+      const got = await early(1440, RT.FUTURE, [UPDATES], async ({ release, rest, scroll, follow, back, told }) => {
+        await scroll(200);
+        const { from: first, to: story } = await follow('#story');
+        await scroll(story + 90);
+        const { from: second } = await follow('#sources');
+        await back();
+        release[0]();
+        return { knows: await told(), second, stands: await rest(), first, back: await back() };
+      });
+      R.ok(got.kept === 'hydrate,0,0' && got.knows && near(got.second, got.stands) && near(got.first, got.back),
+        `two links and Back before the script: it stands where the second was followed (${got.stands} of ${got.second}), and Back leads to where the first was (${got.back} of ${got.first})`,
+        JSON.stringify(got));
+    }
+    {
+      // The page is loaded again, and the entry before is another page: that one is the router's to show, and it does so at once.
+      const got = await early(1440, RT.FUTURE, [UPDATES], async ({ page, back }) => {
+        const title = () => page.evaluate(() => document.getElementById('page-title')?.textContent);
+        const was = await title(), due = await page.evaluate(async (at) => new DOMParser().parseFromString(await (await fetch(at)).text(), 'text/html').getElementById('page-title')?.textContent, RT.ABOUT_SOURCES);
+        await back();
+        const shows = await page.waitForFunction((old) => { const now = document.getElementById('page-title')?.textContent; return now && now !== old && now; }, was, { polling: 50, timeout: 5_000 }).then((h) => h.jsonValue(), () => 'still the page that was left');
+        return { was, due, shows, at: await page.evaluate(() => location.pathname), kept: 'the other page' };
+      }, RT.ABOUT_SOURCES);
+      R.ok(got.was && got.due && got.was !== got.due && got.shows === got.due && got.at === RT.ABOUT_SOURCES,
+        `${RT.FUTURE} loaded again, and Back to ${RT.ABOUT_SOURCES} before its script: that page stands ("${got.shows}")`,
+        JSON.stringify(got));
+    }
+  }
+
+  /* ═══════════════════════════════════════════════════════════════════════
+   * §4b · Preload timing on hydrate path (≤80 ms of __XMR_BOOT__.at)
+   * ═══════════════════════════════════════════════════════════════════════ */
+  R.group(`── 4b · chunk preload timing on hydrate path (≤${SOON} ms of __XMR_BOOT__.at) ──`);
 
   async function measureChunkPreload(route, moduleIds, { disablePreload = false } = {}) {
     const chunkFiles = moduleIds.map((m) => ({ moduleId: m, file: chunkFileFor(m) }));
@@ -1015,11 +1158,13 @@ try {
   {
     const preloadTargets = [
       { route: RT.LIVE_NETWORK, modules: ['src/pages/NetworkPage.tsx'] },
+      { route: RT.LIVE_MEMPOOL, modules: ['src/moneromempool/mm.tsx'] },
+      { route: `${RT.LIVE_MEMPOOL}/tx/${HEX('a')}`, modules: ['src/moneromempool/mm.tsx'] },
       { route: `${RT.MONERO}/thesis`, modules: ['src/pages/MoneroPage.tsx', 'src/pages/monero/ThesisTab.tsx'] },
       { route: RT.OPERATE_SUPERSTRESS, modules: ['src/pages/SuperstressPage.tsx', 'src/pages/operate/StressnetExplorerSection.tsx'] },
       { route: RT.LEARN_SIM, modules: ['src/pages/SimulatePage.tsx'] },
       { route: RT.FUTURE, modules: ['src/pages/FuturePage.tsx'] },
-    ];
+    ].map((t) => (folderAt(t.route) ? { ...t, modules: [`src/v7/${folderAt(t.route).id}/page.tsx`] } : t));
     for (const t of preloadTargets) {
       const res = await measureChunkPreload(t.route, t.modules);
       const allFast =
@@ -1031,13 +1176,13 @@ try {
         res.consoleErrors.length === 0 &&
         res.pageErrors.length === 0 &&
         res.entries.length === t.modules.length &&
-        res.entries.every((e) => e.startTime !== null && e.delta !== null && e.delta <= 150);
+        res.entries.every((e) => e.startTime !== null && e.delta !== null && e.delta <= SOON);
       const summary = res.entries
         .map((e) => `${e.file.replace(/^assets\//, '')} ${e.delta === null ? 'null' : `${e.delta >= 0 ? '+' : ''}${e.delta.toFixed(1)}ms`}`)
         .join(', ');
       R.ok(
         allFast,
-        `${t.route}: chunk fetch started ≤150 ms of __XMR_BOOT__.at (${summary})`,
+        `${t.route}: chunk fetch started ≤${SOON} ms of __XMR_BOOT__.at (${summary})`,
         allFast ? '' : JSON.stringify(res),
       );
     }
@@ -1046,16 +1191,9 @@ try {
   /* ═══════════════════════════════════════════════════════════════════════
    * §5 · Guard paths — createRoot vs trailing-slash hydrateRoot
    * ═══════════════════════════════════════════════════════════════════════ */
-  R.group('── 5 · guard paths (tx/:txid, 404, ?p=, trailing slash) ──');
+  R.group('── 5 · guard paths (404, ?p=, trailing slash) ──');
   {
     const cases = [
-      {
-        label: '/live/mempool/tx/<64-hex> takes createRoot',
-        url: `${RT.LIVE_MEMPOOL}/tx/${'a'.repeat(64)}`,
-        expectMode: 'render',
-        checkContent: async (page) =>
-          page.evaluate(() => (document.querySelector('main#main')?.textContent || '').includes('aaaa')),
-      },
       {
         label: '404 path takes createRoot',
         url: '/this-route-does-not-exist-hydrate-guard',
@@ -1063,12 +1201,19 @@ try {
         checkContent: async (page) =>
           page.evaluate(() => /404|not found/i.test(document.querySelector('main#main')?.textContent || '')),
       },
+      ...[`${RT.MONERO}/nope`, `${RT.LEARN}/nope`].map((url) => ({
+        label: `${url}, a chapter that does not exist, shows the page for a missing address, as any other`,
+        url,
+        expectMode: 'render',
+        checkContent: async (page) =>
+          page.evaluate((url) => document.querySelector('main#main > [data-v7-page="gap"] [data-route-404]')?.textContent.includes(url) === true && document.title.startsWith('No page here') && !document.querySelector('.n-head [aria-current], .n-row'), url),
+      })),
       {
         label: '/future/protocol?p=fcmp takes createRoot',
         url: `${RT.FUTURE_PROTOCOL}?p=fcmp`,
         expectMode: 'render',
         checkContent: async (page) =>
-          page.evaluate(() => /FCMP/i.test(document.querySelector('#page-title')?.textContent || '')),
+          page.evaluate(() => Boolean(document.querySelector('main#main .p-fcmp h1#page-title'))),
       },
       {
         label: '/live/mempool/ (trailing slash) hydrates when serve-dist serves dist/live/mempool/index.html',
@@ -1104,6 +1249,89 @@ try {
   }
 
   /* ═══════════════════════════════════════════════════════════════════════
+   * §5b · The mempool page: one static file for each of its addresses. What an address
+   * names is opened after the take-over, and what depends on the host or on the width
+   * must not be in the first render
+   * ═══════════════════════════════════════════════════════════════════════ */
+  R.group('── 5b · the mempool page at each of its addresses (4 widths × 2 hosts × 6 addresses = 48 loads) ──');
+  {
+    const OTHER = BASE.includes('//localhost') ? BASE.replace('//localhost', '//127.0.0.1') : BASE.replace(/\/\/[^:/]+/, '//localhost');
+    const HASH = 'a'.repeat(64);
+    const addresses = [
+      ['', null],
+      ['?block=3700122', 'block'],
+      [`?tx=${HASH}`, 'tx'],
+      [`/tx/${HASH}`, 'tx'],
+      ['?mm=1', null],
+      ['?v=orbital', null],
+    ];
+    const jobs = [];
+    for (const host of [BASE, OTHER])
+      for (const [width, height] of [[390, 844], [768, 1024], [1440, 900], [1760, 990]])
+        for (const [address, opened] of addresses) jobs.push({ host, width, height, address, opened });
+    const total = jobs.length;
+    const bad = [];
+    const visit = async ({ host, width, height, address, opened }) => {
+      const ctx = await browser.newContext({ viewport: { width, height } });
+      await installApiMocks(ctx);
+      await ctx.addInitScript(() => {
+        window.__XMR_LOADING__ = 0;
+        new MutationObserver(() => {
+          const strip = document.querySelector('.mm-vit');
+          if (strip && !window.__XMR_BOOT__) strip.__xmrHydrateTag = 'prerendered';
+          if (document.querySelector('.route-loading')) window.__XMR_LOADING__++;
+        }).observe(document, { childList: true, subtree: true });
+      });
+      const page = await ctx.newPage();
+      const errs = attachErrorCollector(page);
+      await page.goto(host + RT.LIVE_MEMPOOL + address, { waitUntil: 'load' });
+      // a figure of the site's feed is in the strip only once the page is taken over; the hashrate is one that these answers hold
+      const taken = await page.waitForFunction(() => /\d/.test(document.querySelector('[data-mm-fig="hashrate"] [data-mm-value]')?.textContent), null, { timeout: 15_000 }).then(() => true, () => false);
+      const got = await page.evaluate(() => ({
+        mode: window.__XMR_BOOT__?.mode,
+        recoverable: window.__XMR_BOOT__?.recoverable,
+        kept: document.querySelector('.mm-vit')?.__xmrHydrateTag === 'prerendered',
+        loading: window.__XMR_LOADING__,
+        opened: document.querySelector('[data-mm-insp]:not([data-mm-insp="rest"])')?.dataset.mmInsp ?? null,
+        at: location.origin + location.pathname + location.search,
+        host: [...document.querySelectorAll('[data-mm-repro] pre')].map((e) => e.textContent.includes(`curl -s ${location.origin}/`)),
+      }));
+      await ctx.close();
+      const right = taken && got.mode === 'hydrate' && got.recoverable?.length === 0 && got.kept && got.loading === 0 && got.opened === opened
+        && got.at === host + RT.LIVE_MEMPOOL + address && got.host.length >= (opened ? 2 : 1) && got.host.every(Boolean) && errs.consoleErrors.length === 0 && errs.pageErrors.length === 0;
+      if (!right) bad.push(`${host}${RT.LIVE_MEMPOOL}${address} at ${width}: ${JSON.stringify({ ...got, ...errs })}`);
+    };
+    await Promise.all(Array.from({ length: 4 }, async () => { for (let j; (j = jobs.shift()); ) await visit(j); }));
+    R.ok(
+      OTHER !== BASE && total === 48 && bad.length === 0,
+      `all ${total} loads on ${new URL(BASE).host} and ${new URL(OTHER).host} took the one static page over: 0 recoverable errors, its strip kept, no loading… between, what the address names open, the host in what it says to run, and the address as it came`,
+      bad.slice(0, 5).join('\n  '),
+    );
+
+    // the find box is there before the script is
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    await installApiMocks(ctx);
+    const page = await ctx.newPage();
+    const errs = attachErrorCollector(page);
+    let come;
+    const script = new Promise((r) => { come = r; });
+    await page.route('**/assets/*.js', (r) => script.then(() => r.continue()));
+    await page.goto(`${BASE}${RT.LIVE_MEMPOOL}?k=v`, { waitUntil: 'commit' });
+    const find = page.locator('.mm-find input');
+    await find.pressSequentially('3700122');
+    await find.press('Enter');
+    come();
+    await page.waitForFunction(() => /\d/.test(document.querySelector('[data-mm-fig="hashrate"] [data-mm-value]')?.textContent), null, { timeout: 15_000 });
+    const asked = page.waitForRequest((r) => new URL(r.url()).pathname === '/api/xmr/block/3700122', { timeout: 5_000 }).then(() => true, () => false);
+    await find.press('Enter');
+    const typed = [new URL(page.url()).search, await find.inputValue(), await asked, await page.evaluate(() => window.__XMR_BOOT__?.recoverable?.length), errs.consoleErrors.length + errs.pageErrors.length];
+    await ctx.close();
+    R.ok(JSON.stringify(typed) === '["?k=v","3700122",true,0,0]',
+      'a height typed into the find box and entered before the script came is still there after it, the address too, and then the Enter key looks it up',
+      JSON.stringify(typed));
+  }
+
+  /* ═══════════════════════════════════════════════════════════════════════
    * §6 · Planted controls — all 6 must fail red through the same instruments
    * ═══════════════════════════════════════════════════════════════════════ */
   R.group('── 6 · planted controls (each must be caught) ──');
@@ -1126,6 +1354,8 @@ try {
       const page = await ctx.newPage();
       await page.goto(BASE + RT.ABOUT_TERMS, { waitUntil: 'load' });
       await waitBootSettled(page, RT.ABOUT_TERMS);
+      // on a busy machine the page is taken over later than that
+      await page.waitForFunction(() => window.__XMR_BOOT__.recoverable.length > 0, null, { timeout: 5_000 }).catch(() => {});
       const boot = await page.evaluate(() => window.__XMR_BOOT__);
       await ctx.close();
       R.ok(
@@ -1170,7 +1400,7 @@ try {
     //            before boot → React 18 ignores it (recoverable=0), wildcard would miss it,
     //            but ordinal remap catches the mis-pointed reference (§3 goes RED).
     {
-      const pair = await measureDomPair(RT.OPERATE_MINE, { swapAriaRef: true });
+      const pair = await measureDomPair(RT.LIVE_MEMPOOL, { swapAriaRef: true });
       R.ok(
         pair.hydrated.swappedRef &&
           pair.hydrated.mode === 'hydrate' &&
@@ -1210,19 +1440,19 @@ try {
       );
     }
 
-    // Control 6: disable preloadCurrentRoute (__XMR_NO_PRELOAD__ = true) on /live/network
-    //            under Slow-4G + 6× CPU → NetworkPage chunk start exceeds 150 ms (§4b goes RED).
+    // Control 6: disable preloadCurrentRoute (__XMR_NO_PRELOAD__ = true) on /future
+    //            under Slow-4G + 6× CPU → FuturePage chunk start exceeds SOON (§4b goes RED).
     {
-      const res = await measureChunkPreload(RT.LIVE_NETWORK, ['src/pages/NetworkPage.tsx'], { disablePreload: true });
+      const res = await measureChunkPreload(RT.FUTURE, ['src/pages/FuturePage.tsx'], { disablePreload: true });
       const delta = res.entries?.[0]?.delta ?? null;
       const caught =
         !res.error &&
         res.mode === 'hydrate' &&
         delta !== null &&
-        delta > 150;
+        delta > SOON;
       R.ok(
         caught,
-        `CONTROL 6: disabling preloadCurrentRoute delays NetworkPage chunk past 150 ms (delta=${delta === null ? 'null' : `+${delta.toFixed(1)}ms`} > 150ms)`,
+        `CONTROL 6: disabling preloadCurrentRoute delays FuturePage chunk past ${SOON} ms (delta=${delta === null ? 'null' : `+${delta.toFixed(1)}ms`} > ${SOON}ms)`,
         `got ${JSON.stringify(res)}`,
       );
     }

@@ -41,14 +41,12 @@ import { startVt } from "./viewTransition";
 // see that file's header. ROUTE_TABLE and ROUTE_ORDER below are built from
 // it rather than retyping path literals, the same discipline App.tsx and
 // nav/ia.ts follow.
-import { R, ROUTES } from "../../scripts/routes.mjs";
+import { R, REDIRECTS, ROUTES } from "../../scripts/routes.mjs";
+import { FOLDER, folderAt } from "@/v7/folders";
 
-// HomePage is EAGER (App.tsx keeps it off React.lazy — it is the LCP route),
-// so its real content is synchronously available on every render; there is
-// no "fallback capture" risk to guard against for it. Seeding it here rather
-// than special-casing `path === "/"` in navigate() below keeps exactly ONE
-// mechanism ("is this chunk's real content in the Set") instead of two.
-const resolved = new Set<string>([R.HOME]);
+// Every page is a chunk of its own, Home too, so each stands here only once
+// its chunk has come.
+const resolved = new Set<string>();
 
 /** Called once from each `React.lazy(() => import(...))`'s own `.then()` in
  *  App.tsx (via `lazyRoute` in `nav/usePrefetch.ts`), at the moment that
@@ -63,7 +61,6 @@ export function markChunkResolved(chunk: string): void {
  *  without needing a real chunk load to *not* have happened yet. */
 export function resetResolvedChunksForTests(): void {
   resolved.clear();
-  resolved.add(R.HOME);
 }
 
 // Mirrors App.tsx's <Routes> table. Order does not affect matching —
@@ -73,14 +70,14 @@ export function resetResolvedChunksForTests(): void {
 // `handle` is react-router's own arbitrary-per-route-data extension point;
 // a string handle here is that route's key into `resolved` and `LOADERS`
 // (see nav/usePrefetch.ts), matching `lazyRoute(key, ...)` in App.tsx.
-// `handle: null` on `/monero/future` prevents that redirect source from
-// falling through to `${R.MONERO}/:tab`.
+// `handle: null` on the redirect sources keeps them from looking like addresses
+// that the site does not know. The chapters of Monero and Learn are not in here:
+// each is a page in a folder, and folderAt() knows them. So `/monero/nope` is an
+// address that the site does not know, as any other.
 const ROUTE_TABLE: RouteObject[] = [
   ...ROUTES.map((path) => ({ path, handle: path })),
-  { path: `${R.LIVE_MEMPOOL}/tx/:txid`, handle: `${R.LIVE_MEMPOOL}/tx/:txid` },
-  { path: `${R.LEARN}/:tab`, handle: R.LEARN },
-  { path: "/monero/future", handle: null },
-  { path: `${R.MONERO}/:tab`, handle: R.MONERO },
+  { path: `${R.LIVE_MEMPOOL}/tx/:txid`, handle: R.LIVE_MEMPOOL },
+  ...REDIRECTS.map(({ from }) => ({ path: from, handle: null })),
   { path: "*", handle: "*" },
 ];
 
@@ -105,11 +102,15 @@ function directionFor(fromPath: string, toPath: string): "fwd" | "back" {
   return toIdx >= fromIdx ? "fwd" : "back";
 }
 
-export function chunkKeyFor(pathname: string): string | null {
+/** Which script an address needs: that of a page in a folder, `v7/<id>`, or that of a route in the table. */
+export function chunkKeyFor(address: string): string | null {
+  const [pathname, search] = address.split("#")[0].split("?");
   const matches = matchRoutes(ROUTE_TABLE, pathname);
   if (!matches || matches.length === 0) return null;
   const handle = matches[matches.length - 1].route.handle;
-  return typeof handle === "string" ? handle : null;
+  if (typeof handle !== "string") return null;
+  const id = folderAt(pathname, search) ?? (handle === "*" ? folderAt(handle) : null);
+  return id ? FOLDER + id : handle;
 }
 
 export interface VtNavigateOptions {
@@ -131,12 +132,13 @@ export function useViewTransitionNavigate(): VtNavigate {
   const location = useLocation();
 
   return React.useCallback((to: string, opts?: VtNavigateOptions) => {
-    // Strip query/hash — chunk identity and ROUTE_TABLE matching are both
-    // path-only; `matchRoutes` wants a bare pathname.
     const targetPath = to.split("?")[0].split("#")[0];
-    const key = chunkKeyFor(targetPath);
+    const key = chunkKeyFor(to);
+    // Between two pages in folders the canvas does the transition: the new text
+    // stands at once, and the old picture flies apart behind it.
+    const flies = key?.startsWith(FOLDER) && chunkKeyFor(location.pathname + location.search)?.startsWith(FOLDER);
 
-    if (key === null || !resolved.has(key)) {
+    if (key === null || flies || !resolved.has(key)) {
       navigate(to, opts);
       return;
     }
@@ -145,5 +147,5 @@ export function useViewTransitionNavigate(): VtNavigate {
     startVt("route", dir, () => {
       flushSync(() => navigate(to, opts));
     });
-  }, [navigate, location.pathname]);
+  }, [navigate, location.pathname, location.search]);
 }

@@ -1,0 +1,710 @@
+/*
+ * styles-nav.css: the way through the site. The header with its words and their row, the phone's bar, the door at the end of a
+ * page and the foot. The map behind "All pages" has a sheet of its own (nav/all-pages.css), which comes with its script and
+ * takes the colours and the button from here.
+ *
+ * Both stand in the last layer, because they look the same on every page: no rule of a page or a theme for links, fields or
+ * pictures reaches into them.
+ */
+
+@layer utilities {
+  /* A theme changes words and lines. What has a page's own colour (`--c`) or a picture stays as it is. */
+  :root {
+    --n-ink: 245 239 230;
+    --n-tx: #f5efe6;
+    --n-mut: rgb(var(--n-ink) / 0.74);
+    --n-low: rgb(var(--n-ink) / 0.58);
+    --n-line: rgb(var(--n-ink) / 0.13);
+    --n-line2: rgb(var(--n-ink) / 0.24);
+    --n-ease: cubic-bezier(0.22, 0.8, 0.24, 1);
+    --n-voice: "Newsreader Voice", Charter, Georgia, serif;
+
+    /* How high the header is: the words, and under them the row. Above 768 px what scrolls begins at its lower edge. Below that
+       the whole page scrolls and passes under it, and `--stick` is where what stays at the top of a page has to stand. */
+    --row: 44px;
+    --head: calc(54px + env(safe-area-inset-top, 0px) + var(--row));
+    --stick: 0px;
+    --bar: 0px; /* and how high the phone's bar is, which covers the foot of the window */
+    --foot: var(--bar); /* the pages with a picture as high as the window ask for it by this name (v7/frame.css) */
+  }
+  :root[data-theme="indigo"] {
+    --n-ink: 236 234 246;
+    --n-tx: #eceaf6;
+    --n-mut: rgb(var(--n-ink) / 0.76);
+    --n-low: rgb(var(--n-ink) / 0.6);
+    --n-line: rgb(169 156 245 / 0.24);
+    --n-line2: rgb(169 156 245 / 0.4);
+  }
+  :root[data-theme="phosphor"] {
+    --n-ink: 200 240 200;
+    --n-tx: #c8f0c8;
+    --n-mut: rgb(var(--n-ink) / 0.76);
+    --n-low: rgb(var(--n-ink) / 0.6);
+    --n-line: rgb(51 255 51 / 0.18);
+    --n-line2: rgb(51 255 51 / 0.32);
+  }
+
+  .n-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    height: 40px;
+    padding: 0 15px;
+    border: 0;
+    border-radius: 10px;
+    background: rgb(8 8 10 / 0.6);
+    box-shadow: inset 0 0 0 1px var(--n-line2);
+    color: var(--n-tx);
+    font: 500 13px/1 var(--f-mono);
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .n-btn:hover {
+    box-shadow: inset 0 0 0 1px var(--c);
+  }
+
+  .n-head {
+    position: relative;
+    z-index: 310; /* over the page */
+    flex: none;
+    height: var(--head);
+    pointer-events: none; /* where the row was, the page is */
+  }
+  .n-head > * {
+    pointer-events: auto;
+  }
+  .n-top {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    box-sizing: border-box;
+    height: calc(100% - var(--row));
+    padding: env(safe-area-inset-top, 0px) 28px 0;
+    border-bottom: 1px solid var(--n-line);
+    background: rgb(5 5 6 / 0.82);
+    backdrop-filter: blur(14px);
+  }
+  .n-mark {
+    display: flex;
+    align-items: center;
+    align-self: stretch;
+    gap: 10px;
+    color: var(--n-tx);
+    font: 700 14px/1 var(--f-mono);
+    letter-spacing: 0.18em;
+    text-decoration: none;
+  }
+  .n-mark svg {
+    width: 20px;
+    height: 20px;
+  }
+  .n-mark path {
+    fill: none;
+    stroke: #35c477;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .n-mark circle {
+    fill: #ff6600;
+  }
+  .n-words {
+    display: flex;
+    gap: 4px;
+    margin: 0 auto 0 16px;
+  }
+  .n-words a {
+    position: relative;
+    padding: 11px 13px;
+    color: var(--n-mut);
+    font: 500 15px/1 var(--f-sans);
+    text-decoration: none;
+  }
+  .n-words a:is(:hover, .is-shown, [aria-current]) {
+    color: var(--n-tx);
+  }
+  .n-words a[aria-current]::after {
+    position: absolute;
+    inset: auto 13px 2px;
+    height: 2px;
+    border-radius: 2px;
+    background: var(--c);
+    content: "";
+  }
+  .n-all {
+    gap: 8px;
+    height: 36px;
+    padding: 0 11px;
+    border-radius: 8px;
+    background: none;
+    font: 500 14px/1 var(--f-sans);
+  }
+  .n-all kbd {
+    color: var(--n-low);
+    font: 500 12px/1 var(--f-mono);
+  }
+  /* The live numbers are late: a light and a few words, in room that is free (ChromeStatus.tsx). As many words as fit are shown. */
+  .n-late {
+    display: flex;
+    align-items: center;
+    align-self: stretch;
+    margin-right: 8px;
+    color: #ffc46b;
+    font: 500 15px/1.6 var(--f-sans);
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .n-late::before {
+    width: 8px;
+    height: 8px;
+    margin-right: 9px;
+    border-radius: 50%;
+    background: currentColor;
+    box-shadow: 0 0 10px currentColor;
+    content: "";
+  }
+  .n-late > span {
+    border-bottom: 1px solid rgb(255 196 107 / 0.6);
+  }
+  .n-late:hover > span {
+    border-color: currentColor;
+  }
+  .n-late > :nth-child(n + 2) {
+    display: none;
+  }
+  @media (max-width: 1079px) {
+    .n-late > :first-child {
+      display: none;
+    }
+    .n-late > :nth-child(2) {
+      display: block;
+    }
+  }
+  /* holds a phone's keyboard until the map has come (NavTop.tsx). Safari zooms in on a field with smaller letters. */
+  .n-hold {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    border: 0;
+    opacity: 0;
+    font-size: 16px;
+  }
+  /* the site's script did not come: nothing would answer it, and words and row lead everywhere */
+  [data-boot="dead"] button.n-all {
+    display: none;
+  }
+  .n-row {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    box-sizing: border-box;
+    height: var(--row);
+    padding: 0 18px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    border-bottom: 1px solid var(--n-line);
+    background: rgb(5 5 6 / 0.86);
+    backdrop-filter: blur(14px);
+    scrollbar-width: none;
+    transition:
+      translate var(--d-2) var(--n-ease),
+      background-color var(--d-2);
+  }
+  /* it hangs under its word, as far as there is room */
+  .n-row::before {
+    flex: 0 1 var(--under);
+    margin-right: -2px;
+    content: "";
+  }
+  .n-row a {
+    flex: none;
+    padding: 9px 11px;
+    border-radius: 9px;
+    color: rgb(var(--n-ink) / 0.8);
+    font: 500 14.5px/1 var(--f-sans);
+    text-decoration: none;
+  }
+  .n-row a:hover {
+    background: rgb(var(--n-ink) / 0.09);
+    color: var(--n-tx);
+  }
+  .n-row a[aria-current] {
+    color: var(--c);
+  }
+  .n-row span {
+    flex: none;
+    color: var(--n-tx);
+    font: 500 14.5px/1 var(--f-sans);
+  }
+  .n-row span::before {
+    margin: 0 9px 0 2px;
+    color: var(--n-low);
+    content: "›";
+    content: "›" / "";
+  }
+  /* at the top of a page nothing lies under it yet. The script says so, and without one it is never seen through. What stands
+     there beside its words can be pressed. */
+  [data-top]:not(.is-bare) > .n-row {
+    pointer-events: none;
+    border-color: transparent;
+    background-color: transparent;
+    backdrop-filter: none;
+    text-shadow:
+      0 0 9px #050506,
+      0 0 4px #050506,
+      0 1px 12px #050506;
+  }
+  .n-row > * {
+    pointer-events: auto;
+  }
+  /* a moon or a beam of light may stand right behind a word there. So the dark around the words lies under them, too */
+  [data-top]:not(.is-bare) > .n-row > :not(:hover) {
+    background: rgb(5 5 6 / 0.45);
+    box-shadow: 0 0 7px 1px rgb(5 5 6 / 0.45);
+  }
+  :root[data-up] .n-row {
+    visibility: hidden;
+    translate: 0 -100%;
+    transition:
+      translate var(--d-2) var(--n-ease),
+      visibility 0s var(--d-2);
+  }
+  /* A page in a folder of src/v7 begins under the words, at every width, and the row lies over its picture. So for such a page the
+     header is as high as the words are. */
+  :root:has(.main--page) .n-head {
+    margin-bottom: calc(-1 * var(--row));
+  }
+  .shell:has(> .main--page) {
+    --over: var(--row);
+  }
+  .main--page {
+    --head: calc(54px + env(safe-area-inset-top, 0px));
+  }
+  @media (min-width: 769px) {
+    /* these pages scroll under the row, which rolls up there */
+    .n-head.is-rolling {
+      margin-bottom: calc(-1 * var(--row));
+    }
+    .is-rolling ~ .shell {
+      --over: var(--row);
+    }
+  }
+  @media (max-width: 768px) {
+    :root {
+      --stick: var(--head);
+      scroll-padding-block: var(--head) calc(var(--bar) + 8px);
+    }
+    .n-head {
+      position: sticky;
+      top: 0;
+    }
+    /* what stands in the part kept free is out of view for the browser, and each step of the Tab key would move the page */
+    .n-head * {
+      scroll-margin-block: calc(-1 * var(--head)) var(--head);
+    }
+  }
+
+  /* The phone's bar, up to 900 px wide. It has the words then, and the header has the mark, the button and the row. */
+  .n-bar {
+    position: fixed;
+    z-index: 300;
+    inset: auto 0 0;
+    display: none;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    box-sizing: border-box;
+    height: var(--bar);
+    padding: 0 4px env(safe-area-inset-bottom, 0px);
+    border-top: 1px solid var(--n-line);
+    background: rgb(5 5 6 / 0.9);
+    backdrop-filter: blur(18px);
+  }
+  .n-bar a {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    padding: 9px 0 10px;
+    color: var(--n-mut);
+    font: 500 12px/1 var(--f-sans);
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .n-bar a[aria-current] {
+    color: var(--c);
+  }
+  .n-bar svg {
+    width: 23px;
+    height: 23px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  /* A page that belongs to no word begins right under the words. The row of a word that is pointed at lies over it then, on a ground
+     of its own, for the page keeps no room there. */
+  :root:has(.n-head.is-bare) {
+    --row: 0px;
+  }
+  .is-bare > .n-row {
+    height: 44px;
+  }
+  @media (max-width: 900px) {
+    :root {
+      --row: 46px;
+      --bar: calc(60px + env(safe-area-inset-bottom, 0px));
+    }
+    .n-bar {
+      display: grid;
+    }
+    .n-top {
+      padding: env(safe-area-inset-top, 0px) 8px 0 16px;
+    }
+    .n-words {
+      display: none;
+    }
+    .n-mark {
+      margin-right: auto;
+    }
+    .n-btn {
+      height: 44px;
+    }
+    .n-all {
+      padding: 0 10px;
+      box-shadow: none;
+    }
+    .n-late {
+      margin: 0 -2px 0 -8px;
+      font-size: 14px;
+    }
+    .n-late::before {
+      width: 7px;
+      height: 7px;
+      margin-right: 7px;
+    }
+    .n-all kbd {
+      display: none;
+    }
+    .n-row {
+      padding: 0 8px;
+    }
+    .n-row::before {
+      display: none;
+    }
+    .n-row a {
+      padding: 15px 11px;
+      font-size: 15px;
+    }
+    /* the static page begins with the open page in the middle of the row, where a browser knows this */
+    .n-row a[aria-current] {
+      scroll-snap-align: center;
+      scroll-initial-target: nearest;
+    }
+  }
+  @media (max-width: 389px) {
+    .n-top {
+      gap: 8px;
+    }
+    .n-late {
+      min-width: 44px;
+      margin: 0;
+    }
+  }
+  @media (max-width: 374px) {
+    .n-late > :nth-child(2) {
+      display: none;
+    }
+    .n-late > :last-child {
+      display: block;
+    }
+  }
+  @media (min-width: 769px) and (max-width: 900px) {
+    /* what scrolls here ends above the bar */
+    .art-stage {
+      padding-bottom: var(--bar);
+    }
+  }
+
+  /* The foot. It is the last thing in what scrolls, and its line goes from edge to edge. */
+  .n-foot {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 22px;
+    margin: auto calc(-1 * var(--in-x)) calc(-1 * var(--in-y));
+    padding: 12px 28px;
+    border-top: 1px solid var(--n-line);
+    color: var(--n-low);
+    font: 500 12px/1.35 var(--f-mono);
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+  }
+  .n-foot > * {
+    padding: 8px 0;
+  }
+  .n-foot a {
+    color: inherit;
+    text-decoration: none;
+  }
+  .n-foot a:hover {
+    color: var(--n-tx);
+  }
+  .n-foot > :nth-child(5) {
+    margin-left: auto;
+  }
+  .n-foot > noscript {
+    flex: 1 0 100%;
+  }
+  .n-pages {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 22px;
+    scroll-margin-top: 16px;
+  }
+  .n-pages a {
+    display: block;
+    padding: 9px 0;
+    color: rgb(var(--n-ink) / 0.8);
+    font: 500 14.5px/1 var(--f-sans);
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  @media (max-width: 900px) {
+    .n-foot > :is(a, span) {
+      padding: 14px 0;
+    }
+    .n-foot > a {
+      padding-right: 6px; /* the shortest name is 39 px long, and a finger wants 44 */
+    }
+    .n-pages a {
+      padding: 15px 0;
+    }
+  }
+  @media (max-width: 768px) {
+    .n-foot {
+      padding-bottom: calc(24px + var(--bar));
+    }
+    /* the pages about the site begin a line */
+    .n-foot::before {
+      order: 1;
+      flex: 1 0 100%;
+      content: "";
+    }
+    .n-foot > :nth-child(n + 5) {
+      order: 2;
+      margin-left: 0;
+    }
+  }
+
+  /* The door. Until it comes near nothing in it is drawn, so neither its picture nor the face of its name is asked for. It is
+     as high as is said here either way: nothing moves when it is. */
+  .n-door {
+    --above: 40px; /* and what a page keeps free at its own end */
+    flex: none;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 1338px;
+    margin: calc(var(--above) - 5px) auto 35px;
+    padding: 5px; /* for the ring of the focus, which would be cut off */
+    content-visibility: auto;
+    contain-intrinsic-height: 322px;
+  }
+  .main--fluid > .n-door {
+    --above: 104px;
+  }
+  :is([data-mm-root], .main--page) > .n-door {
+    --above: 120px;
+    margin-bottom: 51px;
+  }
+  .main--page > .n-door {
+    width: calc(100% - 46px); /* such a page goes up to the edges, and the door keeps its distance by itself */
+  }
+  [data-mm-root] > :is(.n-door, .n-foot) {
+    grid-column: 1 / -1; /* under the inspector's column too */
+  }
+  /* there the page scrolls in a box of its own: what reached out of it could be pushed sideways */
+  @media (min-width: 769px) {
+    [data-mm-root] > .n-foot {
+      margin-inline: 0;
+      padding-inline: calc(28px - var(--in-x));
+    }
+  }
+  .n-next {
+    position: relative;
+    isolation: isolate;
+    display: block;
+    box-sizing: border-box;
+    height: 264px;
+    padding: 34px 38px;
+    overflow: hidden;
+    border-radius: 20px;
+    background: #08080a;
+    box-shadow: inset 0 0 0 1px var(--n-line);
+    color: var(--c);
+    text-decoration: none;
+  }
+  .n-next:hover {
+    box-shadow: inset 0 0 0 1px var(--c);
+  }
+  /* over the picture and under the words, which stand on it */
+  .n-next::before {
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    background: linear-gradient(90deg, rgb(5 5 6 / 0.9), rgb(5 5 6 / 0.62) 30%, transparent 58%);
+    content: "";
+  }
+  .n-next::after {
+    position: absolute;
+    top: 30px;
+    right: 38px;
+    font: 500 30px/1 var(--f-sans);
+    content: "→";
+    content: "→" / "";
+  }
+  .n-next img {
+    position: absolute;
+    z-index: -2;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: scale calc(4 * var(--d-3)) var(--n-ease);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .n-next:hover img {
+      scale: 1.035;
+    }
+  }
+  .n-next :is(span, b) {
+    display: block;
+  }
+  .n-next b {
+    margin: 26px 0 10px;
+    color: var(--n-tx);
+    font: italic 500 clamp(46px, 6vw, 86px) / 1 var(--n-voice);
+    letter-spacing: -0.02em;
+  }
+  .n-next > span {
+    font: 500 12px/1.35 var(--f-mono);
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+  }
+  .n-next > b ~ span {
+    color: var(--n-tx);
+    font: 400 18px/1.55 var(--f-sans);
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  .n-along {
+    display: flex;
+    align-items: center;
+    gap: 26px;
+    margin-top: 18px;
+    color: var(--n-mut);
+    font: 400 13px/1.55 var(--f-mono);
+    white-space: nowrap;
+  }
+  .n-along ol {
+    display: flex;
+    flex: 1;
+    justify-content: center;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .n-along li {
+    flex: 0 1 24px;
+  }
+  .n-along li.is-first:not(:first-child) {
+    margin-left: 15px;
+  }
+  .n-along li a {
+    display: grid;
+    place-items: center;
+    height: 24px;
+  }
+  .n-along li a::after {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: rgb(var(--n-ink) / 0.34);
+    content: "";
+  }
+  .n-along li a:hover::after {
+    width: 10px;
+    height: 10px;
+    background: var(--c);
+  }
+  .n-along li a.is-here::after {
+    width: 12px;
+    height: 12px;
+    background: var(--c);
+    box-shadow: 0 0 14px var(--c);
+  }
+  @media (max-width: 900px) {
+    .n-door {
+      --above: 24px;
+      contain-intrinsic-height: 336px;
+    }
+    .main--fluid > .n-door {
+      --above: 64px;
+    }
+    :is([data-mm-root], .main--page) > .n-door {
+      --above: 80px;
+    }
+    .main--page > .n-door {
+      width: calc(100% - 22px);
+    }
+    .n-next {
+      height: 236px;
+      padding: 24px 22px;
+    }
+    .n-next::before {
+      background:
+        radial-gradient(250px 80px at 30px 30px, rgb(5 5 6 / 0.8), transparent),
+        linear-gradient(0deg, rgb(5 5 6 / 0.95), rgb(5 5 6 / 0.8) 46%, rgb(5 5 6 / 0.1) 88%);
+    }
+    .n-next::after {
+      top: 20px;
+      right: 22px;
+    }
+    .n-next img {
+      object-position: 58% 50%;
+    }
+    .n-next b {
+      margin: 62px 0 6px;
+    }
+    .n-next > b ~ span {
+      font-size: 16px;
+    }
+    .n-along {
+      flex-wrap: wrap;
+      gap: 14px 16px;
+    }
+    .n-along > :last-child {
+      margin-left: auto;
+    }
+    /* so small it is there to be seen, not to be touched */
+    .n-along ol {
+      order: 3;
+      flex: 1 0 100%;
+      justify-content: space-between;
+      pointer-events: none;
+    }
+    .n-along li {
+      flex: 0 1 9px;
+    }
+    .n-along li.is-first:not(:first-child) {
+      margin-left: 3px;
+    }
+  }
+}

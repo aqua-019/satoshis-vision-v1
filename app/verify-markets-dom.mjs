@@ -1,1218 +1,454 @@
 /**
- * verify-markets-dom.mjs — the machine-checkable form of the v6.0.5 Markets
- * contract: live-ranked group membership, the chart position/scale swap, and
- * the ragged-history rule.
+ * verify-markets-dom.mjs: the Markets page (/live/markets) says what its feeds say, and only that.
  *
- * WHY THIS EXISTS. api/verify-markets.mjs proves the *aggregator* ranks and
- * filters correctly, in pure Node against committed fixtures. It cannot prove
- * the page then renders what the aggregator said. This gate closes that gap by
- * driving the built app with /api/markets served from a fixture that mirrors
- * the live CoinGecko ranking, and asserting on the DOM that came out.
+ *   1  two answers with nothing in common: every live figure follows, the drawn ranges too, and no
+ *      other number on the page is a live one in disguise
+ *   2  no answer at all, one stretch without an answer, answers of an older visit
+ *   3  the fixed facts: each has its link and its day
+ *   4  the long line: the fixed points and the feed's year agree where they meet
+ *   5  each control by keyboard, by touch and with reduced motion, and what it says
+ *   6  the drawings: the lines begin where their history does, the words beside them do not collide
+ *   7  what the page asks for
  *
- * OFFLINE BY CONSTRUCTION. Every '**\/api\/**' route is intercepted — nothing
- * leaves the sandbox, and the fixture is a fixed-clock fabrication used ONLY as
- * test input. It is deliberately not importable by app code (this file lives
- * outside src/), so it can never become a fallback the way genCandles6 did.
+ * Every answer below is made up. api/_tests/verify-markets.mjs checks how /api/markets ranks and leaves
+ * out pegged coins; this gate checks that the page shows the list that it is handed.
  *
- * WHAT IT DOES NOT COVER. That CoinGecko's real privacy-coins category still
- * ranks DASH out and BCN/DCR/MWC in is an upstream fact, not a code property;
- * sandbox egress to api.coingecko.com is blocked. This gate asserts the page
- * faithfully renders whatever ranking it is handed — check the live ranking on
- * a deploy preview.
- *
- * Run: npm run build && npm run preview & && npm run wait-preview
- *      node verify-markets-dom.mjs
+ * Run: npm run build, node scripts/serve-dist.mjs 4173 &, npm run wait-preview, node verify-markets-dom.mjs
  */
-import { chromium } from 'playwright';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
+import { BASE, launchChromium, makeReporter } from './verify-lib.mjs';
+import { CLOSED, DOORS, PLACES, READ_ON } from './src/v7/markets/facts.ts';
+import { READ, long, priceAt } from './src/v7/markets/price/line.ts';
 
-/* Same executable resolution verify-perf.mjs uses: CI images and this sandbox
-   ship a full chromium under PLAYWRIGHT_BROWSERS_PATH but not always the
-   chrome-headless-shell build playwright reaches for by default. */
-function findChrome() {
-  const root = process.env.PLAYWRIGHT_BROWSERS_PATH || '/opt/pw-browsers';
-  if (!existsSync(root)) return undefined;
-  for (const d of readdirSync(root).filter((n) => n.startsWith('chromium-')).sort().reverse()) {
-    const p = root + '/' + d + '/chrome-linux/chrome';
-    if (existsSync(p)) return p;
-  }
-  return undefined;
+const R = makeReporter('verify-markets-dom');
+const HOUR = 36e5, DAY = 864e5;
+const URL_ = BASE + '/live/markets';
+
+/* ── the answers ─────────────────────────────────────────────────────── */
+
+/** From `first` over the lowest and the highest price to `last`, straight from one to the next. */
+const way = (n, [first, lo, hi, last]) => {
+  const at = [0, Math.round(n * 0.3), Math.round(n * 0.9), n - 1], v = [first, lo, hi, last];
+  return Array.from({ length: n }, (_, i) => { const k = Math.max(0, at.findIndex((a, j) => j && i <= a) - 1); return v[k] + ((v[k + 1] - v[k]) * (i - at[k])) / (at[k + 1] - at[k]); });
+};
+const SPAN = { 7: [169, HOUR], 30: [361, 2 * HOUR], 90: [393, 5.51 * HOUR], 365: [366, DAY] };
+const upTo = (n, step, end) => Array.from({ length: n }, (_, i) => Math.round(end - (n - 1 - i) * step));
+
+/** One answer of the feeds. In A the price ends close to its highest in each stretch, in B close to its lowest. */
+const A = {
+  now: Date.UTC(2027, 2, 3, 14, 41), at: Date.UTC(2027, 2, 3, 14, 15),
+  spot: { usd: 344.4, chg: 3.21, btc: 55_000 }, cap: 6.87e9, rank: 26,
+  xmr: { 7: [300.1, 290.2, 345.3, 344.4], 30: [280.5, 251.6, 346.7, 344.4], 90: [240.8, 221.9, 361.1, 344.4], 365: [180.2, 171.3, 371.4, 344.4] },
+  btc: [0.004, 0.0031, 0.0066, 0.0062618],
+  meta: { ath: 812.34, athDate: '2027-02-02T09:00:00.000Z', atl: 0.2137, atlDate: '2015-01-14T00:00:00.000Z' },
+  candle: (i) => [201 + i, 207 + i, 199 + i, 204 + i],
+  venues: [['Kraken', 'EUR', 9e6], ['Kraken', 'USD', 1.21e7], ['Kraken', 'BTC', 1e5], ['HTX', 'USDT', 8.3e6], ['Bitfinex', 'USD', 7.4e5, true], ['Tiny', 'BTC', 900]],
+  // symbol, rank, price, first and last of thirty days, days of history
+  peers: [['ZEC', 11, 486, 400, 520], ['BCN', 712, 0.0014, 0.001, 0.0008, 17], ['DCR', 178, 14.6, 20, 21], ['MWC', 244, null, 9, 12]],
+  majors: [['BTC', 1, 55_000, 50_000, 54_000], ['ETH', 2, 3100, 3300, 3000]],
+};
+const B = {
+  now: Date.UTC(2027, 5, 5, 8, 5), at: Date.UTC(2027, 5, 5, 8),
+  spot: { usd: 102.4, chg: -4.56, btc: 97_000 }, cap: 1.234e9, rank: 41,
+  xmr: { 7: [131.1, 101.2, 132.3, 102.4], 30: [150.3, 99.4, 152.5, 102.4], 90: [190.6, 98.7, 211.8, 102.4], 365: [410.9, 97.1, 433.2, 102.4] },
+  btc: [0.004, 0.001054, 0.0044, 0.0010557],
+  meta: { ath: 955.55, athDate: '2018-01-09T00:00:00.000Z', atl: 0.1987, atlDate: '2016-02-11T00:00:00.000Z' },
+  candle: (i) => [500 - i, 506 - i, 493 - i, 495 - i],
+  venues: [['Poloniex', 'USDT', 4e5], ['Poloniex', 'BTC', 6e4]],
+  peers: [['ZEC', 14, 311, 500, 410], ['BCN', 690, 0.0021, 0.001, 0.0019, 12], ['DCR', 163, 19.8, 20, 18], ['MWC', 251, 7.7, 9, 6]],
+  majors: [['BTC', 1, 97_000, 90_000, 99_000], ['ETH', 3, 2800, 3300, 3500]],
+};
+const NAMES = { ZEC: 'zcash', BCN: 'bytecoin', DCR: 'decred', MWC: 'mimblewimblecoin', BTC: 'bitcoin', ETH: 'ethereum' };
+const thirty = ([, , , first, last, days = 31], end) => ({ t: upTo(days, DAY, end), p: Array.from({ length: days }, (_, i) => first + ((last - first) * i) / (days - 1)) });
+
+/** The site's own API, over one of them. `silent` names the days, or the kinds, that get no answer. */
+function api(F, silent = []) {
+  const AT = F?.at;
+  const member = (id, symbol, rank, price, marketCap, charted = true) => ({ id, symbol, name: symbol, rank, price, marketCap, change24h: 1, charted, pinned: id === 'monero' });
+  const markets = (days) => {
+    const xmr = { id: 'monero', symbol: 'XMR', status: 'live', at: AT, t: upTo(...SPAN[days], AT), p: way(SPAN[days][0], F.xmr[days]) };
+    // a coin that the list names and that has no line of its own is in no drawing and in no row
+    const group = (rows) => ({ status: 'live', at: AT, source: 'x', excluded: [{ id: 'tether', reason: 'pegged' }], members: [member('monero', 'XMR', F.rank, F.spot.usd, F.cap), ...rows.map(([s, rank, price]) => member(NAMES[s], s, rank, price, 1e8)), member('verge', 'XVG', 420, 0.0019, 3e7, false)] });
+    const lines = (rows) => [xmr, ...rows.map((r) => ({ id: NAMES[r[0]], symbol: r[0], status: 'live', at: AT, ...thirty(r, AT) }))];
+    return { v: 1, days, fetchedAt: new Date(AT).toISOString(), partial: false, meta: { status: 'live', ...F.meta }, rankings: { peers: group(F.peers), majors: group(F.majors) }, series: { peers: lines(F.peers), majors: lines(F.majors) } };
+  };
+  const chart = (days, btc) => {
+    const [n, step] = days === 365 ? SPAN[365] : [days * 24 + 1, HOUR], p = way(n, btc ? F.btc : F.xmr[days] ?? F.xmr[90]), t = upTo(n, step, AT);
+    return { prices: p.map((v, i) => [t[i], v]), total_volumes: p.map((_, i) => [t[i], 5e7]) };
+  };
+  return (route) => {
+    const u = new URL(route.request().url()), q = u.searchParams, path = q.get('path') ?? '', days = Number(q.get('days')), kind = u.pathname === '/api/markets' ? 'markets' : path.split('/').pop();
+    const say = (body) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+    if (!F || silent.includes(days) || silent.includes(kind) || (kind === 'markets' && !SPAN[days]) || !/^\/api\/(markets|coingecko)$/.test(u.pathname)) return route.fulfill({ status: 503, contentType: 'application/json', body: '{}' });
+    if (kind === 'markets') return say(markets(days));
+    if (kind === 'price') return say({ monero: { usd: F.spot.usd, usd_24h_change: F.spot.chg }, bitcoin: { usd: F.spot.btc, usd_24h_change: 0.7 } });
+    if (kind === 'ohlc') return say(Array.from({ length: 180 }, (_, i) => [Math.floor(F.now / (4 * HOUR)) * 4 * HOUR - (179 - i) * 4 * HOUR, ...F.candle(i)]));
+    if (kind === 'tickers') return say({ tickers: F.venues.map(([name, target, usd, odd]) => ({ base: 'XMR', target, market: { name, identifier: name.toLowerCase() }, converted_volume: { usd }, bid_ask_spread_percentage: 0.2, trust_score: 'green', is_anomaly: !!odd })) });
+    return say(chart(days, q.get('vs_currency') === 'btc'));
+  };
 }
 
-const base = process.env.PREVIEW_URL || 'http://localhost:4173';
-const DAY = 86_400_000;
-/* Fixed clock. Date.now() here would make the ragged-history assertion drift
-   with the wall clock on a slow runner. */
-const T1 = Date.UTC(2026, 6, 31);
-const t0 = (n) => T1 - (n - 1) * DAY;
+/* ── what the page has to say to them, worked out here and not with the page's own code ── */
 
-/** n daily points ending at T1, each series on its own gentle trend so the
- *  rendered lines stay distinguishable. */
-const pts = (n, p0, drift) => {
-  const t = [], p = [];
-  for (let i = 0; i < n; i++) { t.push(t0(n) + i * DAY); p.push(p0 * (1 + drift * i / n)); }
-  return { t, p };
+const MONTH = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const date = (t, long_) => { const d = new Date(t), m = MONTH[d.getUTCMonth()]; return `${d.getUTCDate()} ${long_ ? m : m.slice(0, 3)} ${d.getUTCFullYear()}`; };
+const money = (v, digits = 2) => (v === null ? '—' : v >= 1000 ? '$' + Math.round(v).toLocaleString('en-US') : '$' + (v >= 1 ? v.toFixed(2) : v.toPrecision(digits)));
+const percent = (v) => (v > 0 ? '+' : '−') + Math.abs(v * 100).toFixed(1) + '%';
+const large = (v) => (v >= 1e9 ? `$${(v / 1e9).toFixed(2)} B` : v >= 1e6 ? `$${(v / 1e6).toFixed(1)} M` : v >= 1e4 ? `$${(v / 1e6).toFixed(2)} M` : '$' + v);
+const place = (n) => n + ({ 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] && Math.floor((n % 100) / 10) !== 1 ? { 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] : 'th');
+const NAME = ['7 days', '30 days', '90 days', '1 year', 'Since 2014'];
+
+function wanted(F) {
+  const { spot, meta, xmr } = F, days = [7, 30, 90, 365], ath = Date.parse(meta.athDate), atl = Date.parse(meta.atlDate);
+  const four = days.map((d) => { const [n, step] = SPAN[d], p = way(n, xmr[d]), t = upTo(n, step, F.at), at = (v) => t[p.indexOf(v)]; return { first: [p[0], t[0]], lo: [Math.min(...p), at(Math.min(...p))], hi: [Math.max(...p), at(Math.max(...p))], last: [p[n - 1], t[n - 1]] }; });
+  const start = long().p[0], all = { first: [start, long().t[0]], lo: [meta.atl, atl], hi: [meta.ath, ath], last: [spot.usd, F.at] };
+  const chg = [...four.map((r) => percent(r.last[0] / r.first[0] - 1)), '×' + Math.round(spot.usd / start)];
+  const by = new Map();
+  for (const [name, , usd, odd] of F.venues) { const v = by.get(name) ?? { usd: 0, pairs: 0, odd: 0 }; v.usd += usd; v.pairs++; v.odd += odd ? 1 : 0; by.set(name, v); }
+  const venues = [...by].sort((a, b) => b[1].usd - a[1].usd), candle = F.candle(179), low = F.btc.indexOf(Math.min(...F.btc)), lowAt = upTo(366, DAY, F.at)[[0, 110, 329, 365][low]];
+  const row = ([s, rank, price, first, last], k) => [s, k ? percent(k) : percent(last / first - 1), `${place(rank)}, ${money(price, 3)}`];
+  const ranked = (rows) => [['XMR', F.rank, spot.usd, xmr[30][0], xmr[30][3]], ...rows].sort((a, b) => b[4] / b[3] - a[4] / a[3]).map((r) => row(r)).map(([s, c, w]) => s + w + c);
+  return {
+    'the price and its day': `${money(spot.usd)}${percent(spot.chg / 100)} in 24 hours`,
+    'the five names in the picture': NAME.map((n, i) => n.toLowerCase() + chg[i]),
+    'the highest summit': `The highest summit${money(meta.ath)}${date(ath, true)}. The lowest was ${money(meta.atl)}, in ${date(atl, true).replace(/^\d+ /, '')}.`,
+    'the nearest ridge': `Nearest ridge, 7 days${money(four[0].lo[0])} to ${money(four[0].hi[0])}Lowest and highest of ${SPAN[7][0]} prices in this stretch, ${chg[0]} from its first price to today.`,
+    'where the prices are from': F === A ? 'Prices from CoinGecko, 3 Mar, 14:41 UTC' : 'Prices from CoinGecko, 5 Jun, 08:05 UTC',
+    'first, lowest, highest and last of each stretch': [...four, all].map((r, i) => [NAME[i], ...[r.first, r.lo, r.hi, r.last].map(([v, t]) => `${money(v)}, ${date(t)}`), chg[i]].join(' | ')),
+    'the six figures': [
+      `In dollars${money(spot.usd)}${percent(spot.chg / 100)} in 24 hours`, `In bitcoin${(spot.usd / spot.btc).toPrecision(3)}XMR / BTC`, `All coins together${large(F.cap)}${place(F.rank)} of all coins`,
+      `Traded in 24 hours${large(F.venues.reduce((s, v) => s + v[2], 0))}on ${venues.length} ${venues.length === 1 ? 'exchange' : 'exchanges'}`, `Highest ever${money(meta.ath)}${date(ath)}`, `Lowest ever${money(meta.atl)}${date(atl)}`],
+    'the last four hours': `four hours to ${F === A ? '3 Mar, 12:00' : '5 Jun, 08:00'} open ${candle[0]} high ${candle[1]} low ${candle[2]} close ${candle[3]}`,
+    'the price in bitcoin': (spot.usd / spot.btc).toPrecision(3),
+    'the year in bitcoin': F === A
+      ? `A dollar price mixes two things, Monero and the dollar. Against bitcoin the year looks different: from the low in ${date(lowAt, true).replace(/^\d+ /, '')}, one XMR now buys ${Math.round((F.btc[3] / F.btc[1] - 1) * 100)}% more of it.`
+      : 'A dollar price mixes two things, Monero and the dollar. Against bitcoin the year looks much the same: one XMR now stands within 1% of its low.',
+    'the privacy coins': ranked(F.peers),
+    'the largest coins': ranked(F.majors),
+    'the exchanges': venues.slice(0, F === A ? 3 : 1).map(([n, v]) => `${n}${large(v.usd)}${v.pairs} ${v.pairs === 1 ? 'pair' : 'pairs'}${v.odd ? `, ${v.odd} flagged` : ''}`),
+    'what a grain is': `One grain is $${F === A ? '200,000' : '5,000'} traded in the last 24 hours.`,
+    'the exchanges with less': F === A ? 'And with less: Tiny' : '',
+  };
+}
+/** The highest and the lowest price ever, in the picture's card and among the six figures, and then of the stretch since 2014, in its card and in the table. */
+const records = ([hi, hiAt], [lo, loAt]) => [`The highest summit${money(hi)}${date(hiAt, true)}. The lowest was ${money(lo)}, in ${date(loAt, true).replace(/^\d+ /, '')}.`, `Highest ever${money(hi)}${date(hiAt)}`, `Lowest ever${money(lo)}${date(loAt)}`,
+  `Since 2014${money(lo)} to ${money(hi)}Drawn so that each doubling is the same climb.`, `${money(lo)}, ${date(loAt)} to ${money(hi)}, ${date(hiAt)}`];
+
+/* ── the browser ─────────────────────────────────────────────────────── */
+
+/** What is drawn on a canvas, noted: the words with their boxes, and the lines with where they begin and end. */
+const WATCH = () => {
+  const P = CanvasRenderingContext2D.prototype, notes = new WeakMap();
+  const of = (c) => notes.get(c) ?? notes.set(c, { texts: [], lines: [], path: [] }).get(c);
+  const wrap = (name, note) => { const own = P[name]; P[name] = function (...a) { note(this, ...a); return own.apply(this, a); }; };
+  wrap('beginPath', (c) => { of(c.canvas).path = []; });
+  wrap('moveTo', (c, x, y) => of(c.canvas).path.push([x, y]));
+  wrap('lineTo', (c, x, y) => of(c.canvas).path.push([x, y]));
+  wrap('stroke', (c) => { const n = of(c.canvas); if (n.path.length > 8) n.lines.push({ col: c.strokeStyle, from: n.path[0][0], to: n.path.at(-1)[0], n: n.path.length }); });
+  wrap('fillText', (c, s, x, y) => { const w = c.measureText(s).width, l = x - w * ({ center: 0.5, right: 1 }[c.textAlign] ?? 0); of(c.canvas).texts.push({ s, l, r: l + w, y }); });
+  const { set, get } = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, 'width');
+  Object.defineProperty(HTMLCanvasElement.prototype, 'width', { get, set(v) { notes.delete(this); set.call(this, v); } });
+  window.__drawn = (sel) => { const cv = document.querySelector(`${sel} canvas`), n = cv && notes.get(cv); return n?.texts.length ? { ...n, w: cv.clientWidth } : null; };
 };
 
-/* Live top-10 privacy-coins ranking. The two facts the old hardcoded list hid:
-   DASH is NOT in this category's top 10 by CoinGecko's classification, and ZEC
-   outranks XMR by market cap. Both are load-bearing for the assertions below. */
-const PRIVACY = [
-  ['monero', 'XMR', 'Monero', 2, 372.1, 6.87e9],
-  ['zcash', 'ZEC', 'Zcash', 1, 486.0, 7.94e9],
-  ['bytecoin', 'BCN', 'Bytecoin', 3, 0.0014, 2.658e8],
-  ['decred', 'DCR', 'Decred', 4, 14.6, 2.345e8],
-  ['mimblewimblecoin', 'MWC', 'MimbleWimbleCoin', 5, 11.9, 1.234e8],
-  ['pirate-chain', 'ARRR', 'Pirate Chain', 6, 0.21, 4.10e7],
-  ['verge', 'XVG', 'Verge', 7, 0.0019, 3.13e7],
-  ['nockchain', 'NOCK', 'Nockchain', 8, 0.62, 2.76e7],
-  ['zcoin', 'FIRO', 'Firo', 9, 0.88, 1.26e7],
-];
-/* Live top-10 majors, minus the pegs the aggregator already dropped. USDT/USDC
-   are absent HERE because selectMembers excluded them upstream — this fixture
-   is the aggregator's output, not CoinGecko's raw page. */
-const MAJORS = [
-  ['monero', 'XMR', 'Monero', 26, 372.1, 6.87e9],
-  ['bitcoin', 'BTC', 'Bitcoin', 1, 97_000, 1.9e12],
-  ['ethereum', 'ETH', 'Ethereum', 2, 3_100, 3.7e11],
-  ['binancecoin', 'BNB', 'BNB', 4, 690, 9.9e10],
-  ['ripple', 'XRP', 'XRP', 6, 2.1, 1.2e11],
-  ['solana', 'SOL', 'Solana', 7, 178, 8.6e10],
-  ['tron', 'TRX', 'TRON', 8, 0.27, 2.3e10],
-  ['figure-heloc', 'FIGR_HELOC', 'Figure Heloc', 9, 1.03, 1.1e10],
-  ['whitebit', 'WBT', 'WhiteBIT Coin', 10, 42.0, 6.1e9],
-];
+const { browser } = await launchChromium({ gl: true });
+const problems = [];
+async function open(answer, { path = '', w = 1200, h = 860, calm = false, touch = false, js = true, before, base = URL_, now = A.now } = {}) {
+  const ctx = await browser.newContext({ viewport: { width: w, height: h }, reducedMotion: calm ? 'reduce' : 'no-preference', javaScriptEnabled: js, ...(touch ? { hasTouch: true, isMobile: true } : {}) });
+  const page = await ctx.newPage(), asked = [];
+  page.on('pageerror', (e) => problems.push(`${path || '/'} ${e.message}`));
+  page.on('request', (r) => { const u = new URL(r.url()); if (u.origin !== new URL(BASE).origin) asked.push(r.url()); else if (u.pathname.startsWith('/api/')) asked.push(u.pathname + u.search); });
+  // the day is fixed and the timers are the browser's own: page.clock would swallow what fails in one of them
+  await page.addInitScript((ms) => { globalThis.Date = class extends Date { constructor(...a) { super(...(a.length ? a : [ms])); } static now() { return ms; } }; }, now);
+  await page.addInitScript(WATCH);
+  if (before) await page.addInitScript(before.run, before.with);
+  await page.route('**/api/**', answer);
+  await page.goto(base + path, { waitUntil: 'load' });
+  return { page, asked, shut: () => ctx.close() };
+}
+const text = (page, sel) => page.evaluate((s) => [...document.querySelectorAll(s)].map((e) => (e.textContent ?? '').replace(/\s+/g, ' ').trim()), `.p-markets ${sel}`);
+const until = (page, what, arg) => page.waitForFunction(what, arg, { timeout: 45_000, polling: 100 }).then(() => true, () => false);
+const card = async (page) => (await text(page, '.stretch'))[0];
+const same = (got, want) => JSON.stringify(got) === JSON.stringify(want);
 
-/* Charts are identified by the HEIGHT half of their viewBox, never the whole
-   string: charts.tsx measures its own CSS width and uses it as the viewBox
-   width so one user unit is one CSS pixel, which makes the width viewport- and
-   layout-dependent. The height is the prop this page sets, so it is the stable
-   discriminator between the four charts. */
+/* ── 1 · two answers ─────────────────────────────────────────────────── */
 
-/* Must track api/markets.js GROUPS.{peers,majors}.chartN — the §3 legibility
-   decision (cap the chart, list the remainder as text) lives in those numbers. */
-const PEER_CHART_N = 6, MAJOR_CHART_N = 9;
-
-/* Ragged history, exactly as measured against CoinGecko at days=30. bytecoin's
-   17-of-31 is the case the "never pad" rule exists for. */
-const POINTS = { bytecoin: 17, mimblewimblecoin: 25, nockchain: 31 };
-
-const member = ([id, symbol, name, rank, price, marketCap], i, chartN) => ({
-  id, symbol, name, rank, price, marketCap, change24h: 1.5 - i * 0.3,
-  charted: i < chartN, pinned: id === 'monero',
-});
-
-const seriesFor = (rows, chartN) => rows.slice(0, chartN).map(([id, symbol], i) => ({
-  id, symbol, status: 'live', at: T1,
-  ...pts(POINTS[id] ?? 31, 100 + i * 7, 0.05 + i * 0.04),
-}));
-
-/** The /api/markets envelope shape consumed by data/useMarketHistory.ts. */
-const envelope = (days) => ({
-  v: 1, days, fetchedAt: new Date(T1).toISOString(), partial: false,
-  meta: { status: 'live', ath: 542.33, athDate: '2018-01-09', atl: 0.212967, atlDate: '2015-01-14' },
-  rankings: {
-    peers: {
-      status: 'live', at: T1, source: 'category:privacy-coins',
-      members: PRIVACY.map((r, i) => member(r, i, PEER_CHART_N)),
-      excluded: [{ id: 'tether', reason: 'pegged' }],
-    },
-    majors: {
-      status: 'live', at: T1, source: 'market_cap_desc',
-      members: MAJORS.map((r, i) => member(r, i, MAJOR_CHART_N)),
-      excluded: [{ id: 'tether', reason: 'pegged' }, { id: 'usd-coin', reason: 'pegged' }],
-    },
-  },
-  series: { peers: seriesFor(PRIVACY, PEER_CHART_N), majors: seriesFor(MAJORS, MAJOR_CHART_N) },
-});
-
-/* p3·12: the hero fixture has to mirror CoinGecko's OWN granularity table,
-   because the assertions below are about DENSITY and a fixture that hands every
-   range the same 180 points cannot tell a 22-bar chart from a 360-bar one. The
-   ragged-history fixture above is unchanged — it feeds /api/markets, which is a
-   membership question, not a density one.
-
-     /coins/{id}/ohlc          1-2d -> 30m · 3-30d -> 4h  · 31d+ -> 4d
-     /coins/{id}/market_chart  <=1d -> 5m  · 2-90d -> 1h  · >90d -> 1d */
-const HOURMS = 3_600_000;
-const ohlcStep = (days) => (days <= 2 ? 30 * 60_000 : days <= 30 ? 4 * HOURMS : 4 * DAY);
-const chartStep = (days) => (days <= 1 ? 300_000 : days <= 90 ? HOURMS : DAY);
-const walk = (days, step, p0) => {
-  const n = Math.max(1, Math.floor((days * DAY) / step));
-  const out = [];
-  let p = p0;
-  for (let i = 0; i < n; i++) {
-    p *= 1 + Math.sin(i / 7.3) * 0.004 + Math.cos(i / 31.1) * 0.002;
-    out.push([T1 - (n - 1 - i) * step, p]);
-  }
-  return out;
+const read = async (page) => {
+  await until(page, () => document.querySelectorAll('.p-markets .ktag i').length === 5);
+  const seg = page.locator('.p-markets section .seg button'), coins = await text(page, '.rank li');
+  await seg.nth(1).click();
+  await until(page, () => [...document.querySelectorAll('.p-markets .rank b')].some((b) => b.textContent.startsWith('BTC')));
+  const largest = await text(page, '.rank li');
+  await seg.nth(0).click();
+  return {
+    'the price and its day': (await text(page, '.quote'))[0],
+    'the five names in the picture': await text(page, '.ktag'),
+    'the highest summit': (await text(page, '.ath'))[0],
+    'the nearest ridge': await card(page),
+    'where the prices are from': (await text(page, '.prov-from'))[0],
+    'first, lowest, highest and last of each stretch': await page.evaluate(() => [...document.querySelectorAll('[data-stretches] tbody tr')].map((r) => [...r.children].map((c) => c.textContent).join(' | '))),
+    'the six figures': await text(page, '.now li'),
+    'the last four hours': (await text(page, '[data-read]'))[0],
+    'the price in bitcoin': (await text(page, '.big'))[0],
+    'the year in bitcoin': (await text(page, '.rev .lead'))[0],
+    'the privacy coins': coins,
+    'the largest coins': largest,
+    'the exchanges': await text(page, '.jars li'),
+    'what a grain is': (await text(page, '.jars, .jarless')).length ? await page.evaluate(() => document.querySelector('.p-markets .jars').closest('section').querySelector('.sh p').textContent) : '',
+    'the exchanges with less': (await text(page, '.rest'))[0] ?? '',
+  };
 };
-const cgChart = (days, p0) => {
-  const rows = walk(days, chartStep(days), p0);
-  return { prices: rows, total_volumes: rows.map(([x]) => [x, 1.2e8]) };
-};
-
-function fulfil(route) {
-  const url = route.request().url();
-  const json = (d) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(d) });
-  const m = /\/api\/markets\?days=(\d+)/.exec(url);
-  if (m) return json(envelope(Number(m[1])));
-  if (url.includes('/api/coingecko')) {
-    if (url.includes('simple')) return json({ monero: { usd: 372.1, usd_24h_change: 1.2 }, bitcoin: { usd: 97000, usd_24h_change: -0.3 } });
-    const dm = /[?&]days=(\d+)/.exec(url);
-    const days = dm ? Number(dm[1]) : 30;
-    if (url.includes('ohlc')) {
-      return json(walk(days, ohlcStep(days), 372).map(([x, p]) => [x, p, p * 1.02, p * 0.98, p * 1.005]));
-    }
-    if (url.includes('market_chart')) return json(cgChart(days, url.includes('vs_currency=btc') ? 0.0038 : 372));
-    if (url.includes('tickers')) return json({ tickers: [] });
+/** Every piece of text with a figure in it, but for the fixed facts and for the words that are the same on any day. */
+const LASTING = /\b(7|30|90) days\b|\b1 year\b|\b[Ss]ince 2014\b|\bin 24 hours\b|\bin the last 24 hours\b|\bRead on 26 Dec 2026\b|\bXMR \/ BTC\b/g;
+const figures = (page) => page.evaluate((src) => {
+  const out = [], w = document.createTreeWalker(document.querySelector('.p-markets'), NodeFilter.SHOW_TEXT);
+  for (let n; (n = w.nextNode()); ) {
+    const e = n.parentElement;
+    if (e.closest('[data-fact], script, style')) continue;
+    // a date is made of one element, a sentence of several pieces: the smallest block has them all
+    const s = (e.closest('td, p, li, b, span, th, h2, button, caption') ?? e).textContent.replace(/\s+/g, ' ').trim();
+    if (/\d/.test(s.replace(new RegExp(src, 'g'), ''))) out.push(s);
   }
-  return route.abort();
+  return [...new Set(out)];
+}, LASTING.source);
+/** How high the end of each range stands in the window. */
+const heights = (page) => page.evaluate(() => [...document.querySelectorAll('.p-markets .ktag')].map((e) => { const b = e.getBoundingClientRect(); return e.style.visibility === 'visible' ? Math.round(b.top) : null; }));
+
+const [a, b] = await Promise.all([open(api(A)), open(api(B), { now: B.now })]);
+const [gotA, gotB] = await Promise.all([read(a.page), read(b.page)]);
+R.group('1 · two answers with nothing in common');
+const wantA = wanted(A), wantB = wanted(B);
+for (const k of Object.keys(wantA)) {
+  const bad = [[gotA[k], wantA[k]], [gotB[k], wantB[k]]].filter(([g, w]) => !same(g, w));
+  R.ok(!bad.length, `${k}: ${typeof wantA[k] === 'string' ? `"${wantA[k].slice(0, 60)}" and "${wantB[k].slice(0, 60)}"` : `${wantA[k].length} and ${wantB[k].length} entries`}`, bad.map(([g, w]) => `got  ${JSON.stringify(g)}\n     want ${JSON.stringify(w)}`).join('\n     '));
 }
+const [inA, inB, highA, highB] = await Promise.all([figures(a.page), figures(b.page), heights(a.page), heights(b.page)]);
+// the first price of the long line is a fixed point, so it is the same whatever the feed says
+const start = `${money(long().p[0])}, ${date(long().t[0])}`, stuck = inA.filter((s) => inB.includes(s) && s !== start);
+R.ok(inA.length > 25 && !stuck.length, `no other figure stands still: ${inA.length} and ${inB.length} pieces of text have one, and none is the same in both`, stuck.join(' · '));
+R.ok(highA.every((y, k) => y !== null && highB[k] !== null && highB[k] - y > 25), `the drawn ranges follow the feed: each ends lower when its last price is close to its lowest (${highA.join(', ')} px and ${highB.join(', ')} px from the top)`);
 
-let fails = 0;
-const ok = (m) => console.log('✅ ' + m);
-const bad = (m) => { fails++; console.log('❌ ' + m); };
-const is = (c, m) => (c ? ok(m) : bad(m));
+/* ── 7 · what it asks for ────────────────────────────────────────────── */
 
-const exe = findChrome();
-const b = await chromium.launch(exe ? { executablePath: exe } : {});
+const hist = a.asked.filter((u) => /^\/api\/(markets|coingecko)/.test(u) && !u.includes('simple')), away = [...a.asked, ...b.asked].filter((u) => !u.startsWith('/api/'));
+const days = hist.filter((u) => u.startsWith('/api/markets')).map((u) => u.replace(/\D+/g, '')).sort((x, y) => x - y);
 
-/* ── phone: membership, filtering, ragged history, 390px legibility ──── */
-console.log('\nverify-markets-dom — 390px');
-const page = await b.newPage({ viewport: { width: 390, height: 844 } });
-/* §1d request accounting. Counted on THIS page only, via a request listener
-   rather than inside fulfil() — the desktop layout page below shares the same
-   route handler and its loads (including a deliberate reload) would otherwise
-   be billed to the budget. */
-let upstream = 0;
-const seen = [];
-page.on('request', (r) => {
-  const u = r.url();
-  if (u.includes('/api/')) { upstream++; seen.push(u.replace(base, '')); }
-});
-await page.route('**/api/**', fulfil);
-await page.goto(base + '/live/markets', { waitUntil: 'load' });
-await page.waitForTimeout(2500);
+/* ── 6 · the drawings ────────────────────────────────────────────────── */
 
-const text = await page.evaluate(() => document.body.innerText);
+const DRAWN = ['.cand', '.btc', '.race'];
+/** Scrolls to a drawing, which is made only once it is seen, and tells what is on it. */
+async function drawing(page, sel) {
+  await page.locator(`.p-markets ${sel}`).evaluate((e) => e.scrollIntoView({ block: 'center' }));
+  await until(page, (s) => window.__drawn(`.p-markets ${s}`), sel);
+  return page.evaluate((s) => window.__drawn(`.p-markets ${s}`), sel);
+}
+/** Two words on one line that touch, and words that leave the drawing. */
+const clash = ({ texts, w }) => texts.flatMap((t, i) => [...(t.l < -0.5 || t.r > w + 0.5 ? [`"${t.s}" leaves it`] : []), ...texts.slice(i + 1).filter((o) => Math.abs(o.y - t.y) < 12 && o.l < t.r + 4 && t.l < o.r + 4).map((o) => `"${t.s}" and "${o.s}"`)]);
+const colours = (page) => page.evaluate(() => Object.fromEntries([...document.querySelectorAll('.p-markets .rank li')].map((l) => [l.querySelector('b').firstChild.data, l.style.getPropertyValue('--c').toLowerCase()])));
 
-/* Membership follows the ranking it was handed — not a frozen list. */
-is(!/\bDASH\b/.test(text), 'privacy panel: DASH absent (not in the live category top 10)');
-for (const s of ['BCN', 'DCR', 'MWC']) is(text.includes(s), `privacy panel: ${s} present (outranks ARRR)`);
+/* ── the other visits ────────────────────────────────────────────────── */
 
-/* GroupBadge counts the series actually rendered, not the manifest length. */
-const badges = await page.evaluate(() => [...document.querySelectorAll('*')]
-  .filter((e) => e.children.length === 0 && /\d+ live/.test(e.textContent || ''))
-  .map((e) => e.textContent.trim()));
-is(badges.some((t) => t.includes(`${PEER_CHART_N} live`)), `GroupBadge reads "${PEER_CHART_N} live" (peers chartN)`);
-is(badges.some((t) => t.includes(`${MAJOR_CHART_N} live`)), `GroupBadge reads "${MAJOR_CHART_N} live" (majors chartN)`);
+// answers of yesterday, and of the day before for the week, kept in the browser. One of their coins had no line
+const YESTERDAY = { run: (all) => { for (const [k, v] of all) localStorage.setItem(k, JSON.stringify({ at: v.at, data: v.data })); }, with: [
+  ['mh:v1:ohlc|monero|usd|30', { at: A.now - DAY, data: Array.from({ length: 40 }, (_, i) => ({ t: A.now - DAY - (40 - i) * 4 * HOUR, o: 320 + i, h: 324 + i, l: 318 + i, c: 322 + i, v: 1 })) }],
+  ['mh:v1:members|peers|usd|0', { at: A.now - DAY, data: [['monero', 'XMR', 26, 321], ['zcash', 'ZEC', 11, null], ['decred', 'DCR', 178, 14.6]].map(([id, symbol, rank, price]) => ({ id, symbol, name: symbol, rank, price, marketCap: 5e9, change24h: 1, charted: true, pinned: id === 'monero' })) }],
+  ['mh:v1:chart|zcash|usd|30', { at: A.now - DAY, data: { t: Array.from({ length: 30 }, (_, i) => A.now - (30 - i) * DAY), data: Array.from({ length: 30 }, (_, i) => 400 - 2 * i) } }],
+  ['mh:v1:chart|monero|usd|30', { at: A.now - DAY, data: { t: Array.from({ length: 30 }, (_, i) => A.now - (30 - i) * DAY), data: Array.from({ length: 30 }, (_, i) => 300 + i) } }],
+  ['mh:v1:chart|monero|usd|7', { at: A.now - 2 * DAY, data: { t: upTo(40, HOUR, A.now - 2 * DAY), data: Array.from({ length: 40 }, (_, i) => 290 + i) } }],
+  ['mh:v1:samples|monero|btc|365', { at: A.now - DAY, data: { t: upTo(366, DAY, A.now - DAY), p: way(366, A.btc), v: [], stepMs: DAY } }],
+] };
+const FIVE_DAYS_AGO = { run: YESTERDAY.run, with: [YESTERDAY.with[1], ['mh:v1:chart|monero|usd|90', { at: A.now - 5 * DAY, data: { t: upTo(90, DAY, A.now - 5 * DAY), data: Array.from({ length: 90 }, (_, i) => 240 + i) } }]] };
+const JANUARY = Date.UTC(2027, 0, 5, 14, 41);
+const [none, part, old, oldPhone, phone, calm, wide, bare, above, below, early] = await Promise.all([
+  open(api(null), { calm: true }),
+  // one of the coins has no line here
+  open(api({ ...A, peers: [A.peers[0], ['DCR', 178, 14.6, 20, 21, 0]] }, [90, 'price']), { path: '?range=90D' }),
+  // nothing new
+  open(api(null), { calm: true, before: YESTERDAY }),
+  // new are here the price of this minute and the exchanges
+  open(api(A, [7, 30, 90, 365]), { calm: true, before: YESTERDAY, w: 390, h: 844, touch: true }),
+  open(api(A), { w: 390, h: 844, touch: true, calm: true }),
+  open(api(A), { calm: true, w: 1440, h: 900 }),
+  open(api(A), { calm: true, w: 1760, h: 990 }),
+  open(api(null), { js: false, w: 1440, h: 900 }),
+  // CoinGecko's own two records are up to a day old. Beyond them are here the price of this minute and an hour of the week, there a candle that ends at midnight and a day of the year
+  open(api({ ...A, spot: { ...A.spot, usd: 901.5 }, xmr: { ...A.xmr, 7: [300.1, 0.1512, 345.3, 344.4] } }, [90]), { before: FIVE_DAYS_AGO }),
+  open(api({ ...B, candle: (i) => (i === 177 ? [323, 1200, 316, 318] : B.candle(i)), xmr: { ...B.xmr, 365: [410.9, 0.1111, 999.9, 102.4] } }), { now: B.now }),
+  // no record at all, on a day when January 2026 is still in the year
+  open(api({ ...A, now: JANUARY, at: JANUARY - 26 * 6e4, meta: { ath: null, athDate: null, atl: null, atlDate: null } }), { now: JANUARY }),
+]);
 
-/* No peg reaches a series slot. Scoped to the majors PANEL on purpose: the
-   swap-venue directory further down legitimately lists "XMR↔ETH, USDC" as a
-   tradable pair, which is a venue fact rather than a chart series. */
-const majorsPanel = await page.evaluate(() => {
-  const svg = document.querySelector('svg[viewBox$=" 340"]');
-  for (let n = svg; n && n !== document.body; n = n.parentElement) {
-    if (/XMR vs Top/i.test(n.innerText || '')) return n.innerText;
-  }
-  return '';
-});
-// Case-insensitive: innerText reflects the panel title's text-transform:uppercase.
-is(/XMR vs Top 9/i.test(majorsPanel), 'majors panel titled with the live count');
-for (const s of ['USDT', 'USDC']) is(!new RegExp(`\\b${s}\\b`).test(majorsPanel), `majors chart excludes ${s}`);
-
-/* ZEC outranks XMR by cap in this very chart, so no copy may claim otherwise. */
-is(!/(largest|biggest|leading|#1)[^.]{0,40}privacy[^.]{0,20}(coin|cap)/i.test(text),
-  'no by-market-cap primacy claim contradicting the chart below it');
-
-/* Ragged history renders as partial lines. bytecoin (17 of 31 points) and
-   mimblewimblecoin (25) must START LATER on the shared time axis — if either
-   were padded to full length, every line would begin at the same padL. */
-const starts = await page.evaluate(() => {
-  const svg = document.querySelector('svg[viewBox$=" 300"]'); // privacy MultiLine
-  if (!svg) return [];
-  return [...svg.querySelectorAll('path[stroke]')]
-    .filter((p) => (p.getAttribute('fill') || 'none') === 'none')  // line paths; area twins are fill-only
-    .map((p) => { const m = /^M\s*([\d.]+)/.exec(p.getAttribute('d') || ''); return m ? Number(m[1]) : null; })
-    .filter((v) => v != null);
-});
-const distinct = new Set(starts.map((v) => Math.round(v)));
-is(starts.length === PEER_CHART_N, `privacy chart draws ${PEER_CHART_N} line paths (got ${starts.length})`);
-is(distinct.size >= 3,
-  `short series start later — no flat-line padding (x starts: ${starts.map((v) => v.toFixed(0)).join(', ')})`);
-
-/* 390px: the page itself must not scroll sideways. */
-const scroll = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }));
-is(scroll.sw <= scroll.cw + 1, `no horizontal page scroll at 390px (${scroll.sw} ≤ ${scroll.cw})`);
-
-/* …and nothing may sit past the right edge unless it lives in a container that
-   scrolls horizontally BY DESIGN. styles.css:370 makes .table-scroll
-   overflow-x:auto with a min-width:max-content .keep-cols child precisely so
-   wide tables swipe inside their own box instead of widening the page. */
-const clipped = await page.evaluate(() => {
-  const exempt = (el) => {
-    for (let n = el; n && n !== document.body; n = n.parentElement) {
-      if (n.classList && (n.classList.contains('table-scroll') || n.classList.contains('art-bg') || n.classList.contains('art-canvas'))) return true;
-      const cs = getComputedStyle(n);
-      if (cs.overflowX === 'auto' || cs.overflowX === 'scroll' || cs.overflowX === 'hidden') return true;
-      if (cs.position === 'fixed') return true;
-    }
-    return false;
-  };
-  const out = [];
-  for (const el of document.querySelectorAll('span, div, svg, text, b, p')) {
-    const r = el.getBoundingClientRect();
-    if (r.width === 0 || r.height === 0) continue;
-    if (r.right <= window.innerWidth + 0.5 && r.left >= -0.5) continue;
-    if (exempt(el)) continue;
-    out.push({ tag: el.tagName, txt: (el.textContent || '').trim().slice(0, 40), left: Math.round(r.left), right: Math.round(r.right) });
-  }
-  return out.slice(0, 25);
-});
-is(clipped.length === 0, `nothing overflows the 390px viewport (${clipped.length} offenders)`);
-if (clipped.length) console.log('   offenders:', JSON.stringify(clipped, null, 1));
-
-/* The specific regression the v6.0.2 screenshots showed: the majors legend cut
-   off at the right edge. It is a flex-wrap row — assert it WRAPS. */
-const legend = await page.evaluate(() => {
-  const hit = [...document.querySelectorAll('div')]
-    .find((d) => /[+-]?\d+\.\d%/.test(d.textContent || '') && d.querySelectorAll('span').length > 6);
-  if (!hit) return null;
-  const over = [...hit.children]
-    .map((c) => ({ t: c.textContent.trim(), right: Math.round(c.getBoundingClientRect().right) }))
-    .filter((s) => s.right > window.innerWidth + 0.5);
-  return { n: hit.children.length, over };
-});
-is(legend && legend.over.length === 0,
-  `majors swatch legend wraps, no entry past the right edge (${legend ? legend.over.length : 'legend not found'})`);
-
-/* The privacy panel header's charted-symbol strip shares a row with GroupBadge
-   and is ellipsised, not clipped by the viewport. */
-const strip = await page.evaluate(() => {
-  const el = [...document.querySelectorAll('span[title]')].find((s) => (s.getAttribute('title') || '').includes('XMR'));
-  if (!el) return null;
-  return { title: el.getAttribute('title'), right: Math.round(el.getBoundingClientRect().right) };
-});
-is(!strip || strip.right <= 390.5, `privacy header symbol strip stays inside the viewport${strip ? ` ("${strip.title}")` : ''}`);
-
-/* The axis at 390 is a DIFFERENT label form from 1440's and needs its own
-   check, because the tick count is derived from the width: fewer ticks fit, so
-   the STEP grows, so the ladder falls back from "24 Jul 05:00" to "24 Jul".
-   That fallback is correct — a day-apart tick does not need its hour — but it
-   means the desktop assertion covers a form this viewport never renders. The
-   invariant that holds at BOTH widths is the one worth asserting here: every
-   tick label distinguishes itself from its neighbours. It is what the 90D
-   "May '26 May '26 May '26" defect violated, and a narrow viewport is where a
-   coarser label form is most likely to collapse two ticks into one string. */
-const ax390 = await page.evaluate(() => [...document.querySelectorAll('.cc-xtick')].map((e) => e.textContent || ''));
-is(ax390.length >= 3, `390 axis draws at least 3 date ticks (${ax390.length})`);
-is(ax390.length > 0 && new Set(ax390).size === ax390.length,
-  `390 axis labels are all distinct (${ax390.length} ticks, ${new Set(ax390).size} distinct: ${JSON.stringify(ax390.slice(0, 4))})`);
-
-/* SELF-CHECK — this pair is the one place in the file with no natural failing
-   state to point at. Both the pre-fix and post-fix trees render distinct labels
-   HERE (the 390 fallback to day-form was already distinct); the defect the
-   predicate exists for lives at other widths and windows. An assertion whose
-   red has never been seen is indistinguishable from one that cannot go red, so
-   the red is manufactured: duplicate one tick's text into its neighbour and
-   prove the SAME predicate rejects it. Mutation is applied and reverted in the
-   DOM only — nothing is rebuilt, and React will overwrite it on the next
-   render regardless. */
-const dupCheck = await page.evaluate(() => {
-  const ticks = [...document.querySelectorAll('.cc-xtick')];
-  if (ticks.length < 2) return null;
-  const saved = ticks[1].textContent;
-  ticks[1].textContent = ticks[0].textContent;
-  const mutated = ticks.map((e) => e.textContent || '');
-  ticks[1].textContent = saved;
-  const restored = [...document.querySelectorAll('.cc-xtick')].map((e) => e.textContent || '');
-  return { mutated, restored };
-});
-is(dupCheck != null && new Set(dupCheck.mutated).size !== dupCheck.mutated.length,
-  'SELF-CHECK: a duplicated tick label IS caught by the distinctness predicate — it is falsifiable');
-is(dupCheck != null && new Set(dupCheck.restored).size === dupCheck.restored.length,
-  'SELF-CHECK: the mutation was reverted — the DOM is back to distinct labels');
-
-/* ── desktop: the v6.0.5 chart swap ──────────────────────────────────── */
-console.log('\nverify-markets-dom — 1440px layout');
 {
-  const d = await b.newPage({ viewport: { width: 1440, height: 1000 } });
-  await d.route('**/api/**', fulfil);
-  await d.goto(base + '/live/markets', { waitUntil: 'load' });
-  await d.waitForTimeout(2500);
-  /* The two chart props differ ON PURPOSE (318 ratio vs 340 majors): the ratio
-     panel carries a caption line under its chart, so equal PANEL heights need
-     unequal chart heights. Assert the panels, never the SVGs. */
-  const L = await d.evaluate(() => {
-    const panelOf = (vb) => {
-      const svg = document.querySelector(`svg[viewBox$=" ${vb}"]`);
-      for (let n = svg; n && n !== document.body; n = n.parentElement) {
-        const cs = getComputedStyle(n);
-        if (cs.borderTopWidth !== '0px' || cs.borderLeftWidth !== '0px') {
-          const r = n.getBoundingClientRect();
-          return { top: Math.round(r.top), bottom: Math.round(r.bottom), h: Math.round(r.height), left: Math.round(r.left), w: Math.round(r.width) };
-        }
-      }
-      return null;
-    };
-    return { ratio: panelOf(318), majors: panelOf(340), privacy: panelOf(300) };
-  });
-  console.log('   panels:', JSON.stringify(L));
-  is(L.ratio && L.majors && Math.abs(L.ratio.h - L.majors.h) <= 2,
-    `ratio + majors panels equal height (${L.ratio?.h} vs ${L.majors?.h})`);
-  is(L.ratio && L.majors && Math.abs(L.ratio.top - L.majors.top) <= 2 && L.majors.left > L.ratio.left,
-    'ratio + majors share the upper row, majors to the right');
-  is(L.privacy && L.ratio && L.privacy.top > L.ratio.bottom - 2,
-    'privacy group sits below the paired row');
-  is(L.privacy && L.ratio && L.privacy.w > L.ratio.w * 1.8,
-    `privacy group is full-width (${L.privacy?.w}px vs a ${L.ratio?.w}px half)`);
-
-  /* seriesColor() is index-keyed, so a refresh must not reshuffle the palette. */
-  const strokes = () => d.evaluate(() => {
-    const svg = document.querySelector('svg[viewBox$=" 300"]');
-    return [...svg.querySelectorAll('path[stroke]')].map((p) => p.getAttribute('stroke'));
-  });
-  const first = await strokes();
-  await d.reload({ waitUntil: 'load' });
-  await d.waitForTimeout(2500);
-  is(first.length > 0 && JSON.stringify(first) === JSON.stringify(await strokes()),
-    `series colours identical across a refresh (${first.length} strokes)`);
-  await d.close();
+  const day = (n, F, share) => upTo(...SPAN[n], F.at)[Math.round(SPAN[n][0] * share)], want = [records([901.5, A.now], [0.1512, day(7, A, 0.3)]), records([1200, Date.UTC(2027, 5, 4)], [0.1111, day(365, B, 0.3)])];
+  // the one that stands fixed, with the price of its hour and not of its day
+  want.push(['The highest summit—No answer from CoinGecko yet.', 'Highest ever——', 'Lowest ever——', ...records([797.73, Date.UTC(2026, 0, 14)], [0.216, Date.UTC(2015, 0, 13)]).slice(3)]);
+  const got = await Promise.all([above, below, early].map(async ({ page }, i) => {
+    await until(page, ([s, n]) => document.querySelector('.p-markets .ath').textContent.replace(/\s+/g, ' ').trim() === s && document.querySelectorAll('.p-markets .ktag i').length === n, [want[i][0], 5]);
+    await page.locator('.p-markets .dock .seg button').nth(5).click();
+    await until(page, () => /^Since 2014/.test(document.querySelector('.p-markets .stretch').textContent));
+    return [(await text(page, '.ath'))[0], ...(await text(page, '.now li')).slice(-2), await card(page), (await text(page, '[data-stretches] tbody tr:last-child td')).slice(1, 3).join(' to ')];
+  }));
+  R.ok(same(got.slice(0, 2), want.slice(0, 2)), `a price beyond the highest and the lowest ever is the new one, wherever the page has it and wherever it is named, though CoinGecko's record is still the old: "${want.slice(0, 2).flatMap((w) => w.slice(1, 3)).join('", "')}"`, JSON.stringify(got, null, 1));
+  R.ok(same(got[2], want[2]), `without that record nothing is called the highest or the lowest ever, and since 2014 the summit of January 2026 still counts: "${got[2][3]}"`, JSON.stringify(got[2], null, 1));
 }
 
-/* ── §1d request budget ──────────────────────────────────────────────── */
-console.log('\nverify-markets-dom — request budget');
-console.log(`   30D cold load: ${upstream} client→origin requests`);
-for (const u of seen) console.log('     ' + u);
-const cold30 = upstream;
-const perRange = { '30D': cold30 };
-const rangeMarks = {};
-const cgCount = () => seen.filter((u) => u.startsWith('/api/coingecko') && !u.includes('simple/price')).length;
-for (const r of ['7D', '90D', '1Y']) {
-  const before = upstream;
-  const cgBefore = cgCount();
-  await page.getByRole('button', { name: r, exact: true }).click();
-  await page.waitForTimeout(2000);
-  perRange[r] = upstream - before;
-  rangeMarks[r] = { cg: cgCount() - cgBefore };
-}
-console.log('   CoinGecko history requests per preset:', JSON.stringify(rangeMarks));
-console.log('   per-range deltas:', JSON.stringify(perRange));
-console.log(`   all four ranges: ${upstream} client→origin requests`);
-
-/* The point of the aggregator: 6 + 9 charted coins cost ONE /api/markets call,
-   not fifteen market_chart calls. If someone re-fans-out per coin client-side,
-   these ceilings break long before a rate limit does in production. */
-const marketsCalls = seen.filter((u) => u.startsWith('/api/markets')).length;
-is(marketsCalls === 4, `exactly one /api/markets call per range, 4 total (got ${marketsCalls})`);
-/* Budget the HISTORY surface only. The raw totals above also carry the
-   /api/xmr/* feed tiers (3s mempool+fees), so how many of those land inside a
-   2.5s settle window is a stopwatch race, not a property of this page. */
-const isHist = (u) => (u.startsWith('/api/markets') || u.startsWith('/api/coingecko')) && !u.includes('simple/price');
-const hist = seen.filter(isHist);
-const hist30 = seen.slice(0, cold30).filter(isHist).length;
-/* p3·12 tightened all three literals to the measured post-change counts, and
-   the tightening is the assertion — 6/21/3 stayed GREEN against the new code
-   while it did strictly less work, so leaving them would have made the whole
-   §1d block blind to the change it exists to police.
-   Baseline (84e2b77) vs branch, measured on this gate:
-       30D cold          6 -> 5   (the BTC/USD line was fetched and never drawn)
-       all four ranges  21 -> 10
-       market_chart/range 3 -> 1 */
-is(hist30 <= 5, `30D cold load: ≤5 history requests (${hist30}) — 1 aggregator + XMR ohlc + XMR/usd + XMR/btc + tickers`);
-is(hist.length <= 10, `all four ranges: ≤10 history requests (${hist.length}) — the pair bases are fetched at most twice each, whatever the presets do`);
-/* The client may only fetch history for the three series it owns directly —
-   XMR/USD, XMR/BTC, BTC/USD. Every GROUP coin's history must arrive inside the
-   /api/markets envelope. A stray coins/<peer>/market_chart here means someone
-   re-introduced a client-side per-coin fan-out, which is what 6+9 members would
-   turn into ~15 extra calls per range. */
-const chartIds = [...new Set(seen
-  .map((u) => /path=coins\/([^/]+)\/market_chart/.exec(u))
-  .filter(Boolean).map((m) => m[1]))].sort();
-/* 'bitcoin' is GONE from this list, and its absence is a fix rather than a
-   regression: `btcLine` (coins/bitcoin/market_chart) was fetched on every range
-   change and read by nothing — no consumer anywhere in src/, confirmed
-   repo-wide. Four wasted round trips per visit against a 10,000-call month. */
-is(JSON.stringify(chartIds) === JSON.stringify(['monero']),
-  `client fetches history for monero only — no unread series (got ${JSON.stringify(chartIds)})`);
-const perRangeCharts = seen.filter((u) => /market_chart/.test(u)).length / 4;
-is(perRangeCharts <= 1, `≤1 market_chart call per range regardless of group size (${perRangeCharts})`);
-/* The FINE base is a base, not a range: one /ohlc call covers every window
-   ≤30 days, so four presets cost one call and not four. */
-const ohlcCalls = seen.filter((u) => /\/ohlc/.test(u)).length;
-is(ohlcCalls === 1, `exactly one /ohlc call for all four ranges (got ${ohlcCalls})`);
-/* The headline behaviour, stated as a delta rather than a total: a preset whose
-   window is already covered by a fetched base must cost NOTHING but the
-   aggregator. 1Y is the one exception and it is bounded — it buys the deep
-   base once, for the life of the page. */
-is(rangeMarks['7D'].cg === 0, `7D preset issues 0 CoinGecko history requests (got ${rangeMarks['7D'].cg})`);
-is(rangeMarks['90D'].cg === 0, `90D preset issues 0 CoinGecko history requests (got ${rangeMarks['90D'].cg})`);
-is(rangeMarks['1Y'].cg <= 2, `1Y preset buys the deep base once: ≤2 requests (got ${rangeMarks['1Y'].cg})`);
-
-/* ── the canvas hero: density, parity, DOM labels, the brush ──────────
-   D0843/D0847. Everything here is about the thing a canvas cannot do for
-   itself: be read. The count is asserted from TWO independent expressions —
-   the root's data-candle-count and the accessible table's own row count — so
-   a chart that silently drew nothing cannot pass by also listing nothing. */
-console.log('\nverify-markets-dom — canvas hero');
+R.group('2 · no answer, one stretch without, an old one');
+await until(none.page, () => /unavailable/.test(document.querySelector('.p-markets .cand').textContent) && /gives no answer/.test(document.querySelector('.p-markets .stretch').textContent));
+const silent = await none.page.evaluate(() => document.querySelector('.p-markets').innerText.replace(/\s+/g, ' ')), left = await figures(none.page);
+R.ok(same(left, ['A week in front, twelve years at the back. Every ridge ends on 26 Dec 2026.']), 'silent: the only figure left on the page is the day of the stored picture, and it says so', left.join(' · '));
+R.ok(!/\btoday\b|\bnow\b|\$\d|[+−×]\d/.test(silent), 'silent: no sentence says "today" or "now", no price and no change is anywhere');
+const dash = await none.page.evaluate(() => [...document.querySelectorAll('.p-markets :is(.quote b, .ath b, .stretch b, .now b, .big, [data-read])')].map((e) => e.textContent));
+R.ok(dash.length === 11 && dash.every((s) => s === '—'), `silent: an em-dash stands for each of the ${dash.length} figures`, dash.join(' '));
+R.ok((await text(none.page, '.quiet')).filter((s) => /unavailable/.test(s)).length === 3 && !(await text(none.page, '.rank li, .jars li')).length, 'silent: the drawings say that CoinGecko is unavailable, and no coin and no exchange is made up');
 {
-  const h = await b.newPage({ viewport: { width: 1440, height: 1000 } });
-  await h.route('**/api/**', fulfil);
-  await h.goto(base + '/live/markets', { waitUntil: 'load' });
-  await h.waitForTimeout(2500);
-
-  const shape = await h.evaluate(() => ({
-    canvases: document.querySelectorAll('.cc-canvas').length,
-    brush: document.querySelectorAll('[data-candle-brush] canvas').length,
-    win: !!document.querySelector('[data-brush-window]'),
-    table: !!document.querySelector('[data-candle-table]'),
-    tableHidden: (() => {
-      const t = document.querySelector('[data-candle-table]');
-      if (!t) return 'absent';
-      const cs = getComputedStyle(t);
-      return cs.display === 'none' || cs.visibility === 'hidden' ? 'hidden' : 'shown';
-    })(),
-    svgCandles: document.querySelectorAll('svg[viewBox$=" 320"]').length,
-  }));
-  is(shape.canvases === 1, `hero draws on exactly one <canvas> (got ${shape.canvases})`);
-  is(shape.brush === 1, `the brush strip renders its own canvas (got ${shape.brush})`);
-  is(shape.win, 'the brush window is a real element, not a painted rectangle');
-  is(shape.table, 'D0847: the accessible table is in the DOM');
-  is(shape.tableHidden === 'shown',
-    `D0847: the table is CLIPPED, never display:none — a screen reader has no other way in (${shape.tableHidden})`);
-  is(shape.svgCandles === 0, `the old SVG candle chart is gone (${shape.svgCandles} left)`);
-
-  /* NO TEXT ON THE CANVAS. There is no way to ask a canvas what glyphs it
-     painted, so this asserts the positive form instead: the labels exist as DOM
-     nodes, they carry real text, and they sit at or above the repo's 11px
-     floor. A canvas-text regression takes this to zero. */
-  const labels = await h.evaluate(() => {
-    const out = [];
-    for (const el of document.querySelectorAll('.cc-labels > span, .cc-table th, .cc-table td, .cc-table caption')) {
-      const txt = (el.textContent || '').trim();
-      if (!txt) continue;
-      out.push({ txt, fs: parseFloat(getComputedStyle(el).fontSize) });
-    }
-    return out;
-  });
-  const tiny = labels.filter((l) => l.fs < 11);
-  is(labels.length >= 8, `hero labels are DOM nodes, not canvas glyphs (${labels.length} found)`);
-  is(tiny.length === 0, `every hero label is ≥11px, the repo's declared floor (${tiny.length} under)`);
-  if (tiny.length) console.log('   under floor:', JSON.stringify(tiny.slice(0, 6)));
-
-  /* Density + parity per range. The counts are the point of §2: at 90D the
-     upstream's own /ohlc buckets are FOUR DAYS wide, which is 22 bars for a
-     quarter of a year — measured on 84e2b77. The ladder now picks the finest
-     bucket the fetched base honestly supports. */
-  const readRange = () => h.evaluate(() => {
-    const root = document.querySelector('[data-candle-count]');
-    const table = document.querySelector('[data-candle-table]');
-    return {
-      count: Number(root?.getAttribute('data-candle-count') ?? -1),
-      gran: root?.getAttribute('data-candle-gran') ?? '',
-      base: root?.getAttribute('data-candle-base') ?? '',
-      stride: Number(table?.getAttribute('data-table-stride') ?? 0),
-      rows: table?.querySelectorAll('tbody tr').length ?? -1,
-      caption: table?.querySelector('caption')?.textContent ?? '',
-      xticks: [...document.querySelectorAll('.cc-xtick')].map((e) => e.textContent || ''),
-      /* The Volume column, as RENDERED. Read as text and parsed back by the
-         gate rather than lifted off a data attribute, because the defect this
-         exists to catch reached the reader through exactly these cells. */
-      vols: [...document.querySelectorAll('[data-candle-table] tbody tr')]
-        .map((tr) => (tr.lastElementChild?.textContent || '').trim()),
-      lastBucket: (() => {
-        const tr = [...document.querySelectorAll('[data-candle-table] tbody tr')].pop();
-        return tr ? (tr.firstElementChild?.textContent || '').trim() : '';
-      })(),
-    };
-  });
-
-  /* The fixture emits a CONSTANT hourly volume, which is what makes a volume
-     assertion possible at all: every bucket of the same width must carry the
-     same number, so any cell that does not is carrying volume that belongs to
-     some other bucket. Declared here, beside the assertion, rather than left
-     implicit in `cgChart` fifty lines up. */
-  const FIXTURE_HOURLY_VOL = 1.2e8;
-  const parseUsd = (t) => {
-    const m = /^\$([\d.]+)([BMk]?)$/.exec(t);
-    if (!m) return null;
-    return Number(m[1]) * ({ B: 1e9, M: 1e6, k: 1e3 }[m[2]] ?? 1);
-  };
-  /** Hours in the bucket the chart says it drew ("6h · hourly samples" -> 6). */
-  const granHours = (gran) => {
-    const m = /^(\d+)([hdw])/.exec(gran);
-    if (!m) return null;
-    return Number(m[1]) * ({ h: 1, d: 24, w: 168 }[m[2]]);
-  };
-  const DENSITY_FLOOR = { '7D': 40, '30D': 170, '90D': 300, '1Y': 110 };
-  for (const r of ['7D', '30D', '90D', '1Y']) {
-    await h.getByRole('button', { name: r, exact: true }).click();
-    await h.waitForTimeout(1200);
-    const m = await readRange();
-    console.log(`   ${r}: ${m.count} bars · ${m.gran} · base=${m.base} · table ${m.rows} rows (stride ${m.stride})`);
-    is(m.count >= DENSITY_FLOOR[r] && m.count <= 420,
-      `${r} draws ${m.count} candles — ≥${DENSITY_FLOOR[r]} and inside the 420 ceiling`);
-    /* PARITY. Two expressions of one number: if they can disagree, neither is
-       evidence about the other. */
-    /* `m.count > 0` is this assertion's VACUITY GUARD, not decoration: with no
-       chart at all the probe reads -1/-1/0 and `ceil(-1/1) === -1` is TRUE, so
-       the parity check passes hardest exactly when there is nothing to be in
-       parity about. Measured on the baseline build, where it did. */
-    is(m.count > 0 && m.rows === Math.ceil(m.count / Math.max(1, m.stride)),
-      `${r} table lists 1 row per ${m.stride} of ${m.count} candles = ${m.rows} rows`);
-    is(m.stride >= 1 && (m.stride === 1 || /every \d+/.test(m.caption)),
-      `${r} caption states the stride when it strides (${m.stride})`);
-    is(/^\d+[hdw] · (CG OHLC|hourly samples|daily samples)$/.test(m.gran),
-      `${r} granularity names its bucket AND its source: "${m.gran}"`);
-  }
-
-  /* THE DATE AXIS ADAPTS TO THE SPAN, NOT THE PRESET (§4). No preset is under
-     six days, so the hours format is reachable ONLY through the brush — which
-     makes this one assertion cover the axis ladder and a real brush drag at
-     once. Home resets the window; the keyboard path is the same code the
-     pointer drag uses. */
-  const axisAt = async (r) => {
-    await h.getByRole('button', { name: r, exact: true }).click();
-    await h.waitForTimeout(900);
-    return (await readRange()).xticks;
-  };
-  const t30 = await axisAt('30D');
-  is(t30.length > 2 && t30.every((t) => /^\d{1,2} [A-Z][a-z]{2}$/.test(t)),
-    `30D axis reads "12 Mar" (${JSON.stringify(t30.slice(0, 3))})`);
-  const t1y = await axisAt('1Y');
-  is(t1y.length > 2 && t1y.every((t) => /^[A-Z][a-z]{2} '\d{2}$/.test(t)),
-    `1Y axis reads "Mar '25" (${JSON.stringify(t1y.slice(0, 3))})`);
-  /* 7D is the boundary case and it is the one the step rule got wrong on its
-     own: eight ticks across seven days is a ~21h step, UNDER a day, so a bare
-     hour label was emitted for ticks that sit on seven different dates —
-     "05:00 · 02:00 · 23:00 …", apparently counting backwards. A sub-daily label
-     carries its day whenever the window spans more than one, so every tick here
-     must be locatable, not merely distinct. */
-  const t7d = await axisAt('7D');
-  is(t7d.length > 2 && t7d.every((t) => /^\d{1,2} [A-Z][a-z]{2} \d{2}:00$/.test(t)),
-    `7D axis carries the day with the hour (${JSON.stringify(t7d.slice(0, 3))})`);
-  is(new Set(t7d).size === t7d.length,
-    `7D axis labels are all distinct (${t7d.length} ticks, ${new Set(t7d).size} distinct)`);
-
-  /* Brush: zoom in with the keyboard until the window is under six days, and
-     the axis must switch to hours. Also proves the window element takes focus
-     and that a zoom costs no request. */
-  const cgBefore = await h.evaluate(() => performance.getEntriesByType('resource').filter((e) => e.name.includes('/api/coingecko')).length);
-  await h.getByRole('button', { name: '7D', exact: true }).click();
-  await h.waitForTimeout(700);
-  /* An ABSENT brush must reach `is()` as a red assertion, never as a thrown
-     locator timeout. Measured against the 84e2b77 build while establishing the
-     red polarity for this section: `page.focus` threw at 30 s and killed the
-     run, so the four assertions after it never reported at all and the summary
-     line never printed. A gate whose failure mode is an exception cannot tell
-     you WHICH of its claims broke. */
-  const hasBrush = (await h.$('[data-brush-window]')) !== null;
-  if (!hasBrush) {
-    for (const m of ['the brush window is keyboard-focusable',
-                     'a brush zoom under six days switches the axis to hours',
-                     'the table follows the brush, not the preset',
-                     'zooming the brush issues no history request',
-                     'volume precondition: a bucket width and parsed volume cells',
-                     'no volume cell exceeds its own bucket',
-                     "the LAST drawn bucket does not absorb the span's tail",
-                     'on the fine base EVERY drawn bucket carries exactly one bucket of volume',
-                     'Home resets the brush to the full fetched span']) {
-      bad(`${m} — NO [data-brush-window] in the DOM`);
-    }
-  } else {
-  await h.focus('[data-brush-window]');
-  const focused = await h.evaluate(() => document.activeElement?.hasAttribute('data-brush-window') ?? false);
-  is(focused, 'the brush window is keyboard-focusable (a pointer-only control is half a control)');
-  for (let i = 0; i < 6; i++) { await h.keyboard.press('+'); await h.waitForTimeout(120); }
-  await h.waitForTimeout(700);
-  const zoomed = await readRange();
-  is(zoomed.xticks.length > 2 && zoomed.xticks.every((t) => /^\d{2}:00$/.test(t)),
-    `a brush zoom under six days switches the axis to hours (${JSON.stringify(zoomed.xticks.slice(0, 3))})`);
-  is(zoomed.count > 0 && zoomed.rows === Math.ceil(zoomed.count / Math.max(1, zoomed.stride)),
-    `the table follows the brush, not the preset (${zoomed.count} bars, ${zoomed.rows} rows)`);
-  const cgAfter = await h.evaluate(() => performance.getEntriesByType('resource').filter((e) => e.name.includes('/api/coingecko')).length);
-  is(cgAfter === cgBefore, `zooming the brush issues no history request (${cgBefore} → ${cgAfter})`);
-
-  /* ── VOLUME IS BOUNDED BY THE BUCKET IT SITS IN (p3·12b) ──────────
-     THE DEFECT THIS CATCHES, and why no existing assertion could.
-     `attachVolume` closed its LAST bucket at `Infinity`. That is harmless while
-     the drawn window ends where the fetched span ends — every unbrushed view —
-     and wrong the moment a brush pulls the right edge inward, because the final
-     candle then sweeps every sample between it and the end of the span. Measured
-     on the pre-fix build IN THE STATE BELOW: one cell read **$9,700.0M**
-     against $480.0M for every true 4h bucket, and its VOL sub-bar went full
-     height and flattened every other bar through `maxV`.
-     The figure is state-dependent and this comment is careful to say whose:
-     the defect was reported to us as $40.1B, measured from a different window
-     (30D, zoomed, one ArrowLeft), and $40.1B is what THAT state produces. The
-     magnitude is just "however many hourly samples lie right of the window
-     edge", so quoting a number from someone else's window beside this gate's
-     own steps would describe a run that never happened here.
-     Nothing reddened. Twenty-odd assertions on this page count bars, rows,
-     labels, requests and pixels; not one of them reads a NUMBER the chart
-     prints. A wrong dollar figure on a live surface is the first rule in this
-     repo, so the gate learns to read one.
-     The check is a bound, not an equality: an edge bucket clipped by the window
-     legitimately holds LESS than a full bucket's volume. Only more is a lie. */
-  await h.keyboard.press('ArrowLeft');
-  await h.waitForTimeout(900);
-  const panned = await readRange();
-  const hrs = granHours(panned.gran);
-  const cells = panned.vols.map(parseUsd).filter((v) => v != null);
-  const ceiling = hrs != null ? hrs * FIXTURE_HOURLY_VOL * 1.05 : null;
-  const worst = cells.length ? Math.max(...cells) : null;
-  is(hrs != null && cells.length > 0,
-    `volume precondition: a bucket width and ${cells.length} parsed volume cells (gran "${panned.gran}")`);
-  is(ceiling != null && worst != null && worst <= ceiling,
-    `no volume cell exceeds its own bucket: worst $${((worst ?? 0) / 1e6).toFixed(1)}M ≤ ` +
-    `$${((ceiling ?? 0) / 1e6).toFixed(1)}M for a ${panned.gran} bucket ` +
-    `(last row ${panned.lastBucket || '—'})`);
-  /* The last row is where the unbounded bucket lived, so it is named
-     separately — a max over the column would also pass if the column were
-     empty, and it would not say WHICH cell lied. */
-  const lastCell = cells.length ? cells[cells.length - 1] : null;
-  is(lastCell != null && ceiling != null && lastCell <= ceiling,
-    `the LAST drawn bucket does not absorb the span's tail: $${((lastCell ?? 0) / 1e6).toFixed(1)}M ` +
-    `≤ $${((ceiling ?? 0) / 1e6).toFixed(1)}M`);
-
-  /* AND A BOUND FROM BELOW, because the first fix for the above was wrong in
-     the other direction. Clipping volume to the drawn window looked symmetric
-     and is not: `aggregateCandles` clips at CANDLE granularity (it keeps or
-     drops a whole source candle), so on the fine base — where the 4h rung is
-     the only one a <=30d window ever reaches — the last drawn candle's OHLC
-     covers a FULL four hours while its clipped volume covered whatever fraction
-     of them fell left of `win.to`. Up to 4x under-reported, on the same cell,
-     and the upper bound above is blind to it by construction.
-
-     EVERY cell, not the max and not the median. The fixture's volumes are
-     constant, so on the fine base every drawn bucket must carry exactly one
-     bucket's worth — the window here is interior (zoomed then panned), so not
-     even the series-final partial bucket is in view. A max catches only the
-     runaway; a median survives one wrong cell; equality on all of them catches
-     both directions in one predicate.
-
-     MEASURED LIMIT OF THE BREAK TEST, stated because it is the honest part:
-     reintroducing the clip reds this only when `win.to` falls in the first
-     three quarters of its bucket. The gate drives a CONTINUOUS control to an
-     arbitrary position, so one phase in four is a no-op for that mutation —
-     and the first break-test run landed on it and showed green. The window is
-     stepped once more below for that reason, and the phase-dependence is a
-     property of the mutation, not of the assertion: the assertion is universal
-     over buckets. */
-  await h.keyboard.press('ArrowLeft');
-  await h.waitForTimeout(700);
-  const panned2 = await readRange();
-  const cells2 = panned2.vols.map(parseUsd).filter((v) => v != null);
-  const hrs2 = granHours(panned2.gran);
-  const full = hrs2 != null ? hrs2 * FIXTURE_HOURLY_VOL : null;
-  const offenders = full == null ? [] : cells2.filter((v) => Math.abs(v - full) > full * 0.01);
-  is(full != null && cells2.length > 0 && offenders.length === 0,
-    `on the fine base EVERY drawn bucket carries exactly one bucket of volume ` +
-    `($${((full ?? 0) / 1e6).toFixed(0)}M x ${cells2.length}); ${offenders.length} offender(s)` +
-    (offenders.length ? `: ${JSON.stringify(offenders.map((v) => (v / 1e6).toFixed(1) + 'M'))}` : '') +
-    ` — cells ${JSON.stringify(cells2.map((v) => (v / 1e6).toFixed(0) + 'M'))}`);
-
-  /* Home resets to the whole fetched span — the keyboard twin of double-click. */
-  await h.keyboard.press('Home');
-  await h.waitForTimeout(900);
-  const reset = await readRange();
-  is(reset.count > zoomed.count, `Home resets the brush to the full fetched span (${zoomed.count} → ${reset.count} bars)`);
-  }
-
-  await h.close();
+  await until(calm.page, () => /169 prices/.test(document.querySelector('.p-markets .stretch').textContent));
+  const room = await Promise.all([bare, none, calm].map(({ page }) => page.evaluate(() => Math.round(document.querySelector('.p-markets .stretch').getBoundingClientRect().height))));
+  R.ok(new Set(room).size === 1, `the card of a stretch is as high before an answer and without one as with one, so that nothing in it jumps (${room.join(', ')} px)`);
 }
 
-/* ── the synced time cursor · D0834 · D1534 · D0385 (p3·13) ────────────
-
-   THE INSTRUMENT, AND WHY IT IS A HASH. The hero's crosshair is PAINTED, so
-   there is no node to query and no attribute to read. A screenshot would
-   answer a different question (compositing, theme, DPR); this reads the
-   BACKING STORE with getImageData and folds it to one number — verify-orb's
-   rule, for the same reason. Then it compares the canvas to ITSELF: with a
-   cursor the hero covers, the bytes must change; with one it does not cover,
-   they must be IDENTICAL to the idle frame. One probe, both polarities, and
-   the negative case is exact rather than tolerant — "identical" cannot be
-   satisfied by a crosshair drawn slightly off, which a pixel-count check
-   could.
-
-   THE VACUITY GUARD IS THE POINT OF §c. The first draft of this section
-   "proved" the domain rule by hovering a group chart at 2% of its width and
-   watching the hero draw nothing. It drew nothing because 2% is inside the
-   y-axis GUTTER, where MultiLine's own cursorT is null — so nothing was ever
-   published and the hero had nothing to refuse. A passing assertion, proving
-   the opposite of what it claimed. Every mismatch assertion below is
-   therefore paired with "the group chart IS showing its own readout at this
-   very moment", which is the proof that a timestamp was published at all. */
-console.log('\nverify-markets-dom — synced cursor');
-/* LABELLED so the locator guard below can bail this section CLEANLY (p4·01,
-   closing #181 F1). A labelled `break` is used rather than wrapping the body in
-   an `if`, deliberately: re-indenting would rewrite ~150 lines of assertions
-   that are not the subject of this fix, and the point of the fix is that what
-   this section asserts on a HEALTHY tree does not move by one byte. */
-syncedCursor: {
-  const c = await b.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
-  await c.route('**/api/**', fulfil);
-  await c.addInitScript(() => { try { sessionStorage.setItem('xmrirish.coldboot', '1'); } catch {} });
-  await c.goto(base + '/live/markets', { waitUntil: 'load' });
-  await c.waitForSelector('[data-candle-count]', { timeout: 20000 });
-  await c.waitForTimeout(1200);
-
-  const shape = await c.evaluate(() => ({
-    skeletons: document.querySelectorAll('[data-sync-cursor]').length,
-    tips: document.querySelectorAll('[data-sync-tip]').length,
-    heroTip: document.querySelectorAll('[data-candle-tip]').length,
-  }));
-  is(shape.skeletons === 3 && shape.tips === 3,
-    `three SVG charts carry a synced-cursor skeleton and a readout (${shape.skeletons}/${shape.tips})`);
-  is(shape.heroTip === 1, `the hero's readout is mounted unconditionally, not created on hover (${shape.heroTip})`);
-
-  const heroHash = () => c.evaluate(() => {
-    const cv = document.querySelector('.cc-canvas');
-    if (!cv) return 'no-canvas';
-    const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data;
-    let h = 2166136261;
-    for (let i = 0; i < d.length; i += 4) { h ^= d[i] + d[i + 1] * 3 + d[i + 3] * 7; h = Math.imul(h, 16777619); }
-    return (h >>> 0).toString(16);
-  });
-  const readout = () => c.evaluate(() => {
-    const clean = (e) => (e && !e.hidden ? (e.textContent || '').replace(/\s+/g, ' ').trim() : null);
-    return {
-      hero: clean(document.querySelector('[data-candle-tip]')),
-      svg: [...document.querySelectorAll('[data-sync-tip]')].map(clean),
-    };
-  });
-  const winLabel = () => c.evaluate(() =>
-    (document.querySelector('[data-candle-table] caption')?.textContent || '').match(/\d{4}-\d\d-\d\d to \d{4}-\d\d-\d\d/)?.[0] ?? '?');
-
-  /* The peers group is the LAST synced box. Scrolled into view FIRST and the
-     landing CHECKED: at 1440x900 these panels sit at y~1358, well below the
-     fold, and a mouse.move to an off-viewport point silently hits nothing —
-     which is how the first version of this section measured an empty page and
-     reported a pass. `elementFromPoint` is the guard. */
-  /* THE LOCATOR GUARD (p4·01, closing #181 F1). This read:
-         const boxes = await c.$$('.mk-syncbox');
-         const peers = boxes[boxes.length - 1];
-         const psvg  = await peers.$('svg');
-     On a tree where the syncboxes do not render, `boxes` is empty, `boxes[-1]`
-     is `undefined`, and `.$` throws a TypeError BEFORE the first assertion in
-     this section — so the gate died with a red EXIT CODE, no named failure and
-     no summary line. A `grep '❌'` over that run returns EMPTY, which reads
-     exactly like "no failures". The subject was a missing FEATURE and the
-     report was a crash, which names nothing and points nowhere.
-     Both dereferences are guarded, and each has its OWN named red, because
-     "no syncbox at all" and "a syncbox with no chart in it" are different
-     defects and a reader needs them told apart. This is a FAILURE, never a
-     skip: the feature these 150 lines exist to test is absent. */
-  const boxes = await c.$$('.mk-syncbox');
-  const peers = boxes.length ? boxes[boxes.length - 1] : null;
-  is(!!peers,
-    `the peers syncbox exists — .mk-syncbox matched ${boxes.length} element(s); the synced-cursor section needs at least one`);
-  const psvg = peers ? await peers.$('svg') : null;
-  is(!!psvg,
-    'the peers syncbox carries an <svg> to hover — without it every assertion below would be unreachable');
-  if (!psvg) {
-    console.log('   ↳ synced-cursor section SKIPPED: its subject is not on the page. The two reds above are the finding; the assertions below were never made.');
-    await c.close();
-    break syncedCursor;
-  }
-  await psvg.scrollIntoViewIfNeeded();
-  await c.waitForTimeout(200);
-  let box = await psvg.boundingBox();
-  const hoverPeersAt = async (frac) => {
-    const x = box.x + box.width * frac, y = box.y + box.height * 0.5;
-    await c.mouse.move(x, y);
-    await c.waitForTimeout(90);
-    const landed = await c.evaluate(([px, py]) => !!document.elementFromPoint(px, py), [x, y]);
-    return landed;
-  };
-  const away = async () => { await c.mouse.move(box.x - 40, box.y - 40); await c.waitForTimeout(150); };
-
-  /* ── a · sync ── */
-  await away();
-  const idle = await heroHash();
-  const idleR = await readout();
-  is(idleR.hero === null && idleR.svg.every((t) => t === null),
-    'idle: no chart claims a reading when nothing is hovered');
-
-  let landedAll = true;
-  const sweep = [];
-  for (const f of [0.10, 0.20, 0.30, 0.40, 0.50, 0.60, 0.70, 0.80, 0.90, 0.97]) {
-    if (!(await hoverPeersAt(f))) { landedAll = false; continue; }
-    sweep.push({ f, hash: await heroHash(), ...(await readout()) });
-  }
-  is(landedAll && sweep.length === 10,
-    `every probe point landed on a real element (${sweep.length}/10) — an off-viewport hover would make this whole section vacuous`);
-
-  const synced = sweep.filter((r) => r.hero && r.svg.every((t) => t));
-  is(synced.length > 0,
-    `one hover on the peers group lights all FOUR charts (${synced.length}/${sweep.length} probe points)`);
-  if (synced.length) {
-    const r = synced[Math.floor(synced.length / 2)];
-    is(r.hash !== idle, 'the hero PAINTS a crosshair for a moment it covers (canvas bytes moved)');
-    /* Each chart reads the same moment AT ITS OWN BUCKETING — the whole D0385
-       claim. The hero is on 4h candles and says "2026-07-20 12:00Z"; the daily
-       group series says "Jul 20". Same day, two honest granularities, and the
-       assertion is that they agree on the DAY rather than on the string. */
-    /* ALL FOUR PRINT THE SAME UNAMBIGUOUS DAY, and this assertion is stricter
-       than it was for a reason found by looking at a render rather than by any
-       check here. It first compared against `fmtDate`'s output, which above 90
-       days is `{month:"short", year:"2-digit"}` — so a February 2026 cursor
-       printed "Feb 26" beside the hero's "2026-02-12", two strings for one
-       moment that a reader compares and reads as two dates. The readout now
-       emits an ISO day (`isoDay` in charts.tsx; the AXIS still uses fmtDate),
-       so the comparison is a plain prefix on the hero's own stamp.
-       Compared as a PREFIX rather than with a \b word boundary: the readout
-       runs the date straight into the first series name, so `\b17\b` never
-       matches — the shape of the earlier draft's false red. */
-    const heroDay = (r.hero.match(/\d{4}-\d\d-\d\d/) || [''])[0];
-    const syncDays = r.svg.map((t) => (t.match(/^\d{4}-\d\d-\d\d/) || [''])[0]);
-    /* TWO CLAIMS, and they are different claims — which the first draft missed
-       by asserting the hero's string EQUALS the synced one. That passed here
-       and would fail at 390 for a correct page: the hero names the BUCKET IT
-       HOVERED (a 3-day candle's start) while the three synced readouts name the
-       MOMENT. They coincide only when the cursor happens to land on a bucket
-       boundary, so the assertion was phase-dependent on a continuous control —
-       p3·12b's lesson, arriving from the other direction. Measured at 390:
-       hero 2026-02-18, synced 2026-02-20, both correct.
-         (a) the three synced readouts are byte-identical to each other: same
-             cursor, same formatter, so anything else is a real disagreement;
-         (b) the hero's bucket CONTAINS that moment — checked against the
-             bucket width the page itself reports, not a literal. */
-    is(syncDays.every((d) => d && d === syncDays[0]),
-      `the three synced readouts name one identical moment (${JSON.stringify(syncDays)})`);
-    const cap = await c.evaluate(() => document.querySelector('[data-candle-table] caption')?.textContent || '');
-    const [wFrom, wTo] = (cap.match(/\d{4}-\d\d-\d\d/g) || []).map((x) => Date.parse(x + 'T00:00:00Z'));
-    const nBars = await c.evaluate(() => Number(document.querySelector('[data-candle-count]')?.getAttribute('data-candle-count') || 0));
-    const bucketMs = wFrom && wTo && nBars ? (wTo - wFrom) / nBars : 0;
-    const gap = heroDay && syncDays[0] ? Date.parse(syncDays[0] + 'T00:00:00Z') - Date.parse(heroDay + 'T00:00:00Z') : NaN;
-    is(!!heroDay && !!syncDays[0] && gap >= 0 && gap <= bucketMs + 86400000,
-      `the hero's bucket CONTAINS that moment — hero "${heroDay}" + one ${Math.round(bucketMs / 86400000)}d bucket covers "${syncDays[0]}" (gap ${Math.round(gap / 86400000)}d)`);
-    console.log(`   hero: ${r.hero.slice(0, 46)}`);
-    for (const t of r.svg) console.log(`   svg : ${t.slice(0, 70)}`);
-  }
-
-  /* ── b · the pin ── */
-  await away();
-  const cv = await c.$('.cc-canvas');
-  await cv.scrollIntoViewIfNeeded();
-  await c.waitForTimeout(200);
-  const cr = await cv.boundingBox();
-  await c.mouse.move(cr.x + cr.width * 0.5, cr.y + cr.height * 0.4);
-  await c.waitForTimeout(100);
-  await c.mouse.down(); await c.mouse.up();
-  await c.waitForTimeout(150);
-  const pinned = (await readout()).hero;
-  await c.mouse.move(cr.x - 60, cr.y - 60);
-  await c.waitForTimeout(250);
-  const held = (await readout()).hero;
-  is(!!pinned && held === pinned,
-    `a pinned cursor survives pointerleave — the touch path (${held ? 'held' : 'LOST'})`);
-  await c.mouse.move(cr.x + cr.width * 0.5, cr.y + cr.height * 0.4);
-  await c.waitForTimeout(100);
-  await c.mouse.down(); await c.mouse.up();
-  await c.waitForTimeout(150);
-  await c.mouse.move(cr.x - 60, cr.y - 60);
-  await c.waitForTimeout(250);
-  is((await readout()).hero === null, 'clicking the same moment again releases the pin');
-
-  /* ── c · THE DOMAIN-MISMATCH RULE · never clamp ── */
-  const bwin = await c.$('[data-brush-window]');
-  await bwin.scrollIntoViewIfNeeded();
-  await c.waitForTimeout(150);
-  await c.focus('[data-brush-window]');
-  /* NO `Home` FIRST, and that is the whole difficulty of this section. Home
-     resets to the full FETCHED span (~90 days on the mid base), whose centre is
-     mid-June; zooming from there lands the hero on a window that does not
-     OVERLAP the group charts' 30-day domain at all, and the sweep below then
-     produces twelve refusals and zero acceptances. That is not a domain-rule
-     proof, it is two charts looking at different months — the assertion demands
-     BOTH cases from one sweep precisely so that arrangement cannot pass.
-     Zooming from the default window keeps the hero inside the group's domain
-     and puts the boundary in the middle of the sweep, where it belongs. */
-  for (let i = 0; i < 6; i++) await c.keyboard.press('+');
-  await c.waitForTimeout(300);
-  const zoomed = await winLabel();
-  await psvg.scrollIntoViewIfNeeded();
-  await c.waitForTimeout(200);
-  box = await psvg.boundingBox();
-  await away();
-  const idle2 = await heroHash();
-
-  const sweep2 = [];
-  for (const f of [0.10, 0.18, 0.26, 0.34, 0.42, 0.50, 0.58, 0.66, 0.74, 0.82, 0.90, 0.97]) {
-    if (!(await hoverPeersAt(f))) continue;
-    sweep2.push({ f, hash: await heroHash(), ...(await readout()) });
-  }
-  // PUBLISHED means the peers chart is showing its own readout, so a timestamp
-  // definitely reached the shared store. Without this the next two assertions
-  // would pass on a page where nothing was hovered at all.
-  const published = sweep2.filter((r) => r.svg[2]);
-  const refused = published.filter((r) => r.hero === null);
-  const accepted = published.filter((r) => r.hero !== null);
-  is(published.length >= 2,
-    `the group chart published a cursor at ${published.length} of ${sweep2.length} probe points (the vacuity guard)`);
-  is(refused.length > 0 && accepted.length > 0,
-    `with the hero zoomed to ${zoomed}, the SAME sweep produces both cases — ${accepted.length} inside its window, ${refused.length} outside`);
-  const clean = refused.every((r) => r.hash === idle2);
-  is(refused.length > 0 && clean,
-    `a moment the hero does not cover draws NOTHING — canvas byte-identical to idle on all ${refused.length} refusals, so it is not clamped to an edge`);
-  if (refused.length) console.log(`   refused at f=${refused.map((r) => r.f).join(', ')} · peers still reading "${refused[0].svg[2].slice(0, 30)}"`);
-  if (accepted.length) is(accepted.every((r) => r.hash !== idle2),
-    `and every moment it DOES cover is painted (${accepted.length}/${accepted.length})`);
-
-  await c.close();
-}
-
-/* ── the annotation layer · D0833 (p3·13) ──────────────────────────────
-
-   THE DATA IS PARSED FROM SOURCE, not imported. `src/data/timeline.ts` is
-   TypeScript and this gate runs under bare Node; the repo already parses
-   `mempool-meta.ts` this way in six gates, so the idiom is established rather
-   than invented here. Keep the event literals one-per-line and plainly
-   double-quoted, or this regex stops seeing them — and note that it FAILS
-   LOUD if the count moves, which is the difference between a parser that has
-   gone blind and one that is reporting an empty set. */
-console.log('\nverify-markets-dom — annotations');
+await until(part.page, () => document.querySelectorAll('.p-markets .ktag i').length === 4);
+const rows = await part.page.evaluate(() => [...document.querySelectorAll('[data-stretches] tbody tr')].map((r) => r.textContent)), tags = await heights(part.page);
+R.ok(/^90 days—CoinGecko gives no answer/.test(await card(part.page)), `one stretch without an answer says so: "${await card(part.page)}"`);
+R.ok(rows.filter((s) => s.includes('No answer from CoinGecko')).length === 1 && rows[2].includes('No answer') && same(tags.map((y) => y !== null), [true, true, false, true, true]), 'and the other four keep their figures and their place in the picture', `${rows.join('\n     ')}\n     ${tags}`);
 {
-  const TL_SRC = readFileSync(new URL('./src/data/timeline.ts', import.meta.url), 'utf8');
-  const EV_RE = /\{ d: "((?:[^"\\]|\\.)*)", t: "((?:[^"\\]|\\.)*)", c: "(\w+)", b: "((?:[^"\\]|\\.)*)", iso: "([\d-]+)",(?: iso2: "([\d-]+)",)?( tent: true,)? slug: "([a-z0-9-]+)" \}/g;
-  const EVENTS = [...TL_SRC.matchAll(EV_RE)].map((m) => ({
-    d: m[1], t: m[2], c: m[3], b: m[4], iso: m[5], iso2: m[6], tent: !!m[7], slug: m[8],
-  }));
-  is(EVENTS.length === 49,
-    `parsed ${EVENTS.length} timeline events from src/data/timeline.ts (expected 49) — a 0 here means the regex went blind, not that the timeline emptied`);
-  is(new Set(EVENTS.map((e) => e.slug)).size === EVENTS.length,
-    `every slug is unique (${new Set(EVENTS.map((e) => e.slug)).size}/${EVENTS.length}) — a slug is a URL, so a collision is a broken deep link`);
-
-  /* EVERY `iso` IS RE-DERIVED FROM ITS OWN `d`. The leaf's header promises this
-     and a promise in a comment is not a check: the ISO fields exist ONLY to
-     position a flag, so a hand-edited one that contradicts its display string
-     would move a marker to a date the site never claims — silently, because
-     nothing else in the app reads them. Same shape as the volume upper-bound
-     block above: derive the answer independently and compare, rather than
-     asserting the stored value against itself. */
-  const MON = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12,
-    january: 1, february: 2, march: 3, april: 4, june: 6, july: 7, august: 8, september: 9, sept: 9, october: 10, november: 11, december: 12 };
-  const pad2 = (n) => String(n).padStart(2, '0');
-  const eom = (y, mo) => new Date(Date.UTC(y, mo, 0)).getUTCDate();
-  const D = (y, mo, dd) => `${y}-${pad2(mo)}-${pad2(dd)}`;
-  function derive(raw) {
-    const str = raw.replace(/[–—]/g, '-').trim();
-    const tent = /tentative/i.test(str);
-    const core = str.replace(/\s*\(tentative\)\s*/i, '').trim();
-    let m;
-    if ((m = core.match(/^mid-?\s*(\d{4})$/i))) return { iso: D(+m[1], 5, 1), iso2: D(+m[1], 9, 30), tent };
-    if ((m = core.match(/^(\w+)\s+(\d{1,2})\s*-\s*(\d{1,2}),\s*(\d{4})$/)))
-      return { iso: D(+m[4], MON[m[1].toLowerCase()], +m[2]), iso2: D(+m[4], MON[m[1].toLowerCase()], +m[3]), tent };
-    if ((m = core.match(/^(\w+)\s+(\d{1,2}),\s*(\d{4})$/)))
-      return { iso: D(+m[3], MON[m[1].toLowerCase()], +m[2]), iso2: undefined, tent };
-    if ((m = core.match(/^(\w+)\s*-\s*(\w+)\s+(\d{4})$/)) && MON[m[1].toLowerCase()] && MON[m[2].toLowerCase()])
-      return { iso: D(+m[3], MON[m[1].toLowerCase()], 1), iso2: D(+m[3], MON[m[2].toLowerCase()], eom(+m[3], MON[m[2].toLowerCase()])), tent };
-    if ((m = core.match(/^(\w+)\s+(\d{4})$/)) && MON[m[1].toLowerCase()])
-      return { iso: D(+m[2], MON[m[1].toLowerCase()], 1), iso2: D(+m[2], MON[m[1].toLowerCase()], eom(+m[2], MON[m[1].toLowerCase()])), tent };
-    if ((m = core.match(/^(\d{4})\s*-\s*(\d{4})$/))) return { iso: D(+m[1], 1, 1), iso2: D(+m[2], 12, 31), tent };
-    if ((m = core.match(/^(\d{4})\+?$/))) return { iso: D(+m[1], 1, 1), iso2: D(+m[1], 12, 31), tent };
-    return null;
-  }
-  const wrong = EVENTS.filter((e) => {
-    const g = derive(e.d);
-    return !g || g.iso !== e.iso || (g.iso2 ?? undefined) !== (e.iso2 ?? undefined) || g.tent !== e.tent;
-  });
-  is(wrong.length === 0,
-    `every iso/iso2/tent re-derives from its own display string (${EVENTS.length - wrong.length}/${EVENTS.length})`);
-  if (wrong.length) console.log('   drifted:', JSON.stringify(wrong.slice(0, 4).map((e) => [e.d, e.iso, e.iso2])));
-
-  const a = await b.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
-  await a.route('**/api/**', fulfil);
-  await a.addInitScript(() => { try { sessionStorage.setItem('xmrirish.coldboot', '1'); } catch {} });
-  await a.goto(base + '/live/markets', { waitUntil: 'load' });
-  await a.waitForSelector('[data-candle-count]', { timeout: 20000 });
-  await a.waitForTimeout(1200);
-
-  const layers = () => a.evaluate(() => [...document.querySelectorAll('[data-annotations]')].map((el) => ({
-    compact: el.className.includes('compact'),
-    groups: Number(el.getAttribute('data-ann-count')),
-    outside: Number(el.getAttribute('data-ann-outside')),
-    unplaceable: Number(el.getAttribute('data-ann-unplaceable')),
-    flags: [...el.querySelectorAll('.mk-ann')].map((f) => ({
-      slug: f.getAttribute('data-ann-slug'), cat: f.getAttribute('data-ann-cat'),
-      members: Number(f.getAttribute('data-ann-members')), left: parseFloat(f.style.left),
-      href: f.querySelector('a')?.getAttribute('href') ?? null,
-      band: !!f.querySelector('[data-ann-band]'),
-      bandW: parseFloat(f.querySelector('[data-ann-band]')?.style.width || '0'),
-    })),
-  })));
-  const note = () => a.evaluate(() => document.querySelector('[data-ann-note]')?.textContent ?? '');
-
-  /* ── a · the DEFAULT view is empty, and that is the honest answer ──
-     The deepest base this page fetches is 365 days and the timeline runs from
-     2008, so at the 30-day preset there is genuinely nothing to mark. The
-     assertion is not "flags exist" — it is that the page SAYS so and that the
-     brush strip, which spans the whole fetched span rather than the window,
-     still shows where the nearest event is. That is the entire argument for
-     putting flags on the strip at all. */
-  {
-    const L = await layers();
-    const plot = L.find((x) => !x.compact), strip = L.find((x) => x.compact);
-    is(!!plot && !!strip, `both surfaces mount a layer (plot ${!!plot}, brush strip ${!!strip})`);
-    is(plot.groups === 0 && /no timeline events in range|undated|outside/.test(await note()),
-      `30D: the plot is honestly empty and the note explains it — "${(await note()).slice(0, 60)}"`);
-    is(strip.flags.length > 0,
-      `30D: the brush strip still carries ${strip.flags.length} flag(s) — an event outside the window is a visible reason to travel there`);
-    is(plot.outside + plot.unplaceable + plot.groups === 49 - 0 || plot.outside + plot.unplaceable === 49,
-      `the accounting closes: ${plot.groups} in view + ${plot.unplaceable} undated + ${plot.outside} outside = 49`);
-  }
-
-  /* ── b · 1Y, where the reachable events actually are ── */
-  await a.click('button[aria-pressed]:has-text("1Y")');
-  await a.waitForTimeout(1400);
-  const L1 = await layers();
-  const plot1 = L1.find((x) => !x.compact);
-  is(plot1.groups >= 3, `1Y: the plot carries ${plot1.groups} flag groups`);
-  const clustered = plot1.flags.filter((f) => f.members > 1);
-  is(clustered.length >= 1,
-    `1Y: at least one group is a CLUSTER with a count badge (${clustered.map((f) => f.members).join(',') || 'none'}) — the ~26px rule`);
-  const singles = plot1.flags.filter((f) => f.members === 1);
-  is(singles.every((f) => f.href === `/learn/timeline?e=${f.slug}`),
-    `every single flag deep-links to its own timeline entry (${singles.length} checked, e.g. ${singles[0]?.href})`);
-  is(singles.every((f) => EVENTS.some((e) => e.slug === f.slug)),
-    'every rendered slug names a real event in the source data');
-  const gaps = plot1.flags.slice(1).map((f, i) => f.left - plot1.flags[i].left);
-  is(gaps.every((g) => g >= 26),
-    `no two groups sit closer than the 26px cluster threshold (min gap ${Math.round(Math.min(...gaps, Infinity))}px)`);
-  is(plot1.groups + plot1.unplaceable + plot1.outside === 49 - (plot1.flags.reduce((s, f) => s + f.members, 0) - plot1.groups),
-    `1Y accounting: ${plot1.flags.reduce((s, f) => s + f.members, 0)} in view + ${plot1.unplaceable} undated + ${plot1.outside} outside = 49`);
-  console.log(`   note: "${(await note()).trim()}"`);
-
-  /* ── c · THE DATE ON SCREEN IS THE DISPLAY STRING, VERBATIM ──
-     The one assertion the whole `iso`/`iso2` design exists to make safe. Those
-     fields position a flag and are never text; if a tooltip ever printed a
-     formatted ISO it would invent precision the timeline does not have —
-     "2026-05-01" where the source says "Mid-2026 (tentative)". */
-  const firstSingle = singles[0];
-  await a.hover(`[data-ann-slug="${firstSingle.slug}"] .mk-ann-dot`);
-  await a.waitForTimeout(200);
-  const tip = await a.evaluate(() => {
-    const t = document.querySelector('[data-ann-tip]');
-    return t ? { date: t.querySelector('[data-ann-date]')?.textContent ?? '', text: (t.textContent || '').replace(/\s+/g, ' ').trim() } : null;
-  });
-  const src = EVENTS.find((e) => e.slug === firstSingle.slug);
-  is(!!tip, 'hovering a flag opens its tooltip');
-  is(!!tip && tip.date === src.d,
-    `the tooltip prints the DISPLAY string verbatim — "${tip?.date}" === "${src.d}", never a formatted iso`);
-  is(!!tip && !/\d{4}-\d\d-\d\d/.test(tip.text),
-    `and no ISO date leaks into the tooltip at all ("${(tip?.text || '').slice(0, 54)}")`);
-
-  /* AN IMPRECISE DATE MUST LOOK IMPRECISE, and the check that matters is not
-     "which flags have a band" but "does the band's WIDTH mean anything".
-     A first draft asserted that only `iso2` events band, and went red against
-     correct code: a day-precise event denotes a whole DAY, which at a one-year
-     zoom is ~3px, so it bands too and honestly should. The band is driven by
-     the interval's rendered extent, not by a precision category — so the real
-     invariant is that a month-wide date draws a visibly wider band than a
-     day-wide one, at the same zoom, in the same chart. That is what would
-     break if `tlSpan` or the placement ever collapsed an interval to a point. */
-  const spanSlugs = new Set(EVENTS.filter((e) => e.iso2).map((e) => e.slug));
-  const singleBands = plot1.flags.filter((f) => f.members === 1 && f.band);
-  const impreciseB = singleBands.filter((f) => spanSlugs.has(f.slug));
-  const preciseB = singleBands.filter((f) => !spanSlugs.has(f.slug));
-  is(plot1.flags.filter((f) => f.members > 1).every((f) => !f.band),
-    'a CLUSTER never draws a band — it covers several intervals and would claim one');
-  is(impreciseB.length > 0 && preciseB.length > 0,
-    `both kinds are on screen to compare (${impreciseB.length} imprecise, ${preciseB.length} day-precise)`);
-  const wIm = Math.min(...impreciseB.map((f) => f.bandW));
-  const wPr = Math.max(...preciseB.map((f) => f.bandW), 0);
-  is(impreciseB.length > 0 && preciseB.length > 0 && wIm > wPr * 5,
-    `the band's width IS the interval: a month reads ${wIm.toFixed(1)}px against a day's ${wPr.toFixed(1)}px at the same zoom`);
-
-  /* ── d · layer toggles ── */
-  const before = plot1.flags.reduce((s, f) => s + f.members, 0);
-  await a.click('[data-ann-toggle="monero"]');
-  await a.waitForTimeout(400);
-  const L2 = await layers();
-  const plot2 = L2.find((x) => !x.compact);
-  const after = plot2.flags.reduce((s, f) => s + f.members, 0);
-  const pressed = await a.getAttribute('[data-ann-toggle="monero"]', 'aria-pressed');
-  is(pressed === 'false', 'the toggle reports its own state to assistive tech (aria-pressed)');
-  is(after < before, `turning MONERO off removes its flags (${before} → ${after} events in view)`);
-  is(plot2.flags.every((f) => f.cat !== 'monero'), 'no monero flag survives the toggle');
-  await a.click('[data-ann-toggle="monero"]');
-  await a.waitForTimeout(400);
-  is((await layers()).find((x) => !x.compact).flags.reduce((s, f) => s + f.members, 0) === before,
-    'and turning it back on restores exactly what it removed');
-
-  /* ── e · THE EDUCATION PAGE RENDERS WHAT IT ALWAYS DID ──
-     The extraction moved 49 event literals out of Timeline.tsx into a shared
-     leaf. This is the claim that the move was behaviour-preserving, checked
-     against the SOURCE rather than against a snapshot of itself: every event
-     still renders, in order, with its date, title and body byte-identical to
-     the data — plus the one thing that IS new, a stable id to deep-link to. */
-  await a.goto(base + '/learn/timeline', { waitUntil: 'load' });
-  await a.waitForSelector('[data-tl-slug]', { timeout: 20000 });
-  await a.waitForTimeout(600);
-  const nodes = await a.evaluate(() => [...document.querySelectorAll('[data-tl-slug]')].map((n) => ({
-    slug: n.getAttribute('data-tl-slug'),
-    id: n.id,
-    text: (n.textContent || '').replace(/\s+/g, ' ').trim(),
-  })));
-  is(nodes.length === 49, `/learn/timeline renders all ${nodes.length} events (expected 49)`);
-  is(nodes.every((n, i) => n.slug === EVENTS[i].slug),
-    'in the source data’s own order, unchanged by the extraction');
-  is(nodes.every((n) => n.id === n.slug), 'each event carries a stable id, so #slug works natively too');
-  const mismatched = nodes.filter((n, i) => {
-    const e = EVENTS[i];
-    const want = (e.d + ' ' + e.t + ' ' + e.b).replace(/\s+/g, ' ').trim();
-    return !n.text.includes(e.d) || !n.text.includes(e.t) || !n.text.includes(e.b.slice(0, 60)) || want.length === 0;
-  });
-  is(mismatched.length === 0,
-    `every event's date, title and body render verbatim from the shared leaf (${nodes.length - mismatched.length}/${nodes.length})`);
-  if (mismatched.length) console.log('   first mismatch:', JSON.stringify(mismatched[0]).slice(0, 200));
-
-  await a.goto(base + `/learn/timeline?e=${firstSingle.slug}`, { waitUntil: 'load' });
-  await a.waitForSelector('[data-tl-slug]', { timeout: 20000 });
-  await a.waitForTimeout(700);
-  const focused = await a.evaluate(() => [...document.querySelectorAll('[data-tl-focus]')].map((n) => n.getAttribute('data-tl-slug')));
-  is(focused.length === 1 && focused[0] === firstSingle.slug,
-    `?e=<slug> marks exactly the linked entry (${JSON.stringify(focused)})`);
-
-  /* ── f · the new DOM is legible and does not shift the page ──
-     verify-legibility excludes SVG presentation attributes by design, which is
-     precisely why every flag, badge and readout here is HTML. */
-  await a.goto(base + '/live/markets', { waitUntil: 'load' });
-  await a.waitForSelector('[data-candle-count]', { timeout: 20000 });
-  await a.click('button[aria-pressed]:has-text("1Y")');
-  await a.waitForTimeout(1200);
-  await a.hover(`[data-ann-slug="${firstSingle.slug}"] .mk-ann-dot`).catch(() => {});
-  await a.waitForTimeout(250);
-  const tiny = await a.evaluate(() => {
-    const out = [];
-    for (const el of document.querySelectorAll('.mk-ann-tip, .mk-ann-tip *, .mk-ann-badge, .mk-ann-toggle, .mk-ann-note, .mk-ann-legend, .mk-tip, .mk-tip *')) {
-      const txt = (el.textContent || '').trim();
-      if (!txt || el.children.length) continue;
-      out.push({ txt: txt.slice(0, 24), fs: parseFloat(getComputedStyle(el).fontSize) });
-    }
-    return out;
-  });
-  is(tiny.length > 0, `the annotation DOM carries real text nodes to measure (${tiny.length})`);
-  is(tiny.every((t) => t.fs >= 11),
-    `every annotation glyph is >=11px, the repo's declared floor (${tiny.filter((t) => t.fs < 11).length} under)`);
-  if (tiny.some((t) => t.fs < 11)) console.log('   under floor:', JSON.stringify(tiny.filter((t) => t.fs < 11).slice(0, 5)));
-
-  await a.close();
+  const [quote] = await text(part.page, '.quote'), [from] = await text(part.page, '.prov-from');
+  R.ok(quote.startsWith('—') && from === 'Prices from CoinGecko, 3 Mar, 14:15 UTC', `without the price of this minute the ridges still say whose prices they are: "${from}"`, `${quote} · ${from}`);
 }
 
-/* ── total outage ────────────────────────────────────────────────────── */
-console.log('\nverify-markets-dom — outage');
-const off = await b.newPage({ viewport: { width: 1440, height: 900 } });
-await off.route('**/api/**', (r) => r.abort());
-await off.goto(base + '/live/markets', { waitUntil: 'load' });
-await off.waitForTimeout(2500);
-const offText = await off.evaluate(() => document.body.innerText);
-is(/unavailable/i.test(offText), 'outage: an honest "unavailable" badge is rendered');
-is(!/\bDASH\b|\bZEC\b|\bBCN\b/.test(offText), 'outage: no group membership invented with an empty cache');
-is(!/\$\d[\d,]*\.\d\d\b/.test(offText), 'outage: no price numerals anywhere — em dashes only');
+await until(old.page, () => /older answer/.test(document.querySelector('.p-markets .stretch')?.textContent ?? '') || document.querySelector('.p-markets [role=slider]'));
+await old.page.locator('.p-markets .dock .seg button').nth(2).click();
+await until(old.page, () => /30 days/.test(document.querySelector('.p-markets .stretch .m').textContent));
+const kept = { card: await card(old.page), from: (await text(old.page, '.prov-from'))[0], note: await text(old.page, '.cand .old'), coins: await text(old.page, '.rank li'), list: (await text(old.page, '.now li'))[2], race: await text(old.page, '.race .old'), n: await old.page.locator('.p-markets [role=slider]').getAttribute('aria-valuemax') };
+R.ok(/^30 days\$300\.00 to \$329\.00.*to 2 March 2027\. Kept from an older answer/.test(kept.card) && kept.n === '40' && [kept.note[0], kept.from].every((s) => s === 'CoinGecko · stale · reconnecting, last 2 Mar, 14:41 UTC'), `answers of the last visit are shown with their day, and as old ones, beside the buttons and above the drawings (${kept.n} candles, "${kept.note[0]}")`, JSON.stringify(kept));
+R.ok(same(kept.coins, ['XMR26th, $321.00+9.7%', 'ZEC11th, —−14.5%', 'DCR178th, $14.60—']) && same(kept.race, kept.note) && kept.list === 'All coins together$5.00 B26th of all coins · stale', `so are its coins, and what one of them does not have is a dash (${kept.coins.join(' · ')})`, JSON.stringify(kept));
+{
+  const said = await Promise.all([above, oldPhone].map(async ({ page }) => { await until(page, () => /stale:/.test(document.querySelector('.p-markets .prov-from').textContent)); return (await text(page, '.prov-from'))[0]; }));
+  R.ok(same(said, ['90 days (26 Feb)', 'every ridge (1 Mar to 2 Mar)'].map((s) => `Prices from CoinGecko, 3 Mar, 14:41 UTC · stale: ${s}`)), `beside a newer price the older answers are named, each with its day: "${said.join('" and "')}"`);
+}
 
-await b.close();
-console.log(fails ? `\n❌ verify-markets-dom: ${fails} assertion(s) failed` : '\n✅ verify-markets-dom: all assertions passed');
-process.exit(fails ? 1 : 0);
+{
+  const over = [];
+  for (const [w, { page }] of [[1200, old], [390, oldPhone]]) {
+    await until(page, () => document.querySelectorAll('.p-markets .cv > .old').length === 3);
+    over.push(...await page.evaluate((w) => [...document.querySelectorAll('.p-markets .cv > .old')].flatMap((e) => {
+      const b = e.getBoundingClientRect(), box = e.parentElement, hit = [box.querySelector('canvas') ?? box, ...box.closest('section').querySelectorAll('h2, p, [data-read], .seg')].filter((o) => { const r = o.getBoundingClientRect(); return o !== e && !o.closest('.sr-only') && r.bottom > b.top && r.top < b.bottom && r.right > b.left && r.left < b.right; });
+      return hit.length || b.left < 0 || b.right > innerWidth || !e.checkVisibility() ? [`${box.className} at ${w}: ${hit.map((o) => o.textContent.slice(0, 30) || o.tagName).join(', ')}`] : [];
+    }), w));
+  }
+  R.ok(!over.length, 'the note on an old answer stands above its drawing and hides neither it nor other words, at 1,200 and at 390 px', over.join(' · '));
+}
+
+/* ── 3 · the facts ───────────────────────────────────────────────────── */
+
+R.group('3 · the fixed facts');
+const facts = await calm.page.evaluate(() => [...document.querySelectorAll('.p-markets [data-fact]')].map((e) => ({ links: [...e.querySelectorAll('a')].map((x) => [x.href, x.rel, x.target]), day: (e.querySelector('time') ?? e.closest('section').querySelector('.sh time'))?.dateTime ?? '' })));
+const hrefs = [CLOSED.href, ...DOORS.map((d) => d.href), ...PLACES.flatMap((p) => p.href ?? [])];
+R.ok(facts.length === hrefs.length && same(PLACES.filter((p) => !p.href).map((p) => p.name), ['Instant swaps']) && facts.every((f, i) => f.links.length === 1 && new URL(hrefs[i]).href === f.links[0][0] && f.links[0][0].startsWith('https://')), `${facts.length} facts, each with the link of its source. Only the three companies that swap at once are named without one`, JSON.stringify(facts));
+R.ok(same(facts.map((f) => f.day), [CLOSED.year, ...DOORS.map((d) => d.day), ...PLACES.flatMap((p) => (p.href ? READ_ON : []))]) && facts.every((f) => /^\d{4}(-\d\d-\d\d)?$/.test(f.day)), `each with its own day, or at least its year (${facts.map((f) => f.day).join(', ')})`);
+R.ok(facts.every((f) => f.links[0]?.[1].includes('noopener') && f.links[0][2] === '_blank'), 'and each link opens beside the page, without a way back into it');
+// every sentence with a word of this kind is in the list, so that a new one is red until somebody has read it
+const said = await calm.page.evaluate(() => [...new Set([...document.querySelectorAll('.p-markets :is(h1, h2, p, li, th, td, button, caption, .m, .src, [aria-label])')].flatMap((e) => [e.getAttribute('aria-label') ?? '', ...e.textContent.split(/(?<=[.!?])\s+/)]))]), advice = said.filter((s) => /\b(buy|sell|invest|hold on|undervalued|overvalued|cheap(er)?|bullish|bearish|should|will|would|could|may|might|soon|again|from here|moment|expect\w*|likely|climbs?|rises?|rising|lifts?|falls?|drops?|target|forecast|predict\w*)\b/i.test(s.replace(/\bMay\b/g, '')));
+R.ok(same(advice.map((s) => s.trim()), ['Nothing on this page is advice to buy or to sell.']), 'no sentence tells the reader to buy, to sell or what the price will do', advice.join(' · '));
+// Kraken closed one door, in the EEA, and trades on elsewhere: what is said of all of them has to hold for it too
+R.ok(said.includes('No price comes through a closed door any more.') && !said.some((s) => /from them/.test(s)), 'of the closed doors it says what is true of each, of Kraken too, which left the EEA alone: "No price comes through a closed door any more."', said.filter((s) => /from them|closed door/.test(s)).join(' · '));
+
+/* ── 4 · the long line ───────────────────────────────────────────────── */
+
+R.group('4 · the long line');
+{
+  // CoinGecko's own year, as it stands in the mockup, against the fixed points in the page's folder
+  const { d } = JSON.parse(readFileSync(new URL('../docs/v7-mockups/pages/src/live/mk.json', import.meta.url), 'utf8')), feed = { t: d.p.map((_, i) => Math.min(d.t0 + i * DAY, READ)), p: d.p }, fixed = long(), line = long(feed);
+  // the feed's first day moves on with the calendar, so each day of the fixed year is where the two will meet once.
+  // The highest and the lowest hour of that year lie between two days of the feed, which has no such hour
+  const meet = fixed.t.map((t, i) => [t, fixed.p[i]]).filter(([t]) => t >= feed.t[0] && (t % DAY === 0 || t === READ)), off = Math.max(...meet.map(([t, p]) => Math.abs(p / priceAt(feed, t) - 1)));
+  R.ok(meet.length === 366 && off < 0.01, `fixed points and feed meet without a step, today and on each day until December 2027: the largest difference of ${meet.length} days is ${(off * 100).toFixed(2)}%`);
+  R.ok(line.t.every((t, i) => !i || t > line.t[i - 1]) && line.t[0] === fixed.t[0] && line.p.at(-1) === feed.p.at(-1), `it runs from 2014 to the feed's last price without going back (${line.t.length} points)`);
+}
+
+/* ── 5 · the controls ────────────────────────────────────────────────── */
+
+R.group('5 · each control, and what it says');
+const LOW_HIGH = wantA['first, lowest, highest and last of each stretch'].map((r) => r.split(' | ')), cards = NAME.map((n, i) => `${n}${LOW_HIGH[i][2].split(',')[0]} to ${LOW_HIGH[i][3].split(',')[0]}${i === 4 ? 'Drawn so that each doubling is the same climb.' : `Lowest and highest of ${SPAN[[7, 30, 90, 365][i]][0]} prices in this stretch, ${LOW_HIGH[i][5]} from its first price to today.`}`);
+await until(calm.page, () => document.querySelector('.p-markets [role=slider]'));
+{
+  const { page } = calm, heard = [], where = () => page.evaluate(() => [document.querySelector('main.main').scrollTop, history.length]);
+  await page.locator('.p-markets .dock .seg button').first().focus();
+  await page.evaluate(() => { document.querySelector('main.main').scrollTop = 200; });
+  const was = await where();
+  for (let i = 1; i < 6; i++) {
+    await page.keyboard.press('Tab');
+    await page.keyboard.press(i % 2 ? 'Enter' : 'Space');
+    await until(page, (n) => document.querySelector('.p-markets .stretch .m').textContent === n, NAME[i - 1]);
+    heard.push([await card(page), await page.evaluate(() => [document.activeElement.textContent, document.activeElement.getAttribute('aria-pressed'), new URL(location.href).searchParams.get('range'), document.querySelector('.p-markets .stretch').getAttribute('role')])]);
+  }
+  R.ok(heard.every(([c, [on, pressed, , role]], i) => c.startsWith(cards[i]) && on === NAME[i] && pressed === 'true' && role === 'status'), 'keyboard: Tab and Enter or Space reach the five stretches, each says its lowest and its highest price, and the focus stays', JSON.stringify(heard));
+  for (let i = 0; i < 5; i++) await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Enter');
+  await until(page, () => /^Nearest ridge/.test(document.querySelector('.p-markets .stretch .m').textContent));
+  R.ok(same(heard.map(([, [, , r]]) => r), ['7D', '30D', '90D', '1Y', '2014']) && (await page.evaluate(() => location.search)) === '', 'each has its address, and "All five" has none');
+  R.ok(was[0] === 200 && same(await where(), was), 'the page stays where it was scrolled to, and the way back does not lead through the stretches', JSON.stringify([was, await where()]));
+  R.ok(await page.evaluate(() => document.querySelector('.p-markets .stretch').parentElement !== null && matchMedia('(prefers-reduced-motion: reduce)').matches && !document.querySelector('.p-markets .live canvas')), 'reduced motion: all five were reached with the picture standing still');
+
+  const slider = page.locator('.p-markets [role=slider]'), say = () => slider.getAttribute('aria-valuetext'), at = (i) => { const [o, h, l, c] = A.candle(i); return `open ${o} high ${h} low ${l} close ${c}`; }, told = [];
+  await slider.focus();
+  for (const [keys, i] of [[['Home'], 0], [['ArrowRight', 'ArrowRight'], 2], [['PageUp'], 8], [['ArrowLeft'], 7], [['End'], 179], [['PageDown'], 173]]) {
+    for (const k of keys) await page.keyboard.press(k);
+    told.push([i, await say(), (await text(page, '[data-read]'))[0], await slider.getAttribute('aria-valuenow')]);
+  }
+  R.ok(told.every(([i, s, r, now]) => s.endsWith(at(i)) && r === s && now === String(i + 1)), 'keyboard: the arrows, Page, Home and End go from candle to candle, and each says its four prices', JSON.stringify(told));
+  const seg = page.locator('.p-markets section .seg button');
+  await seg.nth(1).focus(); await page.keyboard.press('Enter');
+  await until(page, () => /largest/.test(document.querySelector('.p-markets section [role=status]').textContent));
+  const second = await text(page, 'section [role=status]'), before = await colours(page);
+  await page.keyboard.press('Shift+Tab'); await page.keyboard.press('Space');
+  await until(page, () => /privacy/.test(document.querySelector('.p-markets section [role=status]').textContent));
+  const first = await text(page, 'section [role=status]'), after = await colours(page);
+  R.ok(second[0] === '3 of the largest coins. First is XMR with +22.8%, last is ETH with −9.1%.' && first[0] === '5 privacy coins. First is MWC with +33.3%, last is BCN with −20.0%.', `keyboard: the two groups of coins, and what is said of them: "${first[0]}"`, `${second[0]} · ${first[0]}`);
+  R.ok(before.XMR === after.XMR && new Set(Object.values(after)).size === 5 && new Set(Object.values(before)).size === 3, `Monero has the same colour in both, and no two coins share one (${after.XMR})`, JSON.stringify([before, after]));
+}
+{
+  const { page } = phone, heard = [], seg = page.locator('.p-markets .dock .seg button');
+  await until(page, () => document.querySelector('.p-markets [role=slider]') && /\$/.test(document.querySelector('.p-markets .stretch').textContent));
+  for (let i = 1; i < 6; i++) { await seg.nth(i).tap(); await until(page, (n) => document.querySelector('.p-markets .stretch .m').textContent === n, NAME[i - 1]); heard.push(await card(page)); }
+  R.ok(heard.every((c, i) => c.startsWith(cards[i])), 'touch: a tap reaches each of the five', heard.join('\n     '));
+  await drawing(page, '.cand');
+  const box = await page.locator('.p-markets .cand').boundingBox();
+  await page.touchscreen.tap(box.x + box.width * 0.55, box.y + box.height / 2);
+  await until(page, () => document.querySelector('.p-markets [role=slider]').getAttribute('aria-valuenow') !== '180');
+  const n = Number(await page.locator('.p-markets [role=slider]').getAttribute('aria-valuenow'));
+  R.ok(n > 60 && n < 110, `touch: a tap on the candles reads the one under the finger (${n} of 180), and it stays`);
+  await page.locator('.p-markets section .seg button').nth(1).tap();
+  R.ok(await until(page, () => [...document.querySelectorAll('.p-markets .rank b')].some((e) => e.textContent.startsWith('BTC'))), 'touch: the other group of coins');
+  // what stands out of the window has to be inside a box that scrolls by itself, or nobody can reach it
+  const over = await page.evaluate(() => {
+    const all = [...document.querySelectorAll('.p-markets *')], boxes = all.filter((e) => /auto|scroll/.test(getComputedStyle(e).overflowX) && e.scrollWidth > e.clientWidth);
+    return { page: document.documentElement.scrollWidth - innerWidth, boxes: boxes.map((e) => e.className), out: all.filter((e) => e.getBoundingClientRect().right > innerWidth + 0.5 && !e.closest('.live, .leads, .sr-only') && !boxes.some((b) => b !== e && b.contains(e))).map((e) => e.className || e.tagName).slice(0, 4) };
+  });
+  R.ok(over.page <= 0 && !over.out.length && same(over.boxes, ['tw']), '390 px: the page does not scroll sideways, and only the table of places does so in its own box', JSON.stringify(over));
+}
+
+R.group('6 · the drawings');
+{
+  const sizes = [['390', phone.page], ['1440', calm.page], ['1760', wide.page]], bad = [], ns = [];
+  await Promise.all(sizes.map(async ([w, page]) => { for (const sel of DRAWN) { const d = await drawing(page, sel); if (!d) { bad.push(`${sel} at ${w}: nothing drawn`); continue; } ns.push(d.texts.length); bad.push(...clash(d).map((s) => `${sel} at ${w}: ${s}`)); } }));
+  R.ok(!bad.length && Math.min(...ns) >= 2, `the words on the three drawings do not touch and stay inside, at 390, 1,440 and 1,760 px (${ns.join(', ')} words)`, bad.join(' · '));
+  const race = await drawing(calm.page, '.race'), col = await colours(calm.page), of = (s) => race.lines.findLast((l) => l.col === col[s]);
+  const full = of('ZEC'), short = of('BCN');
+  R.ok(full && short && short.n === 17 && full.n === 31 && short.from > full.from + (full.to - full.from) * 0.4 && Math.abs(short.to - full.to) < 1, `a coin with a shorter history begins later and is not filled up (${short?.n} points from ${short?.from.toFixed(0)} px, the others ${full?.n} from ${full?.from.toFixed(0)} px)`, JSON.stringify(race.lines));
+}
+{
+  const names = (page) => page.evaluate(() => [...document.querySelectorAll('.p-markets .ktag')].filter((e) => e.checkVisibility({ visibilityProperty: true })).map((e) => { const a = e.getBoundingClientRect(), s = e.closest('.stage').getBoundingClientRect(); return [e.firstChild.data, a.left - s.left, a.top - s.top]; }));
+  const [a, b] = [await names(bare.page), await names(calm.page)], off = a.map(([, x, y], i) => Math.hypot(x - b[i]?.[1], y - b[i]?.[2]));
+  R.ok(same(a.map((n) => n[0]), NAME.map((n) => n.toLowerCase())) && Math.max(...off) < 2, `without a script the five names stand at their ridges, where the page puts them (${Math.max(...off).toFixed(1)} px apart)`, JSON.stringify([a, b]));
+}
+
+R.group('7 · what the page asks for');
+R.ok(same(days, ['7', '30', '90', '365']) && hist.length <= 10, `one question for each stretch and ${hist.length} for all of the prices`, hist.join('\n     '));
+R.ok(!away.length && hist.filter((u) => u.includes('coingecko')).every((u) => /monero/.test(decodeURIComponent(u))), 'only this site is asked, and by its own way only for Monero', away.join(' '));
+
+R.group('the page itself');
+const room = await wide.page.evaluate(() => { const { left, width } = document.querySelector('.p-markets .stage').getBoundingClientRect(); return [left, width]; });
+R.ok(same(room, [0, 1760]), `nothing stands beside it: the picture has the whole window (${room.join(' + ')} of 1,760 px)`);
+R.ok(!problems.length, 'no script failed on any of the visits', problems.join(' · '));
+await browser.close();
+process.exit(R.finish());

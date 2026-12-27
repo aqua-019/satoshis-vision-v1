@@ -64,7 +64,7 @@ function BtmEvidenceCard({ amount, who, when, outcome, otone, children }: {
 }) {
   return (
     <Card style={{ padding: 22, display: "flex", flexDirection: "column", gap: 10 }}>
-      <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+      <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: "4px 8px", flexWrap: "wrap" }}>
         <div className="mono" style={{ fontSize: 30, fontWeight: 500, color: "var(--tk-accent)", textShadow: "var(--glow-1)", lineHeight: 1 }}>{amount}</div>
         <div className="mono dim" style={{ fontSize: "var(--fs-mono)", textAlign: "right" }}>{who}<br />{when}</div>
       </div>

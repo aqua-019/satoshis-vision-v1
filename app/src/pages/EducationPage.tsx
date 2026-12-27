@@ -17,20 +17,16 @@ import * as React from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { PageShell } from "@/layout/PageShell";
 import { useMoneroLive } from "@/data/DataContext";
-import { Crumbs } from "@/design/primitives";
-import { EDU_TABS, resolveTab } from "./_education/tabs";
-import { EduTabs } from "./_education/EduTabs";
 import { EduJourney } from "./_education/Journey";
 import { EduTimeline } from "./_education/Timeline";
 import { EduQuotes } from "./_education/Quotes";
 import { EduSimulators } from "./_education/EduSimulators";
-import { R } from "../../scripts/routes.mjs";
 
 export function EducationPage() {
   const data = useMoneroLive();
   const navigate = useNavigate();
   const { tab } = useParams();
-  const active = resolveTab(tab);
+  const active = tab ?? "journey";
 
   // NO scroll handling here. There used to be a `window.scrollTo(0, 0)` keyed
   // on `active`, and above 768px it was a NO-OP on every desktop: `.art` is
@@ -40,24 +36,17 @@ export function EducationPage() {
   // AppShell, which does see the right element — now resets all three
   // scrollers, on desktop and phone alike.
 
-  const onChange = (id: string) => navigate(id === "journey" ? R.LEARN : `${R.LEARN}/${id}`);
-
   let content: React.ReactNode;
   switch (active) {
     case "timeline":   content = <EduTimeline data={data} />; break;
     case "quotes":     content = <EduQuotes />; break;
     case "simulators": content = <EduSimulators navigate={navigate} />; break;
-    default:           content = <EduJourney navigate={navigate} />;
+    case "journey":    content = <EduJourney navigate={navigate} />; break;
+    default:           return null; // no such chapter: the layout shows the page for a missing address
   }
 
   return (
     <PageShell width="reading">
-      <Crumbs
-        path={active === "journey" ? R.LEARN : `${R.LEARN}/${active}`}
-        tail={EDU_TABS.find((t) => t.id === active)?.label ?? active}
-        status="PRIVACY IS NOT OPTIONAL"
-      />
-      <EduTabs active={active} onChange={onChange} />
       {content}
     </PageShell>
   );

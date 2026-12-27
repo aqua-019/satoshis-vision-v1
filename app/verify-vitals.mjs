@@ -32,21 +32,20 @@
 // ── THE EXIT POLICY, STATED ───────────────────────────────────────────────
 // A run that cannot measure honestly reports R.skip() and exits 0. That is
 // defensible ONLY because skip is its own counter and shows up in the tally a
-// human reads: "N passed · N fixtured · N skipped · N failed". It is NOT the
-// verify-perf-classic.mjs:163-171 pattern, which prints a warning and calls
-// process.exit(0) with no counter at all — that gate has survived doing so
-// only because CI never runs it, so its exit code was never load-bearing.
-// Copying it into a CI-enforcing gate would be verify-v510 with the polarity
-// flipped: instead of teaching people to ignore red, teaching them to ignore
-// yellow.
+// human reads: "N passed · N fixtured · N skipped · N failed". To print a
+// warning and call process.exit(0) with no counter at all would be verify-v510
+// with the polarity flipped: instead of teaching people to ignore red, teaching
+// them to ignore yellow.
 // THRESHOLD: if this gate reports INCONCLUSIVE on 3 consecutive CI runs, it is
 // not a gate any more, it is a comment. Fix the runner or delete the budget.
-import { makeReporter, launchChromium, BASE, SLOW_4G, CPU_THROTTLE, PHONE, MOCK_LATENCY_MS, throttle, mockStatus,
+import { makeReporter, launchChromium, BASE, SLOW_4G, CPU_THROTTLE, CPU_REF_MS, CPU_PROBE, PHONE, MOCK_LATENCY_MS, throttle, mockStatus,
          coldBootOffBrowser, assertColdBootBypassed } from './verify-lib.mjs';
 /* `RT` because `R` in this file is the reporter. Same alias verify-cls.mjs
  * uses, and for the same reason: keys that are string literals drift away
  * from the route table silently — see the note above ROUTES below. */
 import { R as RT } from './scripts/routes.mjs';
+import { folderAt } from './scripts/folders.mjs';
+import { patient, serve, world as homeWorld } from './verify-home-page.mjs';
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -98,6 +97,8 @@ const BUDGETS = {
   [RT.LIVE_MEMPOOL]: { lcpMs: 4350, blockingMs: 300 }, // CI-CALIBRATED — see THE MEMPOOL CEILING below. sandbox: LCP 3010 · block 54.5
   [RT.LIVE_MARKETS]: { lcpMs: 2600, blockingMs: 400 }, // sandbox: LCP 1896 (1868-1924) · block 170.0 · CI #161: 2052 / 141
   [RT.LEARN_SIM]:    { lcpMs: 6000, blockingMs: 500 }, // sandbox: LCP 2292 median · block 253.5 — but see BIMODAL below
+  [RT.FUTURE]:       { lcpMs: 3000, blockingMs: 400 }, // ruled with the Updates page (XMRIRISH-20261225-47), not set from a measurement
+  [RT.FUTURE_TREE]:  { lcpMs: 3000, blockingMs: 400 }, // ruled with the Tree (XMRIRISH-20261226-58), not set from a measurement
 };
 
 /* ── THE MEMPOOL CEILING: 4000 → 4350, AND WHY IT IS A CALIBRATION ─────────
@@ -173,12 +174,10 @@ const BUDGETS = {
  *  Measured worst across routes: 176 ms (/markets range button). */
 const INTERACTION_BUDGET_MS = 400;
 
-/** The CPU reference. A busy-loop of fixed work under the same throttle; if
- *  this box takes much longer than the reference, the runner is contended and
- *  an LCP measured on it says nothing about the tree. A load-vs-control ratio
- *  cannot detect that — both halves inflate together.
- *  Measured 241-262 ms across 24 sandbox runs. */
-const CPU_REF_MS = 260;
+/** Against the CPU reference in verify-lib.mjs: if this box takes much longer
+ *  than that, the runner is contended and an LCP measured on it says nothing
+ *  about the tree. A load-vs-control ratio cannot detect that — both halves
+ *  inflate together. */
 const CPU_INCONCLUSIVE_RATIO = 1.6;
 
 /* D1910 · max/min across a route's LCP runs, above which the ENVIRONMENT is
@@ -195,21 +194,28 @@ const ROUTES = Object.keys(BUDGETS);
 
 
 /** Interactions per route. Must NOT navigate — a navigation resets every
- *  observer. A missing selector is R.skip with the selector named, never a
+ *  observer. A missing selector fails with the selector named, and is never a
  *  silently recorded zero. */
 const INTERACTIONS = {
   /* SELF-PAIRING IS NOT THE RULE — "stays clickable while active" is.
    *
-   * The line below self-pairs `.mp-switcher__trigger` and works, because that
-   * trigger is a TOGGLE that remains clickable when open: click 1 opens, click
-   * 2 closes, both hit the same live element. `/` used to self-pair the same
+   * /live/mempool once self-paired a TOGGLE that remained clickable when open:
+   * click 1 opened, click 2 closed, both hit the same live element. The route
+   * now clicks its find box, then the box's button — two DIFFERENT elements,
+   * neither an overlay nor a navigation (the submit is preventDefault'd and an
+   * empty box is not looked up).
+   * A LIGHTER interaction than the toggle, said out loud: FIX below answers no
+   * /api/xmr/mempool/queue, so the page has no pool here, and the find box is
+   * the one control that does the same with a pool and without.
+   * `/` used to self-pair the same
    * way with the drawer's Open/Close buttons — two DIFFERENT elements.
    *
    * v6.1.6 deleted that drawer, so `button[aria-label="Open menu"]` matched
-   * nothing and this probe SKIPPED. Repointing it at the ⌘K trigger while
-   * KEEPING the pair shape then failed differently: V6Modal mounts
-   * `.v6-modal-veil` across the viewport, so the second click on `.nav-kbd`
-   * lost its actionability check and skipped again.
+   * nothing and this probe SKIPPED. Repointing it at the button that opens the
+   * dialog of ⌘K while KEEPING the pair shape then failed differently: V6Modal
+   * mounts `.v6-modal-veil` across the viewport, so the second click on that
+   * button lost its actionability check and skipped again. A selector that
+   * matches nothing has been a failure since XMRIRISH-20261226-55.
    *
    * So: a self-paired selector is valid only for a toggle that stays clickable
    * while active, and breaks for anything that mounts an overlay. The map
@@ -220,28 +226,27 @@ const INTERACTIONS = {
    * fires only on a click landing directly on the veil, and Playwright clicks
    * an element's CENTRE, where `.v6-modal` sits. The click would pass
    * actionability and simply not close anything: a SILENT failure leaving the
-   * palette open for whatever ran next, which is worse than the loud skip.
-   * There is no close button; the footer says "Esc", and Escape reaches
-   * V6Modal's own document listener by design.
+   * map open for whatever ran next, which is worse than the loud skip.
    *
    * ONE selector, therefore — the runner iterates whatever length it is given
    * and '/live/markets' is already a one-element list. The open is also the
-   * interaction worth measuring: the first ⌘K triggers the lazy chunk fetch
-   * plus first render, comfortably the heaviest interaction on this route,
+   * interaction worth measuring: the first press fetches the map's chunk and
+   * renders its thirty pages, comfortably the heaviest interaction on this route,
    * while closing a modal is cheap and measuring it adds nothing.
    *
    * MEANING CHANGE, stated rather than slipped in: `/`'s interaction number is
    * now ONE interaction, not two. It is not comparable to a pre-v6.1.6 figure. */
-  [RT.HOME]: ['.nav-kbd'],
-  [RT.LIVE_MEMPOOL]: ['.mp-switcher__trigger', '.mp-switcher__trigger'],
-  [RT.LIVE_MARKETS]: ['button.proto-btn[aria-pressed]'],
+  [RT.HOME]: ['button.n-all'],
+  [RT.LIVE_MEMPOOL]: ['.mm-find input', '.mm-find button[type="submit"]'],
+  [RT.LIVE_MARKETS]: ['.p-markets .seg button[aria-pressed]'],
+  [RT.FUTURE]: ['.u-ctl > button'], // the model's Pause
 };
 
 const R = makeReporter('verify-vitals');
 
 /* ── KEY-LEVEL GUARDS, because `ROUTES = Object.keys(BUDGETS)` cannot fail ──
- * This gate already defends the SELECTOR level — "a missing selector is
- * R.skip with the selector named, never a silently recorded zero" — and left
+ * This gate already defends the SELECTOR level — a missing selector fails
+ * with the selector named, never a silently recorded zero — and left
  * the KEY level undefended. Two ways that bit:
  *
  *  1. `} else if (INTERACTIONS[route])` further down has no trailing else.
@@ -318,12 +323,12 @@ const R = makeReporter('verify-vitals');
  * freezes the new-block render path, so the page under measurement is one that
  * never updates. */
 let TIP = 3_700_123;
-const HEX = (c) => c.repeat(64);
 const FIX = {
   tip: () => ({ height: TIP }),
   network: () => ({ height: TIP + 1, difficulty: 412_000_000_000, hashrate: 3_433_333_333, nettype: 'mainnet', version: '0.18.4.1' }),
   blocks: () => ({ blocks: Array.from({ length: 10 }, (_, i) => ({ height: TIP - i, timestamp: 1_770_000_000 - i * 120, size: 22_000, txs: 12 })) }),
-  mempool: () => ({ txs: Array.from({ length: 24 }, (_, i) => ({ id: HEX((i % 10).toString()), fee: 3_400 + i, size: 1_500 + i, receive_time: 1_770_000_000 - i })), count: 24, bytes: 41_000 }),
+  // in the form that the site's server sends: without its list an answer counts as a miss
+  mempool: () => ({ pool_list: 'ok', tx_count: 24, bytes_total: 41_000, recent_txs: Array.from({ length: 24 }, (_, i) => ({ txid: String(i).padStart(64, '0'), blob_size: 1_500 + i, fee: 30_000_000 + i, fee_rate: 20_000 + i, receive_time: 1_770_000_000 - i })) }),
   fees: () => ({ fees: [20_000, 80_000, 320_000, 4_000_000] }),
 };
 
@@ -394,18 +399,15 @@ const PROBE = () => {
   }, { durationThreshold: 16 });
 };
 
-/** Fixed integer work, consumed so it cannot be optimised away. */
-const CPU_PROBE = () => {
-  const t0 = performance.now();
-  let x = 0;
-  for (let i = 0; i < 3_000_000; i++) x = (x + i * 2166136261) % 4294967296;
-  window.__CPU_SINK__ = x;
-  return performance.now() - t0;
-};
+/** For a page in a folder, which has a picture that moves. This browser has no graphics card: it draws each picture with the
+ *  processor and the main thread waits for it, 60 to 130 ms, on every such page. With a card there is no wait. So the calls that
+ *  draw do nothing here. The scene is fetched, built, handed over and worked out for each frame as ever, and the row judges that. */
+const UNDRAWN = () => { const G = window.WebGL2RenderingContext?.prototype; if (G) G.drawArrays = G.drawElements = () => {}; };
 
 const { browser } = await launchChromium();
-// v6.1.8: `/` is a budgeted route. An LCP measured against the splash is a
-// number about the wrong page. See verify-lib.mjs's COLD BOOT block.
+// `/` is a budgeted route, and the table is about the page itself. Home WITH its
+// boot is measured by itself further down, and for that the plain factory stays.
+const newBareContext = browser.newContext.bind(browser);
 await coldBootOffBrowser(browser);
 
 /* Feature-detect once, before claiming anything. */
@@ -439,11 +441,12 @@ async function measure(route) {
     deviceScaleFactor: PHONE.deviceScaleFactor,
   });
   await ctx.addInitScript(PROBE);
+  if (folderAt(route)) await ctx.addInitScript(UNDRAWN);
   await mock(ctx);
   const page = await ctx.newPage();
   await throttle(ctx, page);
 
-  // `load`, never networkidle — the banned idiom (verify-future.mjs:34-40).
+  // `load`, never networkidle — the banned idiom (see the header of verify-future.mjs).
   // The tiered feed polls forever so networkidle would never settle.
   await page.goto(base + route, { waitUntil: 'load' });
   await page.waitForTimeout(3000);
@@ -451,9 +454,7 @@ async function measure(route) {
   // ORDER IS LOAD-BEARING. LCP keeps updating until the first user input, so
   // it must be read BEFORE any interaction. Interacting first truncates LCP
   // into a number that improves whenever the harness gets faster.
-  // v6.1.8 PRECONDITION. The splash IS a large paint: an LCP measured
-  // against it is an LCP for the wrong element and can pass a budget the
-  // real Home would miss.
+  // PRECONDITION. This row is Home without its boot.
   if (route === RT.HOME) await assertColdBootBypassed(page, R, route);
 
   const load = await page.evaluate(() => ({
@@ -667,7 +668,7 @@ for (const route of ROUTES) {
    * routes declined, so THREE interaction assertions were silently never made. */
   const missing = runs.find((r) => r.missing);
   if (missing) {
-    R.skip(`${route} · interaction`, `selector not found or not clickable: ${missing.missing}`);
+    R.ok(false, `${route} · the scripted interaction was made`, `selector not found or not clickable: ${missing.missing}`);
   } else if (INTERACTIONS[route]) {
     // A 0 ms worst-interaction derived from zero samples is exactly the vacuous
     // green makeReporter exists to prevent.
@@ -774,6 +775,82 @@ if (!MEASURE_ONLY && ASSERT && INTERACTION_BUDGET_MS > 0) {
         ? `every route with an interaction was declined (${declinedNames.join(', ')}), so every latency sample was measured on a runner this gate has already called unverifiable`
         : 'no route produced a measurable interaction sample');
   }
+}
+
+/* ── Home with its boot ──────────────────────────────────────────────────────
+ * The table opens Home without it. A first visit has it, and the page that lies
+ * under it keeps the same limits. Besides, while the storm is made no task may
+ * hold the page up for more than 50 ms, and its frames have to come fast enough
+ * to be seen as a movement. The device is the table's, once with its own screen
+ * and once with a desk's, which gets four times the grains.
+ *
+ * Read when the boot has ended by itself: a page that only comes into sight
+ * behind its boot has its largest paint some eight seconds late, and three
+ * seconds after `load` nothing of that would show. */
+const BOOT_TASK_MS = 50;
+const BOOT_FPS = 30;
+
+async function measureBoot(width, height, deviceScaleFactor) {
+  const ctx = await newBareContext({ viewport: { width, height }, deviceScaleFactor });
+  await ctx.addInitScript(PROBE);
+  // the time of each frame that the storm has drawn, and with how many grains and how sharp
+  await ctx.addInitScript(() => {
+    const at = (window.__FRAMES__ = []);
+    let n = -1;
+    const look = () => {
+      const s = window.__XMR_STAGE__;
+      if (s?.phase === 'boot' && s.frames !== n) { n = s.frames; at.push(performance.now()); [at.grains, at.sharp] = [s.grains || at.grains, s.sharp]; }
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  await serve(ctx, homeWorld(), MOCK_LATENCY_MS);
+  await patient(ctx);
+  const page = await ctx.newPage();
+  await throttle(ctx, page);
+  await page.goto(base + RT.HOME, { waitUntil: 'load' });
+  const ended = await page.waitForFunction(() => window.__XMR_STAGE__?.phase === 'rest', null, { timeout: 60_000 }).then(() => true).catch(() => false);
+  // what the landing brings into sight counts too, so it is drawn a few times more
+  if (ended) await page.waitForFunction((n) => window.__XMR_STAGE__.frames >= n, (await page.evaluate(() => window.__XMR_STAGE__.frames)) + 10, { timeout: 20_000 }).catch(() => {});
+  const got = await page.evaluate(() => ({ ...window.__V__, now: performance.now(), at: window.__FRAMES__, made: window.__XMR_STAGE__?.made, grains: window.__FRAMES__.grains, sharp: window.__FRAMES__.sharp }));
+  const cpuMs = await page.evaluate(CPU_PROBE);
+  await ctx.close();
+  if (!ended || !got.made || got.at.length < 2) return null;
+  const [from, to] = got.made;
+  return {
+    // a page of which nothing was painted yet has its largest paint still to come
+    lcp: got.lcp || got.now, lcpEl: got.lcpEl || 'none yet', cpuMs, made: to - from, grains: got.grains, sharp: got.sharp,
+    blockingMs: got.lt.filter(([start]) => start >= got.fcp).reduce((n, [, dur]) => n + Math.max(0, dur - 50), 0),
+    longest: Math.max(0, ...got.lt.filter(([start, dur]) => start < to && start + dur > from).map(([, dur]) => dur)),
+    fps: ((got.at.length - 1) * 1000) / (got.at.at(-1) - got.at[0]),
+  };
+}
+
+R.info('');
+R.info(`Home with its boot, until it has ended by itself · up to ${RUNS} run(s) at each width`);
+for (const [width, height, dpr] of [[PHONE.width, PHONE.height, PHONE.deviceScaleFactor], [1440, 900, 1]]) {
+  const runs = [], name = `${RT.HOME} with its boot at ${width}px`, b = BUDGETS[RT.HOME];
+  /* A run takes a quarter of a minute. Once most of the runs stand on the same side of every
+     limit the median does too, whatever a last one would say, so that one is not made. */
+  const within = { lcp: (x) => x <= b.lcpMs, blockingMs: (x) => x <= b.blockingMs, longest: (x) => x <= BOOT_TASK_MS, fps: (x) => x >= BOOT_FPS };
+  const decided = () => ASSERT && !MEASURE_ONLY && runs.every(Boolean) && Object.entries(within).every(([k, ok]) => [true, false].some((side) => runs.filter((r) => ok(r[k]) === side).length > RUNS / 2));
+  while (runs.length < RUNS && !decided()) runs.push(await measureBoot(width, height, dpr));
+  if (!R.ok(runs.every(Boolean), `${name} · it ran, and ended by itself, ${runs.length} times`)) continue;
+  const of = (k) => runs.map((r) => r[k]), all = (k, n = 0) => of(k).map((x) => x.toFixed(n)).join(', ');
+  const [lcp, blocking, longest, fps, cpu] = ['lcp', 'blockingMs', 'longest', 'fps', 'cpuMs'].map((k) => median(of(k)));
+  results[`${name}`] = { lcpMs: lcp, blockingMs: blocking, longestTaskWhileMadeMs: longest, fps, madeMs: median(of('made')), runs: runs.length };
+  R.info(`${name} · largest paint ${all('lcp')} ms (${runs[0].lcpEl}) · blocking ${all('blockingMs')} ms · made in ${all('made')} ms, longest task meanwhile ${all('longest')} ms`);
+  R.info(`  ${all('fps', 1)} frames a second, in the last with ${runs.map((r) => `${Math.round(r.grains / 1000)}k`).join(', ')} grains, and ${all('sharp', 2)} as sharp · cpu probe ${cpu.toFixed(0)} ms`);
+  if (MEASURE_ONLY || !ASSERT) continue;
+  const spread = Math.max(...of('lcp')) / Math.min(...of('lcp'));
+  if (spread > LCP_SPREAD_UNSTABLE || cpu > CPU_REF_MS * CPU_INCONCLUSIVE_RATIO) {
+    R.skip(`${name} · its four limits`, `NOT JUDGED — the machine moved between the runs (spread ${((spread - 1) * 100).toFixed(1)}%, cpu probe ${(cpu / CPU_REF_MS).toFixed(2)}x)`);
+    continue;
+  }
+  R.ok(within.lcp(lcp), `${name} · median LCP ${lcp.toFixed(0)}ms ≤ ${b.lcpMs}ms`);
+  R.ok(within.blockingMs(blocking), `${name} · median blocking ${blocking.toFixed(0)}ms ≤ ${b.blockingMs}ms`);
+  R.ok(within.longest(longest), `${name} · while the storm is made no task takes longer than ${BOOT_TASK_MS}ms (${longest.toFixed(0)}ms)`);
+  R.ok(within.fps(fps), `${name} · ${fps.toFixed(1)} frames a second ≥ ${BOOT_FPS}`);
 }
 
 if (inconclusive) {

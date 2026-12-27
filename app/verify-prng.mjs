@@ -215,9 +215,9 @@ r.group('5 · particle-field distribution contract (ArtBackground.tsx arithmetic
  *
  * The standing rule (CLAUDE.md) is "Math.random() only inside
  * app/src/protocols/" — sitewide. Enforcement was not: this section only
- * walked src/design/ (the directory prompt 04 was fixing) and
- * verify-memshell.mjs only walks src/mempool/. Everything else — src/pages,
- * src/routes, src/data, src/layout, src/mempool's siblings — was ungated, and
+ * walked src/design/ (the directory prompt 04 was fixing), and another gate
+ * src/mempool/. Everything else — src/pages, src/routes, src/data,
+ * src/layout, src/mempool's siblings — was ungated, and
  * an adversarial pass proved it live: Math.random() dropped into
  * src/routes/useUrlState.ts passed the entire verify:static chain green.
  *

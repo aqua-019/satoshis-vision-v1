@@ -4,11 +4,10 @@
 
 import * as React from "react";
 import { PageShell, PageHeader } from "@/layout/PageShell";
-import { Card, Crumbs, Stat } from "@/design/primitives";
+import { Card, Stat } from "@/design/primitives";
 import { ProtoStep } from "@/design/ProtoArtboard";
 import { useMoneroLive } from "@/data/DataContext";
 import { hasData } from "@/data/feed-status";
-import { R } from "../../scripts/routes.mjs";
 
 function Cmd({ id, cmd, copied, setCopied }: { id: string; cmd: string; copied: string | null; setCopied: (v: string | null) => void }) {
   const copy = () => {
@@ -23,7 +22,7 @@ function Cmd({ id, cmd, copied, setCopied }: { id: string; cmd: string; copied: 
       <code className="mono" style={{ color: "var(--c-50)", fontSize: "var(--fs-mono)" }}>
         $ <span style={{ color: "var(--ink-100)" }}>{cmd}</span>
       </code>
-      <button type="button" className="proto-btn" style={{ padding: "5px 10px", fontSize: "var(--fs-label)" }} onClick={copy}>
+      <button type="button" className="proto-btn" style={{ padding: "5px 10px", fontSize: "var(--fs-label)", flexShrink: 0 }} onClick={copy}>
         {copied === id ? "✓ COPIED" : "COPY"}
       </button>
     </div>
@@ -36,7 +35,6 @@ export function NodePage() {
 
   return (
     <PageShell width="standard">
-      <Crumbs path={R.OPERATE_NODE} />
       <PageHeader
         kicker="monerod · five paths · pick one"
         title='Run a <em style="color:var(--tk-accent);text-shadow:var(--glow-1);font-style:normal">node</em>. Sovereign in 12 minutes.'

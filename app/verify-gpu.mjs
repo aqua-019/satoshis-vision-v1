@@ -20,8 +20,8 @@
 //  1. COMMENTS ARE STRIPPED BEFORE MATCHING. This code legitimately NAMES the
 //     banned properties in its own prose — including every explanatory comment
 //     the D0673 conversion added, which say things like "scaleX, not width".
-//     verify-memshell.mjs strips for the same reason. A gate that trips on its
-//     own documentation gets weakened rather than fixed.
+//     A gate that trips on its own documentation gets weakened rather than
+//     fixed.
 //
 //  2. THE MATCH IS ON THE TRANSITIONED PROPERTY LIST, not on any occurrence of
 //     the word. `max-width`, `min-height`, `border-width`, `line-height`,

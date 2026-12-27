@@ -1,95 +1,154 @@
 /**
  * app/scripts/ci-shards.mjs — single source of truth for CI hardening shards (V7-00b).
  *
- * Balances all 50 browser hardening gates (45 from `verify:e2e` plus the 5
- * standalone gates `verify-fit`, `verify-mobile`, `verify-perf`,
- * `verify-tracking`, `verify-memstats`) across 5 parallel shards so each
- * shard finishes in ~7m50s–8m20s on ubuntu-24.04 (including ~73s setup),
- * cutting the hardening wall clock from ~35m2s (run 49558857800) to ~9–11m.
+ * Balances all 49 browser hardening gates (47 from `verify:e2e` plus the 2
+ * standalone gates `verify-mobile` and `verify-perf`) across 5 parallel shards,
+ * so that each one takes about the same time.
  *
  * Placement invariants (asserted by app/verify-shards.mjs):
- *   - Every gate in `verify:e2e` + the 5 standalone gates appears exactly once,
+ *   - Every gate in `verify:e2e` + the 2 standalone gates appears exactly once,
  *     with arguments intact (`node verify-redirects.mjs --live`).
  *   - `verify:static` runs once, in STATIC_SHARD (shard 1).
  *   - `verify-vitals.mjs` and `verify-perf.mjs` run together in VITALS_SHARD
  *     (shard 5), with `verify-vitals.mjs` last; only shard 5 uploads
  *     `vitals-measurements` from `app/.perf/`.
- *   - The heaviest gates (`memviews` 206s, `tracking` 186s, `memphone` 170s,
- *     `hydrate` 169s, `coldboot` 105s, `vitals` 101s, `mobile` 95s, `nav` 87s
- *     in run 49558857800) are spread across distinct shards.
+ *   - Five of the longest gates, one for each shard, are never together: `mm`,
+ *     `mm-insp`, `cls`, `hydrate`, `vitals`.
+ *
+ * The seconds below are of the gates alone, without the ~60 s of setup, in run
+ * 52136137619, with all pages of V7. One gate takes up to half as long again on one
+ * runner as on another. A shard of the pages may take 460 s, by what its gates say.
+ *
+ * The gates of the pages in folders (app/src/v7/<id>), and the Tree's, are in no list: any file app/verify-p-<name>.mjs
+ * runs in one more shard after these five, and in two or more when it takes longer than a shard may.
+ * Such a file says how long it runs in CI, in a line of its own: `// ci-seconds: 40`. With them run the
+ * calls of verify-stage.mjs: one for the engine, and one for each folder. And verify-p-sim.mjs is called once
+ * for each simulator and once for the frame, because two pictures that move at once are too much for a runner.
  */
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { FOLDERS, SIMULATORS } from './folders.mjs';
 
 export const STATIC_SHARD = 1;
 export const VITALS_SHARD = 5;
 
 export const CI_SHARDS = Object.freeze([
-  // Shard 1 (~393s gates + ~4s verify:static = ~397s; anchor: verify-memviews 206s)
+  // Shard 1 · ~460 s, and ~10 s of verify:static · verify-mm 159, verify-mobile 149
   Object.freeze([
     'node verify-coldboot-live.mjs',
     'node verify-palette.mjs',
     'node verify-charts.mjs',
-    'node verify-memviews.mjs',
-    'node verify-glide.mjs',
-    'node verify-fit.mjs',
-    'node verify-memstats.mjs',
-    'node verify-peers.mjs',
+    'node verify-mm.mjs',
     'node verify-superstress.mjs',
     'node verify-explorer.mjs',
     'node verify-mine.mjs',
-    'node verify-site.mjs',
+    'node verify-reduce.mjs',
     'node verify-terms.mjs',
-    'node verify-thesis.mjs',
+    'node verify-degraded.mjs',
+    'node verify-mobile.mjs',
   ]),
 
-  // Shard 2 (~401s gates; anchor: verify-tracking 186s)
+  // Shard 2 · ~495 s · verify-contrast 146, verify-tor 90, verify-mm-insp 88, verify-mm-list 83, verify-boot-picture 73
   Object.freeze([
-    'node verify-memdetail.mjs',
     'node verify-tor.mjs',
-    'node verify-future.mjs',
-    'node verify-protocol.mjs',
-    'node verify-releases-dom.mjs',
-    'node verify-legality.mjs',
-    'node verify-tracking.mjs',
+    'node verify-mm-list.mjs',
+    'node verify-mm-insp.mjs',
     'node verify-contrast.mjs',
-    'node verify-roles.mjs',
-    'node verify-nojs.mjs',
-    'node verify-redirects.mjs --live',
-    'node verify-allreal-dom.mjs',
+    'node verify-tiers-dom.mjs',
+    'node verify-boot-picture.mjs',
   ]),
 
-  // Shard 3 (~401s gates; anchors: verify-memphone 170s, verify-nav 87s)
+  // Shard 3 · ~405 s · verify-cls 150, verify-nav 109
   Object.freeze([
-    'node verify-memphone.mjs',
     'node verify-nav.mjs',
     'node verify-shell.mjs',
     'node verify-markets-dom.mjs',
-    'node verify-nodes-dom.mjs',
+    'node verify-peers.mjs',
+    'node verify-site.mjs',
     'node verify-ground.mjs',
     'node verify-motion.mjs',
-    'node verify-failure.mjs',
+    'node verify-roles.mjs',
+    'node verify-nojs.mjs',
+    'node verify-redirects.mjs --live',
+    'node verify-govern.mjs',
+    'node verify-csp-dom.mjs',
+    'node verify-cls.mjs',
   ]),
 
-  // Shard 4 (~416s gates; anchors: verify-hydrate 169s, verify-mobile 95s)
+  // Shard 4 · ~490 s · verify-hydrate 170, verify-mm-cells 114
   Object.freeze([
     'node verify-hydrate.mjs',
-    'node verify-mobile.mjs',
-    'node verify-degraded.mjs',
     'node verify-origins.mjs',
-    'node verify-csp-dom.mjs',
-    'node verify-discrete.mjs',
-    'node verify-govern.mjs',
-    'node verify-reduce.mjs',
-    'node verify-resilience-dom.mjs',
+    'node verify-mm-cells.mjs',
+    'node verify-mm-pics.mjs',
     'node verify-stream.mjs',
+    'node verify-releases-dom.mjs',
+    'node verify-resilience-dom.mjs',
+    'node verify-protocol.mjs',
+    'node verify-future.mjs',
+    'node verify-thesis.mjs',
   ]),
 
-  // Shard 5 (~409s gates; anchors: verify-coldboot 105s, verify-vitals 101s + verify-perf 44s; uploads .perf/)
+  // Shard 5 · ~510 s · verify-vitals 196, verify-legality 108; uploads .perf/
   Object.freeze([
     'node verify-coldboot.mjs',
-    'node verify-orb.mjs',
-    'node verify-tiers-dom.mjs',
-    'node verify-cls.mjs',
+    'node verify-landing.mjs',
+    'node verify-nodes-dom.mjs',
+    'node verify-legality.mjs',
+    'node verify-discrete.mjs',
+    'node verify-failure.mjs',
+    'node verify-allreal-dom.mjs',
     'node verify-perf.mjs',
     'node verify-vitals.mjs',
   ]),
 ]);
+
+export const SHARD_LIMIT_S = 460;
+const APP = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+
+/** What a gate says it takes, or 90 if it does not say. */
+export const secondsOf = (source, none = 90) => Number(/^\/\/ ci-seconds: (\d+)$/m.exec(source)?.[1] ?? none);
+
+/** The gate that is called by more than its name. */
+const SIM_GATE = 'verify-p-sim.mjs';
+
+/** The gates of pages in folders, by their names alone. */
+export const pageGates = (files, read) => files.filter((f) => /^verify-p-.+\.mjs$/.test(f) && f !== SIM_GATE).sort()
+  .map((f) => ({ cmd: `node ${f}`, s: secondsOf(read(f)) }));
+
+/** What verify-stage takes in CI, in seconds: for the engine with the probe, and for one folder. */
+const ENGINE_S = 150, FOLDER_S = 52;
+
+/** It looks at the engine and at every folder, each in a call of its own. */
+export const stageGates = (ids) => ['engine', ...ids].map((id) => ({ cmd: `node verify-stage.mjs ${id}`, s: id === 'engine' ? ENGINE_S : FOLDER_S }));
+
+/** Every simulator by itself, and what they share. What a call takes stands in the gate, or in the simulator's own check.mjs if it takes much longer. */
+export const simGates = (sims, read) => ['frame', ...sims].map((p) => ({ cmd: `node ${SIM_GATE} ${p}`, s: secondsOf(p === 'frame' ? '' : read(p), secondsOf(read())) }));
+
+/** As few shards as hold them, the longest gate first into the shard with the most room. One that is above the limit has a shard to itself. */
+export function pack(gates) {
+  const limit = Math.max(SHARD_LIMIT_S, ...gates.map((g) => g.s));
+  for (let n = 0; ; n++) {
+    const shards = Array.from({ length: n }, () => ({ s: 0, cmds: [] }));
+    for (const g of [...gates].sort((a, b) => b.s - a.s)) {
+      const to = shards.reduce((a, b) => (b.s < a.s ? b : a), { s: Infinity, cmds: [] });
+      to.s += g.s;
+      to.cmds.push(g.cmd);
+    }
+    if (shards.flatMap((b) => b.cmds).length === gates.length && shards.every((b) => b.s <= limit)) return shards;
+  }
+}
+
+const text = (f) => (existsSync(join(APP, f)) ? readFileSync(join(APP, f), 'utf8') : '');
+export const PAGE_SHARDS = pack([
+  ...pageGates(readdirSync(APP), text),
+  ...stageGates(FOLDERS.map((f) => f.id)),
+  ...simGates(SIMULATORS.map((s) => s.p), (p) => text(p ? `src/v7/sim/${p}/check.mjs` : SIM_GATE)),
+]);
+
+/** All that CI runs, one list for each runner. */
+export const SHARDS = [...CI_SHARDS, ...PAGE_SHARDS.map((b) => b.cmds)];
+
+// the job `plan` of ci.yml runs this file for the numbers of the shards
+if (process.argv[1] === fileURLToPath(import.meta.url)) console.log(`shards=${JSON.stringify(SHARDS.map((_, i) => i + 1))}`);

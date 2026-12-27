@@ -127,10 +127,7 @@ confirmation of the 06 handoff's figure under a harness two revisions newer.
 The same break under the *healthy* pass measured **0.1102**, i.e. the shift is
 worse when data actually arrives, and only that pass puts it above the Web
 Vitals 0.1 bound at all. Quote it as **~0.085** and cite this table rather than repeating
-a bare figure — `verify-cls.mjs` and `src/pages/MempoolPage.tsx` both now point
-here instead of carrying their own number. (`MempoolPage.tsx:210` previously
-said `~0.07`, which matches neither recorded run; it was either a third
-unrecorded measurement or a slip, and is corrected to ~0.085 with a pointer.)
+a bare figure — `verify-cls.mjs` points here instead of carrying its own number.
 
 Decisively, **both readings sit below the Web Vitals 0.1 "good" bound.** That
 is the empirical reason `verify-cls.mjs`'s ceilings are measured from this tree

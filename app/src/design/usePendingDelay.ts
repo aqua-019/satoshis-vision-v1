@@ -34,25 +34,21 @@
  *
  * ── WHERE IT IS ADOPTED, AND WHERE IT IS DELIBERATELY NOT ──────────────────
  *
- * ADOPTED (v6.1.3) — `src/mempool/tx-detail.tsx`, all three `loading` sites:
- * `LiveTxDetail`, `LiveBlockDetail`, and the ring-age decoy resolve. These are
- * the strongest candidates in the app: a tx already in the feed resolves from
- * memory, so the indicator rendered and unmounted inside one frame. In every
- * case the hook gates **the indicator only** — the txid, the block height and
- * the back button render immediately, because they are known before the lookup
- * starts and hiding them would replace a 90ms spinner with a 90ms hole.
+ * ADOPTED — the `refreshing` chips of `src/pages/NetworkPage.tsx`,
+ * `src/pages/network/NodePopulationPanel.tsx` and `src/pages/MarketsPage.tsx`:
+ * a refresh that is answered from a warm cache is over before a reader could
+ * have read that it was on its way. The hook gates **the indicator only** —
+ * what the panel holds already stays on screen throughout.
  *
- * NOT ADOPTED, on purpose — the CONNECTING pills at
- * `src/mempool/mempool-shared.tsx:51`, `src/layout/NavTop.tsx:86`,
- * `src/layout/Footer.tsx:15`, `src/pages/NetworkPage.tsx:152` and
- * `src/pages/HomePage.tsx:54`. They share one feed, so on a warm localStorage
+ * NOT ADOPTED, on purpose — the word CONNECTING in `src/layout/Footer.tsx` and
+ * `src/pages/NetworkPage.tsx:152`. They share one feed, so on a warm localStorage
  * cache they flash together — visually the most tempting target on the site.
  * But CONNECTING is a **first-load** state, not a per-operation one: a surface
  * showing it for two seconds during a cold node cascade is being honest, and
  * this hook exists for the warm path. Suppressing it would make a genuinely
  * slow boot look like a fast one. Left alone.
- *   src/layout/NavTop.tsx:86 · src/layout/Footer.tsx:15 ·
- *   src/pages/NetworkPage.tsx:152 · src/pages/HomePage.tsx:54 — the CONNECTING
+ *   src/layout/Footer.tsx ·
+ *   src/pages/NetworkPage.tsx:152 — the CONNECTING
  *     pills. These share one feed, so they flash TOGETHER on a warm
  *     localStorage cache (data/feedcache), which is the most visible instance
  *     of this defect on the site.

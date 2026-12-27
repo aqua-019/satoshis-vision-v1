@@ -1,730 +1,458 @@
-// verify-legality.mjs — v6.0.10 §3 · the legal page answers the question.
+// verify-legality.mjs · /monero/legality: thirty-one places, five things to do, eleven doors.
 //
-// Before this version the page rendered an 8-column grid at 390px: COUNTRY wrapped
-// one character per line, the header row bled off-screen, and China's ILLEGAL chip
-// was cut in half. The page's own thesis — "Monero itself has never been outlawed
-// in most countries" — was unverifiable because the layout prevented reading it.
+// Somebody may act on what stands beside their country, so this gate holds three things against each other:
+// what facts.ts says, what the page shows, and what the picture shows when somebody points at it. Every row and
+// every door has to name who says so and since when, and the page has to say on which day somebody looked.
 //
-// The assertions below are deliberately derivation-checking rather than
-// string-matching: the summary counts are recomputed from the rendered chips and
-// compared to the printed sentence, so the gate cannot be satisfied by a hardcoded
-// number that happens to be right today.
-
-// ── p3·18 · WIRED, and extended for the evidence layer ───────────────────────
+//   §1  the facts themselves, the globe that is drawn from them, and whose land lies under a city
+//   §2  the page without a script, at 390 and at 1,440 px
+//   §3  a place picked in the picture and in the list: both show the same row. The light of a mast comes before
+//       the land below it, and a city never gives the row of its neighbour
+//   §4  the five things to do: the sums are those of the list, and what changes is read out
+//   §5  the keyboard alone · §6 reduced motion, where the still answers like the globe · §7 touch alone, on a
+//       phone · §8 no feed has a say
 //
-// This file asserted real things and ran in NOTHING from v6.0.10 until p3·18 —
-// one of the census's seven orphans. It was GREEN on the untouched tree when
-// finally run (26 passed · 0 failed, exit 0), so nothing here needed fixing; it
-// needed wiring. It now runs at `verify:e2e` position 17, MID-CHAIN, beside the
-// other page gates and deliberately NOT at the tail: the tail carries the
-// inverted vitals-last invariant (#184 F4) and appending there deepens a known
-// defect.
-//
-// Sections added by p3·18:
-//   §A  instrument floors — the data.ts source parse everything below compares to
-//   §B  citations: every claim carries a source the reader can check
-//   §C  review dates: honest, derived, and NOT a mass-stamp
-//   §D  the non-hue status channel (word + shape), i.e. greyscale legibility
-//   §E  320px reflow (WCAG 2.2 AA 1.4.10)
-//
-// BLIND SPOTS (stated, not hidden):
-//   — Whether any citation URL RESOLVES. There is no egress: the agent gateway
-//     answers 403 to CONNECT for dfs.ny.gov, eur-lex.europa.eu and fincen.gov,
-//     measured rather than assumed. VALIDITY is operator-checkable and is
-//     listed as such in the PR body.
-//     §B asserts SCHEME (https, hard), HOST (a named external domain, not an
-//     in-app route), and — since p4·01 — the absence of a query string or
-//     fragment. It does NOT assert that a path is canonical rather than
-//     guessed, and that gap is measured rather than tolerated: Germany's
-//     `gesetze-im-internet.de/estg/` is one segment and canonical while the
-//     EU's ELI URI `/eli/reg/2023/1114/oj` is five and equally canonical, so
-//     no depth rule separates a canonical path from a guess. Path shape is an
-//     editorial judgement, recorded in data.ts's header, not an assertion.
-//     (This sentence read "§B asserts scheme and shape" and was carried as an
-//     open ledger item claiming the SCHEME was unchecked. Measured at
-//     `81fafca`, the scheme was and is checked — the exact mutation cited reds
-//     on "every linked source is https". The unchecked half was SHAPE.)
-//   — Whether any legal CLAIM is currently true. Nothing here can know that.
-//     §C makes the claims' AGE visible so a reader can discount them; it cannot
-//     make them fresh.
-//   — Whether `reviewed` matches git history. It does at the commit that set it,
-//     but the gate deliberately does NOT shell out to git: `ci.yml` uses
-//     actions/checkout@v4 with no `fetch-depth`, which defaults to depth 1, so a
-//     git-derived authority is unreadable in CI. (The same reason
-//     verify-releases.mjs uses a committed FILE as its authority.)
+// What it cannot know is whether a rule still holds, or whether a link still says what it said. It can only see to
+// it that the page says when somebody last looked. The gate of the page before this one is in the history of git;
+// what it tested and this one does not stands in section 7 of XMRIRISH-20261226-65.
 
-import { readFileSync } from 'node:fs';
-import { join, dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { launch, newThemedPage, makeReporter, BASE } from './verify-lib.mjs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { build } from 'esbuild';
+import { BASE, launchChromium, makeReporter } from './verify-lib.mjs';
 
-const R = makeReporter('verify-legality');
-const __dirname = dirname(fileURLToPath(import.meta.url));
-const { browser, engine } = await launch();
-console.log('engine:', engine);
+const R = makeReporter('verify-legality'), AT = `${BASE}/monero/legality`;
+const file = (p) => fileURLToPath(new URL(p, import.meta.url)), FOLDER = file('./src/v7/legality');
+const OUT = mkdtempSync(join(tmpdir(), 'legality-'));
+process.on('exit', () => rmSync(OUT, { recursive: true, force: true }));
+let loaded = 0;
+/** A module of the page, as it is or with something changed in it first. */
+const load = async (name, change = (s) => s) => {
+  const out = await build({ stdin: { contents: change(readFileSync(`${FOLDER}/${name}`, 'utf8')), loader: 'ts', resolveDir: FOLDER }, bundle: true, format: 'esm', write: false, alias: { '@': file('./src') } });
+  const at = join(OUT, `${loaded++}.mjs`);
+  writeFileSync(at, out.outputFiles[0].text);
+  return import(pathToFileURL(at).href);
+};
+const { ACTS, ANSWERS, AT_FIRST, CHECKED, DOORS, PLACES, STATUS, answer, sphere } = await load('facts.ts');
 
-const ROUTE = '/monero/legality';
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const range = (n) => [...Array(n).keys()];
+/** 26 December 2026, June 2026 or 2026. The gate writes a day in its own way, so that a mistake in the page's shows. */
+const day = (iso) => [iso.length > 7 && Number(iso.slice(8)), iso.length > 4 && new Intl.DateTimeFormat('en', { month: 'long', timeZone: 'UTC' }).format(new Date(iso)), iso.slice(0, 4)].filter(Boolean).join(' ');
+/** The names of those that are not as they should be. */
+const wrong = (list, name, ok) => list.filter((x, i) => !ok(x, i)).map(name).join(' · ');
+/** What the page has to show of a rule and of a row. */
+const rule = (r) => [r.what, r.url, r.day, day(r.day)];
+/** An answer as somebody sees it: its word, its shape and its colour. */
+const mark = (k) => [STATUS[k].word, `st s${k}`, STATUS[k].color];
+const row = (p) => ({ id: String(p.id), name: p.name, answers: ACTS.map((_, i) => mark(answer(p, i))), words: p.words, rules: p.rules.map(rule), checked: [p.checked, day(p.checked)] });
 
-/* ══ §A · instrument floors ═══════════════════════════════════════════════
-   §B and §C compare the RENDERED page against data.ts's SOURCE TEXT. A parse
-   that silently returns nothing makes every set-difference below VACUOUSLY
-   TRUE, so each parse is asserted non-empty BEFORE anything is compared to it
-   — verify-ia §7b/§7c and verify-superstress §0 open the same way. */
+/* ── §1 ────────────────────────────────────────────────────────────────── */
+R.group('§1 · the facts, and the globe that is drawn from them');
 
-/** Strip // and block comments WITHOUT touching string literals. This is
- *  verify-superstress's string-aware version verbatim, whose header records the
- *  measured defect that produced it (a naive stripper blanked the `//` inside a
- *  URL and the gate reported a mismatch against a page that was right).
- *
- *  ── AN EARLIER VERSION OF THIS COMMENT CLAIMED MORE THAN WAS TRUE, and a break
- *     test is what caught it. ────────────────────────────────────────────────
- *  It said the stripper was "load-bearing here, not defensive", because data.ts's
- *  docblock for `sources` contains the literal `[["…", null]]`. Measured: removing
- *  the `stripComments` call entirely leaves this gate at 63 passed · 0 failed. The
- *  docblocks cannot reach the parse at all — `parseMatrix` ANCHORS at
- *  `LEGALITY_MATRIX` and slices from there, so everything above it, including every
- *  type docblock, is structurally out of range. The claim was asserted from a
- *  plausible mechanism instead of measured, which is the family CLAUDE.md says has
- *  cost more near-misses here than the code has.
- *
- *  What the stripper actually protects is a comment INSIDE the array — a
- *  commented-out row would otherwise parse as a live one. That hazard is real and
- *  currently unrealised, so it cannot be proven by the production data. It is
- *  proven below by a FALSIFIABILITY PAIR over a fixture instead: the same input,
- *  stripped and unstripped, must disagree. A control that cannot fail is not a
- *  control, and the previous one could not. */
-function stripComments(src) {
-  let out = '', i = 0;
-  while (i < src.length) {
-    const c = src[i], two = src.slice(i, i + 2);
-    if (c === '"' || c === "'" || c === '`') {
-      out += c; i++;
-      while (i < src.length && src[i] !== c) {
-        if (src[i] === '\\') { out += src[i]; i++; if (i < src.length) { out += src[i]; i++; } continue; }
-        out += src[i]; i++;
+R.ok(PLACES.length === 31 && ACTS.length === 5 && new Set(PLACES.map((p) => p.id)).size === 31 && PLACES.every((p) => p.answers.length === 5 && [...p.answers].every((k) => ANSWERS.includes(k))),
+  '31 places answer to five things to do, which makes 155 answers, and each is one of the four');
+/** A year, a month or a day that the calendar has. */
+const inCalendar = (s) => /^\d{4}(-\d\d){0,2}$/.test(s) && !Number.isNaN(Date.parse(s)) && new Date(s).toISOString().startsWith(s);
+const goesOut = (s) => { try { const u = new URL(s); return u.protocol === 'https:' && u.hostname.includes('.'); } catch { return false; } };
+const facts = [...PLACES.flatMap((p) => (p.rules.length ? p.rules : [{}]).map((r) => [p.name, r])), ...DOORS.map((d) => [`the door ${d.who} ${d.day}`, d])];
+const loose = wrong(facts, ([who, f]) => `${who}: ${f.day} ${f.url}`, ([, f]) => f.url && f.day && goesOut(f.url) && inCalendar(f.day) && (f.what ?? '').length > 2);
+R.ok(!loose && DOORS.length === 11, `each of the ${facts.length - DOORS.length} rules of the 31 rows, and each of the 11 doors, has a link that leads out over https and a day that the calendar has`, loose || `${DOORS.length} doors`);
+const today = new Date(Date.now() + 864e5).toISOString().slice(0, 10), unseen = wrong(PLACES, (p) => `${p.name} ${p.checked}`, (p) => p.checked.length === 10 && inCalendar(p.checked) && p.checked < today);
+R.ok(!unseen, 'each row says on which day somebody read its sources, and no such day is still to come', unseen);
+const later = (await load('facts.ts', (s) => s.replace(/checked: "2026-12-26"/, 'checked: "2027-02-03"'))).CHECKED;
+R.ok(later === `between ${day(PLACES.map((p) => p.checked).sort()[0])} and 3 February 2027`, `a row that was read again on another day changes the sentence over the list, which says “${later}” then`);
+
+const { default: scene, whose } = await load('scene.ts'), globe = scene();
+{
+  const raw = JSON.parse(readFileSync(file('../docs/v7-mockups/pages/src/monero/globe.json'), 'utf8'));
+  const approved = Buffer.from(typeof raw === 'string' ? raw : Object.values(raw)[0], 'base64'), drawn = Buffer.alloc(approved.length);
+  for (const _ of globe.build({ pt: (x, y, z, c, size, kind, seed, whose, qx, qy) => { if (!kind) drawn[Math.round(((1 - qy) / 2) * drawn.length - 0.5)] = whose + 1; } }));
+  R.ok(drawn.equals(approved), `each of the ${approved.filter(Boolean).length.toLocaleString('en')} lights on land lies where the approved globe has it, and belongs to the same place`);
+}
+{
+  const dark = [];
+  for (const act of range(5)) for (const p of PLACES) {
+    const a = new Float32Array(64);
+    globe.state({ t: 0, moving: false }, a, { act, sel: p.id });
+    dark.push(...wrong(PLACES, (q) => `${q.name}, ${ACTS[act]}`, (q) => a[16 + q.id] === STATUS[answer(q, act)].n).split(' · ').filter(Boolean));
+    if (a[60] !== p.id) dark.push(`${p.name} is not the one that is lit up`);
+  }
+  R.ok(!dark.length, 'the globe gives each place the light of its answer, for all 155, and lights up the one that is picked', [...new Set(dark)].slice(0, 6).join(' · '));
+}
+
+/** Cities, how far east and north they lie, and in whose row somebody looks for them. '' is land without a row of its own, '~' the sea. */
+const CITIES = [
+  ['New York', -74, 40.7, 'United States'], ['Los Angeles', -118.2, 34.1, 'United States'], ['Vancouver', -123.1, 49.3, 'Canada'], ['Berlin', 13.4, 52.5, 'Germany'], ['London', -0.1, 51.5, 'United Kingdom'],
+  ['Zurich', 8.5, 47.4, 'Switzerland'], ['Paris', 2.35, 48.9, 'European Union'], ['Dublin', -6.3, 53.3, 'European Union'], ['Madrid', -3.7, 40.4, 'European Union'], ['Amsterdam', 4.9, 52.4, 'European Union'],
+  ['Brussels', 4.35, 50.85, 'European Union'], ['Rome', 12.5, 41.9, 'European Union'], ['Athens', 23.7, 38, 'European Union'], ['Warsaw', 21, 52.2, 'European Union'], ['Stockholm', 18.1, 59.3, 'European Union'],
+  ['Tokyo', 139.7, 35.7, 'Japan'], ['Seoul', 127, 37.6, 'South Korea'], ['Sydney', 151.2, -33.9, 'Australia'], ['Moscow', 37.6, 55.8, 'Russia'], ['Beijing', 116.4, 39.9, 'China'],
+  ['Dubai', 55.3, 25.2, 'Dubai'], ['Abu Dhabi', 54.4, 24.45, 'Abu Dhabi'], ['Delhi', 77.2, 28.6, 'India'], ['Singapore', 103.8, 1.35, 'Singapore'], ['Jakarta', 106.8, -6.2, 'Indonesia'],
+  ['Ankara', 32.9, 39.9, 'Turkey'], ['Brasília', -47.9, -15.8, 'Brazil'], ['Mexico City', -99.1, 19.4, 'Mexico'], ['Buenos Aires', -58.4, -34.6, 'Argentina'], ['Pretoria', 28.2, -25.75, 'South Africa'],
+  ['Manila', 121, 14.6, 'Philippines'], ['Bangkok', 100.5, 13.8, 'Thailand'], ['Astana', 71.4, 51.1, 'Kazakhstan'], ['Hong Kong', 114.2, 22.3, 'Hong Kong'], ['Taipei', 121.6, 25, 'Taiwan'],
+  ['Hanoi', 105.8, 21, 'Vietnam'], ['Abuja', 7.5, 9.1, 'Nigeria'], ['Kyiv', 30.5, 50.45, 'Ukraine'], ['Algiers', 3.1, 36.75, 'Algeria'],
+  ['Oslo', 10.75, 59.9, ''], ['Cairo', 31.2, 30, ''], ['Minsk', 27.6, 53.9, ''], ['Belgrade', 20.5, 44.8, ''], ['Riyadh', 46.7, 24.7, ''], ['Tunis', 10.2, 36.8, ''], ['Accra', -0.2, 5.6, ''], ['Nairobi', 36.8, -1.3, ''],
+  ['Tehran', 51.4, 35.7, ''], ['Lima', -77, -12, ''], ['Auckland', 174.8, -36.9, ''], ['the middle of the Atlantic', -30, 30, '~'], ['the middle of the Pacific', -150, 0, '~'],
+];
+{
+  const says = ([, lon, lat]) => { const id = whose(sphere(lon, lat)); return id === null ? '~' : id ? PLACES.find((p) => p.id === id).name : ''; };
+  const astray = wrong(CITIES, (c) => `${c[0]}: ${says(c) || 'nobody'}`, (c) => says(c) === c[3]);
+  // New York State is the one that the approved globe has no light for
+  R.ok(!astray && new Set(CITIES.map((c) => c[3])).size === 32, `of ${CITIES.length} cities each lies on the land of its own row, those of 9 other countries on nobody's, and the open sea is nobody's either`, astray);
+}
+
+/* ── the page ──────────────────────────────────────────────────────────── */
+
+/** All that the page says, as somebody reads it. */
+const READ = () => {
+  const text = (e) => e?.textContent.trim() ?? '', time = (e) => [e?.getAttribute('datetime'), text(e)];
+  const mark = (e) => { const i = e.querySelector('i.st'); return [text(e), i?.className, i?.style.getPropertyValue('--c')]; };
+  const rules = (e) => [...e.querySelectorAll('.src a')].map((a) => [text(a).replace(/\s↗$/, ''), a.getAttribute('href'), ...time(a.parentElement.querySelector('time'))]);
+  const card = document.querySelector('.lcard'), pick = card.querySelector('select');
+  return {
+    card: { id: card.dataset.row, name: text(pick.selectedOptions[0]), answers: [...card.querySelectorAll('li span:last-child')].map(mark), words: text(card.querySelector('p:not(.src)')), rules: rules(card), checked: time(card.querySelector('[data-checked] time')) },
+    marked: [...card.querySelectorAll('li')].findIndex((e) => e.matches('.on')),
+    pressed: [...document.querySelectorAll('.seg button')].map((e) => e.getAttribute('aria-pressed') === 'true'),
+    heads: ['.lcard li span:first-child', '.seg button', '.ltab thead th:not(:first-child, :last-child)'].map((all) => [...document.querySelectorAll(all)].map(text)),
+    sums: [...document.querySelectorAll('.lsum span')].map(text),
+    said: text(document.querySelector('[data-v7-page] [role="status"]')),
+    rows: [...document.querySelectorAll('.ltab tbody tr')].map((tr) => ({
+      id: tr.dataset.row, name: text(tr.querySelector('th')), answers: [...tr.querySelectorAll('td:not(:last-child)')].map(mark), words: tr.lastElementChild.firstChild.data, rules: rules(tr), checked: time(tr.querySelector('[data-checked] time')),
+    })),
+    on: [...document.querySelectorAll('.ltab tr.on')].map((tr) => tr.dataset.row + tr.querySelector('button').getAttribute('aria-pressed')),
+    key: [...document.querySelectorAll('.lkey li')].map((li) => [text(li.querySelector('b')), ...mark(li).slice(1), text(li.querySelector('p'))]),
+    doors: [...document.querySelectorAll('.ltl li')].map((li) => [...time(li.querySelector('time')), text(li.querySelector('b')), text(li.querySelector('p')), text(li.querySelector('a')).replace(/\s↗$/, ''), li.querySelector('a')?.getAttribute('href'), li.matches('.nx')]),
+    note: text(document.querySelector('.dock .note')),
+    names: [...document.querySelectorAll('.gtag')].map((e) => e.style.getPropertyValue('--c')),
+    over: text(document.querySelector('#l-places')?.parentElement),
+    all: document.querySelector('[data-v7-page]').innerText,
+  };
+};
+/** The names that lie over one another on the globe. */
+const CROWD = () => {
+  const names = [...document.querySelectorAll('.gtag:not([hidden])')].map((e) => [e.textContent, e.getBoundingClientRect()]).filter(([, r]) => r.width);
+  return names.flatMap(([a, r], i) => names.slice(i + 1).filter(([, q]) => Math.min(r.right, q.right) - Math.max(r.left, q.left) > 1 && Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top) > 1).map(([b]) => `${a} and ${b}`));
+};
+const read = (page) => page.evaluate(READ);
+const { browser } = await launchChromium({ gl: true });
+/** The page, and with `one` its scene draws a single picture and stands still, so that a point of it stays where it is. */
+const open = async (width, { one, ...how } = {}, answers = { status: 503, body: '' }) => {
+  const ctx = await browser.newContext({ viewport: { width, height: width < 700 ? 844 : 900 }, hasTouch: width < 700, isMobile: width < 700, ...how });
+  await ctx.route('**/api/**', (r) => r.fulfill(answers));
+  if (one) await ctx.addInitScript(() => { window.__still = { pr: 1 }; });
+  const page = await ctx.newPage();
+  page.asked = [];
+  page.on('request', (r) => { if (r.url().includes('/api/')) page.asked.push(r); });
+  await page.goto(AT, { waitUntil: 'load' });
+  return page;
+};
+/** The page is on its feet: it answers, and the scene is on the canvas. */
+const awake = (page) => page.waitForSelector('.live canvas.on', { timeout: 60000 });
+/** The same for a page whose picture stands still: its list can be used, and its still has come. */
+const up = (page) => page.waitForFunction(() => !document.querySelector('.lcard select').disabled && document.querySelector('.stage img')?.naturalWidth > 0);
+const place = (page, p) => page.locator('.lcard select').selectOption(String(p.id));
+/** The colours of the names on the globe, for one thing to do. */
+const tints = (act) => PLACES.map((p) => STATUS[answer(p, act)].color);
+const named = (n) => PLACES.find((p) => p.name === n);
+/** One row, in the card and in the list. */
+const shows = (now, p) => same(now.card, row(p)) && same(now.on, [`${p.id}true`]) && same(now.rows.find((r) => r.id === String(p.id)), row(p));
+
+/* ── §2 ────────────────────────────────────────────────────────────────── */
+R.group('§2 · without a script');
+
+for (const width of [390, 1440]) {
+  const page = await open(width, { javaScriptEnabled: false }), now = await read(page);
+  const off = wrong(PLACES, (p) => p.name, (p, i) => same(now.rows[i], row(p)));
+  R.ok(now.rows.length === 31 && !off, `at ${width} px the list has all 31 rows word for word, each with who says so, since when, and when somebody looked`, off || `${now.rows.length} rows`);
+  const shut = wrong(DOORS, (d) => `${d.who} ${d.day}`, (d, i) => same(now.doors[i], [d.day, day(d.day), d.who, d.what, d.by, d.url, d.day > PLACES[0].checked]));
+  R.ok(now.doors.length === 11 && !shut, `at ${width} px all eleven doors stand there with their day, what happened and who says so, and the one that is still open looks different`, shut || `${now.doors.length} doors`);
+  const advice = await page.evaluate(() => [...document.querySelectorAll('[data-v7-page] p')].filter((e) => /This is no legal advice/.test(e.textContent) && e.checkVisibility() && e.getBoundingClientRect().height > 10).length);
+  R.ok(advice === 2, `at ${width} px “This is no legal advice” can be seen in the card and over the list`, `${advice} times`);
+  if (width === 1440) {
+    // a source that says nothing is not one that allows, so the word stands nowhere in what the page says
+    const claims = [...now.all.replaceAll('This is no legal advice', '').matchAll(/.{0,50}(\b(il)?legal|lawful).{0,50}/gi)].map((m) => m[0]);
+    R.ok(!claims.length && now.all.length > 5000, 'beside “This is no legal advice” the word “legal” stands nowhere on the page', claims.join(' · '));
+    R.ok(now.heads.every((h) => same(h, ACTS)), 'the five things to do stand in one order: in the card, on the buttons and over the columns of the list', JSON.stringify(now.heads));
+    R.ok(same(now.key, ['L', 'R', 'X', 'U'].map((k) => [...mark(k), STATUS[k].means])), 'the key shows the mark of each of the four answers, with its word and what it means', JSON.stringify(now.key));
+    // the picture stands still here and nothing answers, so nobody may be told otherwise, or left with one country's answers under another's name
+    const idle = { list: await page.locator('.lcard select').isDisabled(), note: now.note, over: now.over };
+    R.ok(idle.list && now.note && !/\bmov|\bturn|\bpick/i.test(now.note + now.over), 'the list in the card can’t be changed, and no sentence speaks of something that moves or answers', JSON.stringify(idle));
+    const crowd = await page.evaluate(CROWD), named = await page.locator('.gtag:not([hidden])').count();
+    R.ok(named > 3 && !crowd.length, `the ${named} names on the still lie clear of one another`, crowd.join(' · '));
+    const leaks = await page.evaluate(() => [...document.querySelectorAll('[data-v7-page] a')].filter((a) => a.target !== '_blank' || !/noopener/.test(a.rel) || !/noreferrer/.test(a.rel)).map((a) => a.href));
+    R.ok(!leaks.length, 'no link tells the other side where its visitor came from', leaks.join(' · '));
+    // told apart without colour: a word of its own, and a shape of its own
+    const marks = await page.evaluate(() => [...document.querySelectorAll('.lkey li')].map((li) => {
+      const i = li.querySelector('i'), s = getComputedStyle(i);
+      return [li.querySelector('b').textContent, i.className, [s.backgroundImage !== 'none' && 'half', s.backgroundColor !== 'rgba(0, 0, 0, 0)' && 'full', s.boxShadow.includes('inset') && 'ring', getComputedStyle(i, '::before').content !== 'none' && 'cross'].filter(Boolean).join('+')];
+    }));
+    R.ok([0, 1, 2].every((k) => new Set(marks.map((m) => m[k])).size === 4), 'the four answers have a word and a shape each, so that nobody has to see the colour', JSON.stringify(marks));
+  }
+  await page.context().close();
+}
+
+/* ── §3 ────────────────────────────────────────────────────────────────── */
+R.group('§3 · in the picture and in the list');
+
+const far = (a, b) => { const A = sphere(a.lon, a.lat), B = sphere(b.lon, b.lat); return 1 - A[0] * B[0] - A[1] * B[1] - A[2] * B[2]; };
+const nearest = (p, of) => of.filter((q) => q !== p).reduce((a, b) => (far(p, a) <= far(p, b) ? a : b));
+/** Where the top of a place's mast is, as soon as its name stands there and nothing lies over it. */
+const SPOT = (id) => {
+  const tag = document.querySelector(`.gtag[data-place="${id}"]`), m = new DOMMatrix(tag.style.transform), o = document.querySelector('.live').getBoundingClientRect();
+  const x = m.e - 7 + o.left, y = m.f + o.top;
+  return tag.style.opacity > 0.8 && document.elementFromPoint(x, y)?.closest('.live, .gtag') ? [x, y] : null;
+};
+const spot = (page, p) => page.waitForFunction(SPOT, p.id, { timeout: 20000 }).then((h) => h.jsonValue());
+/** Each place in turn, as somebody finds it with a mouse. The globe is sent to one close by. When it has come to rest, the
+    mouse goes to the end of the light on its mast, or if somebody's name lies there, to its own. There it presses, and once
+    more if the globe has moved on meanwhile. On the way no two names may lie over one another, in any picture that is drawn. */
+const TOUR = async (way, READ, CROWD) => {
+  const frame = () => new Promise(requestAnimationFrame), soon = () => new Promise((done) => { const c = new MessageChannel(); c.port1.onmessage = done; c.port2.postMessage(0); }), out = [];
+  const mouse = (type, [x, y]) => document.elementFromPoint(x, y)?.closest('.live, .gtag')?.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerType: 'mouse', clientX: x, clientY: y }));
+  const hot = () => document.querySelector('[data-hot]')?.dataset.hot, on = () => document.querySelector('.lcard').dataset.row;
+  const tag = (n) => document.querySelector(`.gtag[data-place="${n}"]`), top = (n) => { const m = new DOMMatrix(tag(n).style.transform), o = document.querySelector('.live').getBoundingClientRect(); return [m.e - 7 + o.left, m.f + o.top]; };
+  for (const [id, from] of way) {
+    const crowd = new Set();
+    let was = [0, 0], found = false;
+    for (const end = performance.now() + 15000; !found && performance.now() < end;) {
+      if (on() !== String(from)) document.querySelector(`.ltab tr[data-row="${from}"] button`).click();
+      await frame();
+      CROWD().forEach((c) => crowd.add(c));
+      const now = top(from), rests = tag(from).style.opacity > 0.95 && Math.hypot(now[0] - was[0], now[1] - was[1]) < 3;
+      was = now;
+      if (!rests) continue;
+      const [x, y] = top(id);
+      for (const p of [[x, y], [x + 20, y]]) {
+        if (!mouse('pointermove', p)) continue;
+        await soon();
+        if (hot() !== String(id)) continue;
+        mouse('click', p);
+        await soon();
+        found = on() === String(id);
+        break;
       }
-      if (i < src.length) { out += src[i]; i++; }
-    } else if (two === '//') { while (i < src.length && src[i] !== '\n') { out += ' '; i++; } }
-    else if (two === '/*') {
-      while (i < src.length && src.slice(i, i + 2) !== '*/') { out += src[i] === '\n' ? '\n' : ' '; i++; }
-      out += '  '; i += 2;
-    } else { out += c; i++; }
+    }
+    const now = READ();
+    out.push({ card: now.card, on: now.on, said: now.said, rows: now.rows.filter((r) => r.id === String(id)), crowd: [...crowd] });
   }
   return out;
-}
-
-/** The balanced `[ … ]` beginning at `openIdx`, string-aware.
- *  A non-greedy `\[([\s\S]*?)\]` CANNOT read `sources`, because the first `]`
- *  it meets closes the first INNER pair — it would return one citation and drop
- *  the rest, silently, and the count comparison would red against correct data. */
-function balancedArray(s, openIdx) {
-  let depth = 0;
-  for (let i = openIdx; i < s.length; i++) {
-    const ch = s[i];
-    if (ch === '"') { i++; while (i < s.length && s[i] !== '"') { if (s[i] === '\\') i++; i++; } continue; }
-    if (ch === '[') depth++;
-    else if (ch === ']') { depth--; if (depth === 0) return s.slice(openIdx, i + 1); }
-  }
-  return null;
-}
-
-const dataSrc = stripComments(readFileSync(join(__dirname, 'src', 'pages', 'monero', 'legality', 'data.ts'), 'utf8'));
-
-/** country → { reviewed, sources: [[label, href|null], …] }, parsed from source.
- *  Rows are delimited by their own `n:` fields rather than by brace matching:
- *  a note is prose and may contain any punctuation, so a brace scan over prose
- *  is a bet, while `n:` is a field this file's own convention keeps
- *  plainly-double-quoted (the `mempool-meta.ts` idiom, six gates deep). */
-function parseMatrix(src) {
-  const start = src.indexOf('LEGALITY_MATRIX');
-  const body = start < 0 ? '' : src.slice(start);
-  const names = [...body.matchAll(/\bn:\s*"((?:[^"\\]|\\.)*)"/g)];
-  const out = new Map();
-  for (let i = 0; i < names.length; i++) {
-    const from = names[i].index;
-    const to = i + 1 < names.length ? names[i + 1].index : body.length;
-    const seg = body.slice(from, to);
-    const country = names[i][1].replace(/\\(.)/g, '$1');
-    const reviewed = (seg.match(/\breviewed:\s*"([^"]*)"/) || [])[1] ?? null;
-    // The five activity statuses, so §D can DERIVE how many distinct status
-    // words the matrix should render instead of hardcoding 4. If a future data
-    // set happens to use only three, the assertion follows the data.
-    const statuses = [...seg.matchAll(/\b(?:hold|cex|p2p|mine|pay):\s*"([a-z]+)"/g)].map((m) => m[1]);
-    const sIdx = seg.search(/\bsources:\s*\[/);
-    let sources = null;
-    if (sIdx >= 0) {
-      const arr = balancedArray(seg, seg.indexOf('[', sIdx));
-      if (arr) {
-        sources = [...arr.matchAll(/\[\s*"((?:[^"\\]|\\.)*)"\s*,\s*(?:"((?:[^"\\]|\\.)*)"|null)\s*\]/g)]
-          .map((m) => [m[1].replace(/\\(.)/g, '$1'), m[2] === undefined ? null : m[2]]);
-      }
-    }
-    out.set(country, { reviewed, sources, statuses });
+};
+/** The camera of the still, and how the globe is turned in it. */
+const STILL = JSON.parse(readFileSync(`${FOLDER}/stills/index.ts`, 'utf8').match(/addStills\((.*)\);/s)[1].replace(/"src":\w+/g, '"src":0')).legality;
+/** Where points over the globe are on the screen, in the one picture that stands there: drawn for a test, or the still, which
+    is cut so that it fills the stage. Each has its way out from the middle of the globe, and how far from there it is. */
+const where = (page, points) => page.evaluate(([points, still]) => {
+  const box = document.querySelector('.live').getBoundingClientRect(), pose = window.__stills?.legality ?? still[document.querySelector('.live img').currentSrc.includes('-tall') ? 'tall' : 'wide'];
+  const { M, places: { x, y, z }, w, h } = pose, fit = Math.max(box.width / w, box.height / h) / 2;
+  return points.map(([n, r]) => {
+    const v = [0, 1, 2].map((k) => r * (n[0] * x[k] + n[1] * y[k] + n[2] * z[k])), [X, Y, , W] = [0, 1, 2, 3].map((k) => M[k] * v[0] + M[k + 4] * v[1] + M[k + 8] * v[2] + M[k + 12]);
+    return { x: box.left + box.width / 2 + (X / W) * w * fit, y: box.top + box.height / 2 - (Y / W) * h * fit, front: v[2] > 0.4 * r };
+  });
+}, [points, STILL]);
+/** How far over the globe the light of a mast goes, for each answer: the lengths in the shader of scene.ts. */
+const LONG = { L: 64, R: 34, U: 16, X: 9 };
+/** Every city, and the middle and nearly the end of the light on every mast, are pressed, those that are well in front. Before
+    each of them a place at the back of the globe is picked, so that either the right row shows or still that one. A name that
+    lies over such a point is what is pressed there. A city that lies under a light, and a light that crosses another, is left out. */
+const presses = async (page, press) => {
+  const back = named('Argentina'), out = { cities: [[], []], lights: [[], []] };
+  const ends = await where(page, PLACES.flatMap((p) => [302, 302 + LONG[answer(p, AT_FIRST.act)]].map((r) => [sphere(p.lon, p.lat), r]))), masts = PLACES.map((p, i) => ({ of: p.name, a: ends[2 * i], b: ends[2 * i + 1] })).filter((m) => m.a.front);
+  const off = (q, { a, b }) => { const [dx, dy] = [b.x - a.x, b.y - a.y], f = Math.min(1, Math.max(0, ((q.x - a.x) * dx + (q.y - a.y) * dy) / (dx * dx + dy * dy))); return Math.hypot(q.x - a.x - f * dx, q.y - a.y - f * dy); };
+  const cities = (await where(page, CITIES.map(([, lon, lat]) => [sphere(lon, lat), 300]))).map((q, i) => ({ ...q, kind: 'cities', name: CITIES[i][0], of: CITIES[i][3] })).filter((q) => q.front && masts.every((m) => off(q, m) > 6));
+  const lights = masts.flatMap((m) => [[0.5, 'middle'], [0.9, 'end']].map(([f, part]) => ({ x: m.a.x + f * (m.b.x - m.a.x), y: m.a.y + f * (m.b.y - m.a.y), kind: 'lights', name: `${m.of}, ${part}`, of: m.of }))).filter((q) => masts.every((m) => m.of === q.of || off(q, m) > 6));
+  for (const q of [...cities, ...lights]) {
+    await place(page, back);
+    await page.evaluate(() => scrollTo(0, 0));
+    const over = await page.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y); return e?.closest('.gtag')?.textContent ?? (e?.closest('.live') ? '' : null); }, [q.x, q.y]);
+    if (over === null) continue;
+    await press(q.x, q.y);
+    const now = await read(page);
+    out[q.kind][0].push(q.name);
+    if (!shows(now, named(over || q.of) ?? back)) out[q.kind][1].push(`${q.name}: ${now.card.name}`);
   }
   return out;
-}
-
-const SRC_ROWS = parseMatrix(dataSrc);
-
-R.group('§A · instrument floors — the source parse §B/§C compare against');
-R.ok(SRC_ROWS.size === 21,
-  `data.ts parses to 21 jurisdictions (got ${SRC_ROWS.size})`,
-  [...SRC_ROWS.keys()].join(', '));
-const noSources = [...SRC_ROWS].filter(([, v]) => !v.sources || v.sources.length === 0).map(([k]) => k);
-R.ok(SRC_ROWS.size > 0 && noSources.length === 0,
-  'every parsed row carries at least one source — the parse is not returning empties',
-  noSources.join(', '));
-const noReviewed = [...SRC_ROWS].filter(([, v]) => !v.reviewed).map(([k]) => k);
-R.ok(SRC_ROWS.size > 0 && noReviewed.length === 0,
-  'every parsed row carries a reviewed date',
-  noReviewed.join(', '));
-// ── the instrument's OWN falsifiability pair ─────────────────────────────────
-// Offline, over a fixture, because the hazard the stripper guards against is not
-// present in the production data and so cannot be demonstrated from it. Both
-// polarities run on every invocation: there is nothing to remember to revert, and
-// neither half can pass for a reason unrelated to its claim.
+};
+/** The first press on a still: only then the page fetches whose land is whose, and gives its answer when that is there. */
+const firstPress = async (what, page, press) => {
+  await page.evaluate(() => scrollTo(0, 0));
+  const [algiers] = await where(page, [[sphere(3.1, 36.75), 300]]), asked = [];
+  page.on('request', (r) => { if (r.url().includes('legality-scene-')) asked.push(r.url()); });
+  await press(algiers.x, algiers.y);
+  const there = await page.waitForFunction((id) => document.querySelector('.lcard').dataset.row === id, String(named('Algeria').id), { timeout: 15000 }).then(() => true, () => false);
+  R.ok(there && asked.length === 1, `${what} on land in the still is answered the first time, once the page has fetched whose land it is`, `${asked.length} fetched, ${there ? 'answered' : 'no answer'}`);
+};
+/** What those presses showed, in two lines of the report. */
+const tell = (what, { cities: [met, off], lights: [lit, past] }) => {
+  R.ok(met.length > 18 && !off.length, `${what} on each of ${met.length} cities picks the row of its own country, and nothing where that has none`, off.join(' · ') || met.join(' · '));
+  R.ok(lit.length > 18 && !past.length, `${what} on the light of a mast picks its place and not the land below: ${lit.length} points, in the middle and near the end`, past.join(' · ') || lit.join(' · '));
+};
+const EU = PLACES.find((p) => p.id === AT_FIRST.sel), TURKEY = named('Turkey');
+/** From one to the next that is nearest, so that the globe never has to turn far. */
+const tour = [EU];
+while (tour.length < 31) tour.push(nearest(tour[tour.length - 1], PLACES.filter((p) => !tour.includes(p))));
+/** From where each is looked for: from the one before it, or if that is too far away, from its nearest neighbour. */
+const way = tour.map((p, i) => [p.id, (i && far(p, tour[i - 1]) < 0.3 ? tour[i - 1] : nearest(p, PLACES)).id]);
 {
-  const FIXTURE = `export const LEGALITY_MATRIX: MatrixRow[] = [
-  { c: "A", n: "Realland", hold: "legal", cex: "legal", p2p: "legal", mine: "legal", pay: "legal",
-    note: "A live row. See https://example.org/a//b for the // hazard.",
-    reviewed: "2026-01-01",
-    sources: [["Real", "https://example.org/"]] },
-  // { c: "B", n: "Commentland", hold: "legal", cex: "legal", p2p: "legal", mine: "legal", pay: "legal",
-  //   note: "A commented-out row.",
-  //   reviewed: "2026-01-02",
-  //   sources: [["Ghost", null]] },
-];`;
-  const stripped = parseMatrix(stripComments(FIXTURE));
-  const raw = parseMatrix(FIXTURE);
-  R.ok(stripped.size === 1 && stripped.has('Realland') && !stripped.has('Commentland'),
-    `stripped: a commented-out row is NOT parsed (${[...stripped.keys()].join(', ') || 'none'})`);
-  // The half that makes the half above non-vacuous: unstripped, the ghost DOES
-  // appear. If this ever stops being true the pair has lost its subject and the
-  // assertion above is passing for some other reason.
-  R.ok(raw.has('Commentland'),
-    `unstripped: the same input DOES yield the ghost row — the pair disagrees, so the stripper is doing work (${[...raw.keys()].join(', ')})`);
-  // And the defect that produced the string-aware version: a `//` inside a string
-  // literal must survive, or a note carrying a URL is truncated mid-parse.
-  R.ok((stripped.get('Realland')?.sources?.[0]?.[1] ?? '') === 'https://example.org/',
-    'a `//` inside a string literal survives the stripper — an href is not truncated');
-  // The pair above proves the FUNCTION works; it says nothing about whether the
-  // call site uses it. This closes that gap directly, and it is what reds if
-  // someone drops the `stripComments(...)` wrapper from `dataSrc`.
-  R.ok(!dataSrc.includes('/**') && readFileSync(join(__dirname, 'src', 'pages', 'monero', 'legality', 'data.ts'), 'utf8').includes('/**'),
-    'the source THIS GATE parses has actually been stripped (the raw file has docblocks; dataSrc has none)');
-}
-
-// ── 390px · one card per country, zero taps to an answer ─────────────────────
-{
-  R.group('── 390px · card presentation ───────────────────────────────');
-  const page = await newThemedPage(browser, { width: 390, height: 844 }, 'indigo');
-  await page.goto(BASE + ROUTE, { waitUntil: 'networkidle' });
-  await page.waitForSelector('.lg-row', { timeout: 10_000 });
-
-  const m = await page.evaluate(() => {
-    const rows = [...document.querySelectorAll('.lg-row')];
-    const cs = (el) => getComputedStyle(el);
-    return {
-      rowCount: rows.length,
-      actsDisplay: rows[0] ? cs(rows[0].querySelector('.lg-acts')).display : null,
-      headDisplay: document.querySelector('.lg-head') ? cs(document.querySelector('.lg-head')).display : 'absent',
-      docW: document.documentElement.scrollWidth,
-      winW: window.innerWidth,
-      // every headline chip must be visible and inside the viewport
-      headlines: rows.map((r) => {
-        const h = r.querySelector('.lg-headline');
-        if (!h) return null;
-        const b = h.getBoundingClientRect();
-        return { text: h.textContent.trim(), w: b.width, right: b.right };
-      }),
-      // the one-character-per-line signature: a box narrower than ~2.2 chars
-      // of its own font-size, with a height several lines tall.
-      vertical: rows.filter((r) => {
-        const n = r.querySelector('.lg-name');
-        if (!n) return false;
-        const b = n.getBoundingClientRect();
-        const fs = parseFloat(cs(n).fontSize);
-        return b.width < fs * 2.2 && b.height > fs * 2.5;
-      }).map((r) => r.querySelector('.lg-name').textContent.trim()),
-      chipFonts: [...document.querySelectorAll('.lg-headline *')]
-        .map((e) => parseFloat(cs(e).fontSize)).filter((n) => n > 0),
-    };
-  });
-
-  R.ok(m.rowCount === 21, `21 jurisdictions rendered (got ${m.rowCount})`);
-  R.ok(m.actsDisplay === 'none', `the 5-activity grid is hidden on mobile (display: ${m.actsDisplay})`);
-  R.ok(m.headDisplay === 'none' || m.headDisplay === 'absent',
-    `the matrix header row is hidden on mobile (display: ${m.headDisplay})`);
-  R.ok(m.docW - m.winW <= 2, `no horizontal scroll (doc ${m.docW} vs win ${m.winW})`);
-  R.ok(m.vertical.length === 0, 'no country name renders one character per line',
-    m.vertical.join(', '));
-
-  const missing = m.headlines.filter((h) => !h || h.w <= 0 || !h.text);
-  R.ok(missing.length === 0, 'every card shows a headline status with ZERO taps');
-  const clipped = (m.headlines.filter(Boolean)).filter((h) => h.right > m.winW + 0.5);
-  R.ok(clipped.length === 0, 'no headline chip is clipped at the right edge',
-    clipped.map((h) => h.text).join(', '));
-
-  const tooSmall = m.chipFonts.filter((f) => f < 12);
-  R.ok(tooSmall.length === 0, `every chip renders at ≥12px on mobile`,
-    tooSmall.join(', '));
-
-  // tap-to-expand → five stacked label→chip rows, flex, never a grid
-  await page.click('.lg-row');
-  const exp = await page.evaluate(() => {
-    const btn = document.querySelector('.lg-row');
-    const stack = document.querySelector('.lg-acts-stack');
-    return {
-      expanded: btn.getAttribute('aria-expanded'),
-      controls: btn.getAttribute('aria-controls'),
-      panelId: document.querySelector('.lg-panel')?.id ?? null,
-      stackDisplay: stack ? getComputedStyle(stack).display : null,
-      actRows: document.querySelectorAll('.lg-act-row').length,
-    };
-  });
-  R.ok(exp.expanded === 'true', 'tapping a card sets aria-expanded="true"');
-  R.ok(exp.controls && exp.controls === exp.panelId, 'aria-controls points at the rendered panel');
-  R.ok(exp.stackDisplay === 'flex', `the breakdown is a flex column, never a grid (got ${exp.stackDisplay})`);
-  R.ok(exp.actRows === 5, `five activity rows (Hold/CEX/P2P/Mine/Pay) — got ${exp.actRows}`);
-
+  const page = await open(1440);
+  await awake(page);
+  const first = await read(page);
+  R.ok(shows(first, EU) && first.pressed[AT_FIRST.act] && first.marked === AT_FIRST.act, `it opens with ${EU.name} and “${ACTS[AT_FIRST.act]}”`);
+  // a real mouse on a name, which is what most people will try
+  const [x, y] = await spot(page, TURKEY);
+  await page.mouse.click(x + 32, y);
+  R.ok(shows(await read(page), TURKEY), 'a click on a name picks its place');
+  const seen = await page.evaluate(`(${TOUR})(${JSON.stringify(way)}, ${READ}, ${CROWD})`);
+  const lost = wrong(tour, (p) => p.name, (p, i) => shows(seen[i], p));
+  R.ok(seen.length === 31 && !lost, 'each of the 31 places can be picked in the picture, at the light of its mast or by its name, and the card and the list show the same row', lost);
+  const mute = wrong(tour, (p) => p.name, (p, i) => [p.name, p.words, ...ACTS.map((a, k) => `${a}: ${STATUS[answer(p, k)].word}`)].every((s) => seen[i].said.includes(s)));
+  R.ok(!mute, 'and each time the place, its five answers and its words are read out', mute);
+  const crowd = [...new Set(seen.flatMap((s) => s.crowd))];
+  R.ok(!crowd.length, 'on the whole way no name lay over another', crowd.slice(0, 6).join(' · '));
+  const after = await read(page);
+  R.ok(/\bmoving\b/.test(after.note) && /the globe turns to it/.test(after.over), 'and the page says that its lights move and its globe turns', `${after.note} · ${after.over}`);
   await page.context().close();
 }
-
-// ── 1440px · the matrix survives, and its header lines up ────────────────────
 {
-  R.group('── 1440px · matrix presentation ────────────────────────────');
-  const page = await newThemedPage(browser, { width: 1440, height: 900 }, 'indigo');
-  await page.goto(BASE + ROUTE, { waitUntil: 'networkidle' });
-  await page.waitForSelector('.lg-row', { timeout: 10_000 });
-
-  const m = await page.evaluate(() => {
-    const row = document.querySelector('.lg-row');
-    const head = document.querySelector('.lg-head');
-    const cs = (el) => getComputedStyle(el);
-    const cols = (el) => [...el.children].map((c) => +c.getBoundingClientRect().left.toFixed(1));
-    return {
-      actsDisplay: cs(row.querySelector('.lg-acts')).display,
-      headlineDisplay: cs(row.querySelector('.lg-headline')).display,
-      headCols: head ? cols(head) : null,
-      // .lg-acts is display:contents, so the chips ARE the row's grid items —
-      // flatten one level to compare like with like. display:none children
-      // (.lg-headline, .lg-pop) are not grid items at all and report left: 0,
-      // so they must be dropped or every subsequent column reads as misaligned.
-      rowCols: [...row.children]
-        .flatMap((c) => (c.classList.contains('lg-acts') ? [...c.children] : [c]))
-        .filter((c) => cs(c).display !== 'none')
-        .map((c) => +c.getBoundingClientRect().left.toFixed(1)),
-      cellWidths: [...row.querySelector('.lg-acts').children].map((c) => c.getBoundingClientRect().width),
-    };
-  });
-
-  R.ok(m.actsDisplay === 'contents',
-    `the 5 chips are promoted to grid items on desktop (display: ${m.actsDisplay})`);
-  R.ok(m.headlineDisplay === 'none', 'the mobile headline chip is hidden on desktop');
-
-  // This is the assertion that would have caught the original bug: the header
-  // duplicated the grid definition inline and added minWidth:720, so it silently
-  // desynced from the body rows.
-  if (m.headCols && m.rowCols) {
-    const n = Math.min(m.headCols.length, m.rowCols.length);
-    const off = [];
-    for (let i = 0; i < n; i++) {
-      if (Math.abs(m.headCols[i] - m.rowCols[i]) > 1) off.push(`col ${i}: ${m.headCols[i]} vs ${m.rowCols[i]}`);
-    }
-    R.ok(m.headCols.length === m.rowCols.length && off.length === 0,
-      `header columns align with body columns (${n} columns)`, off.join('; '));
-  } else {
-    R.ok(false, 'header row and body row both present');
+  const page = await open(1440, { one: true });
+  await awake(page);
+  tell('a click', await presses(page, (x, y) => page.mouse.click(x, y)));
+  const names = await page.evaluate(() => [...document.querySelectorAll('.gtag:not([hidden])')].map((e) => { const r = e.getBoundingClientRect(); return [e.textContent, r.right - 3, r.top + r.height / 2]; })), past = [];
+  for (const [name, x, y] of names) {
+    await place(page, named('Argentina'));
+    await page.mouse.click(x, y);
+    if (!shows(await read(page), named(name))) past.push(name);
   }
-
-  const narrow = m.cellWidths.filter((w) => w < 88);
-  R.ok(narrow.length === 0, 'every status cell is ≥88px wide (the open v4 item)',
-    narrow.map((w) => w.toFixed(0)).join(', '));
-
+  R.ok(names.length > 3 && !past.length, `a click on the last letter of each of the ${names.length} names picks its place`, past.join(' · '));
   await page.context().close();
 }
 
-// ── derivation · counts, filters, search, and the NY correction ──────────────
+/* What follows needs no moving picture, so it is asked of the page that stands still, which is also the one for
+   everybody who has asked for less motion. */
+const page = await open(1440, { reducedMotion: 'reduce' });
+await up(page);
 {
-  R.group('── derivation · summary, filters, search ───────────────────');
-  const page = await newThemedPage(browser, { width: 1440, height: 900 }, 'indigo');
-  await page.goto(BASE + ROUTE, { waitUntil: 'networkidle' });
-  await page.waitForSelector('.lg-chip', { timeout: 10_000 });
-
-  const chips = await page.evaluate(() =>
-    [...document.querySelectorAll('.lg-chip')].map((c) => ({
-      text: c.textContent.trim(),
-      n: parseInt((c.textContent.match(/(\d+)\s*$/) || [])[1] ?? '-1', 10),
-    })));
-  const chipTotal = chips.reduce((a, c) => a + (c.n > 0 ? c.n : 0), 0);
-  R.ok(chips.length === 4, `four status filter chips (got ${chips.length})`);
-  R.ok(chipTotal === 21,
-    `the four filter counts sum to 21 jurisdictions (got ${chipTotal})`,
-    chips.map((c) => c.text).join(' | '));
-
-  const summaryNums = await page.evaluate(() => {
-    const el = document.querySelector('.lg-controls');
-    return el ? (el.textContent.match(/\d+/g) || []).map(Number) : null;
-  });
-  R.ok(summaryNums && summaryNums.includes(21),
-    'the summary line states the jurisdiction total, derived from the data',
-    JSON.stringify(summaryNums));
-
-  // filtering actually narrows the set
-  const before = await page.$$eval('.lg-row', (r) => r.length);
-  await page.click('.lg-chip');
-  const after = await page.$$eval('.lg-row', (r) => r.length);
-  R.ok(after < before && after > 0, `a filter chip narrows ${before} rows to ${after}`);
-  await page.click('.lg-chip'); // toggle back off
-  R.ok((await page.$$eval('.lg-row', (r) => r.length)) === before, 'toggling the chip restores all rows');
-
-  // search
-  await page.fill('.lg-search', 'germ');
-  const germ = await page.$$eval('.lg-row .lg-name', (n) => n.map((e) => e.textContent.trim()));
-  R.ok(germ.length === 1 && /Germany/.test(germ[0]), `search "germ" → 1 row (got ${germ.length})`);
-  await page.fill('.lg-search', 'bitlicense');
-  const ny = await page.$$eval('.lg-row .lg-name', (n) => n.map((e) => e.textContent.trim()));
-  R.ok(ny.length >= 1 && ny.some((t) => /New York/.test(t)),
-    'search "bitlicense" finds the New York row via its aliases');
-  await page.fill('.lg-search', '');
-
-  // NY reads gray-zone, never red
-  const nyRow = await page.evaluate(() => {
-    const row = [...document.querySelectorAll('.lg-row')]
-      .find((r) => /New York/.test(r.querySelector('.lg-name')?.textContent ?? ''));
-    if (!row) return null;
-    return {
-      name: row.querySelector('.lg-name').textContent.trim(),
-      headline: row.querySelector('.lg-headline')?.textContent.trim() ?? '',
-      reason: row.querySelector('.lg-reason')?.textContent.trim() ?? '',
-      // any chip painted with the illegal red?
-      red: [...row.querySelectorAll('.lg-acts *')]
-        .some((e) => /255,\s*77,\s*109/.test(getComputedStyle(e).color)),
-    };
-  });
-  if (!nyRow) R.ok(false, 'a New York jurisdiction row exists');
-  else {
-    R.ok(!/illegal/i.test(nyRow.headline + nyRow.reason),
-      `New York does not read ILLEGAL (headline: "${nyRow.headline || nyRow.reason}")`);
-    R.ok(!nyRow.red, 'no New York activity is flagged red — BitLicense binds businesses, not individuals');
+  const lost = [];
+  for (const p of [...PLACES].reverse()) {
+    await page.locator(`.ltab tr[data-row="${p.id}"] button`).click();
+    if (!shows(await read(page), p)) lost.push(p.name);
   }
-
-  // the headline must name the activity, or a worst-of-five reduction libels
-  // the page's own thesis (most "illegal" headlines are CEX-listing only).
-  const bare = await page.evaluate(() =>
-    [...document.querySelectorAll('.lg-row')].map((r) => ({
-      n: r.querySelector('.lg-name')?.textContent.trim(),
-      h: (r.querySelector('.lg-headline') || r.querySelector('.lg-reason'))?.textContent.trim() ?? '',
-    })).filter((x) => /^(illegal|restricted|unclear)$/i.test(x.h)));
-  R.ok(bare.length === 0, 'no headline is a bare severity — each names the activity it applies to',
-    bare.map((b) => `${b.n}: "${b.h}"`).join(', '));
-
-  await page.context().close();
+  R.ok(!lost.length, 'each of the 31 can be picked in the list, and the card and the list show the same row', lost.join(' · '));
+  const stands = await page.evaluate(() => {
+    const top = (s) => Math.round(document.querySelector(s).getBoundingClientRect().top);
+    // the picture stands as far under its edge as the notice moves it
+    return { picture: top('.stage') - top('main') - (parseFloat(getComputedStyle(document.querySelector('.stage')).translate.split(' ')[1]) || 0), frame: top('.art'), pushed: [...document.querySelectorAll('html, body, body *')].filter((e) => e.scrollTop && !e.closest('main')).map((e) => e.className) };
+  });
+  R.ok(!stands.picture && !stands.frame && !stands.pushed.length, 'and the picture is in sight again, while the head and the foot of the site stay where they are', JSON.stringify(stands));
 }
 
-// ── §B/§C/§D · the evidence layer, read out of every one of the 21 panels ────
+/* ── §4 ────────────────────────────────────────────────────────────────── */
+R.group('§4 · five things to do');
 {
-  const page = await newThemedPage(browser, { width: 1440, height: 900 }, 'indigo');
-  await page.goto(BASE + ROUTE, { waitUntil: 'networkidle' });
-  await page.waitForSelector('.lg-row', { timeout: 10_000 });
-
-  // The accordion is single-open by design (§0.3 — do not "fix" it), so every
-  // panel must be opened in turn. Collect once; §B, §C and §D all read this.
-  const panels = await page.evaluate(async () => {
-    const out = [];
-    const rows = [...document.querySelectorAll('.lg-row')];
-    for (const btn of rows) {
-      btn.click();
-      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-      const item = btn.closest('.lg-item');
-      const panel = item.querySelector('.lg-panel');
-      out.push({
-        country: btn.querySelector('.lg-name')?.childNodes[0]?.textContent.trim() ?? '',
-        // textContent, never innerText: .kicker uppercases via text-transform and
-        // innerText returns the RENDERED casing. Three instances of that defect
-        // are recorded in CLAUDE.md; this gate does not add a fourth.
-        panelText: panel ? panel.textContent : '',
-        sources: panel ? [...panel.querySelectorAll('[data-lg-source]')].map((e) => ({
-          kind: e.getAttribute('data-lg-source'),
-          // strip the decorative ↗ and the sr-only tail so the label compares
-          // to what data.ts actually declares
-          label: (e.childNodes[0]?.textContent ?? '').trim(),
-          href: e.getAttribute('href'),
-          tag: e.tagName,
-          rel: e.getAttribute('rel'),
-          target: e.getAttribute('target'),
-        })) : [],
-        unlinkedNote: panel ? !!panel.querySelector('[data-lg-unlinked-note]') : false,
-        reviewed: panel ? panel.querySelector('[data-lg-reviewed]')?.getAttribute('data-lg-reviewed') ?? null : null,
-        reviewedText: panel ? panel.querySelector('[data-lg-reviewed]')?.textContent.trim() ?? '' : '',
-      });
-      btn.click(); // close, so the next open is a clean single-open toggle
-      await new Promise((r) => requestAnimationFrame(r));
-    }
-    return out;
-  });
-
-  R.group('── §B · citations · every claim carries a checkable source ─');
-
-  R.ok(panels.length === 21, `all 21 panels were opened and read (got ${panels.length})`);
-  const emptyPanels = panels.filter((p) => p.sources.length === 0).map((p) => p.country);
-  R.ok(panels.length > 0 && emptyPanels.length === 0,
-    'every jurisdiction renders at least one source chip',
-    emptyPanels.join(', '));
-
-  // DERIVATION, both directions — the count comes from data.ts, never a literal.
-  const countMismatch = [], labelMismatch = [];
-  for (const p of panels) {
-    const src = SRC_ROWS.get(p.country);
-    if (!src) { countMismatch.push(`${p.country}: not in data.ts`); continue; }
-    if (src.sources.length !== p.sources.length) {
-      countMismatch.push(`${p.country}: data.ts ${src.sources.length} vs rendered ${p.sources.length}`);
-    }
-    const want = src.sources.map((s) => s[0]).sort();
-    const got = p.sources.map((s) => s.label).sort();
-    if (want.join('|') !== got.join('|')) labelMismatch.push(`${p.country}: [${want}] vs [${got}]`);
+  await place(page, TURKEY);
+  const off = [], mute = [];
+  for (const act of [0, 2, 3, 4, 1]) {
+    await page.locator('.seg button').nth(act).click();
+    const now = await read(page), column = now.rows.map((r) => r.answers[act][0]);
+    const sums = ANSWERS.map((k) => [column.filter((w) => w === STATUS[k].word).length, STATUS[k].many]).filter(([n]) => n).map(([n, many]) => `${n} ${many}`);
+    if (!same(now.sums, sums) || now.marked !== act || !same(now.pressed, range(5).map((i) => i === act))) off.push(`${ACTS[act]}: ${now.sums} and not ${sums}`);
+    if (![ACTS[act], ...sums, `${TURKEY.name}: ${STATUS[answer(TURKEY, act)].word}`].every((s) => now.said.includes(s))) mute.push(`${ACTS[act]}: “${now.said}”`);
   }
-  R.ok(countMismatch.length === 0, 'each row renders exactly as many chips as data.ts declares',
-    countMismatch.join('; '));
-  R.ok(labelMismatch.length === 0, 'each row renders exactly the labels data.ts declares (both directions)',
-    labelMismatch.join('; '));
-
-  const allSources = panels.flatMap((p) => p.sources.map((s) => ({ ...s, country: p.country })));
-  const linked = allSources.filter((s) => s.kind === 'linked');
-  const unlinked = allSources.filter((s) => s.kind === 'unlinked');
-
-  // PAIRED POSITIVE CONTROLS. Without these, "no bad href" is satisfied by a page
-  // that renders no hrefs at all, and "unlinked renders honestly" is satisfied by
-  // a page with nothing unlinked. Both branches must be EXERCISED for the
-  // assertions over them to mean anything (verify-superstress §5's lesson).
-  R.ok(linked.length > 0, `at least one source is LINKED — the linked branch is exercised (${linked.length})`);
-  R.ok(unlinked.length > 0, `at least one source is UNLINKED — the honest-null branch is exercised (${unlinked.length})`);
-
-  const badScheme = linked.filter((s) => !/^https:\/\//.test(s.href ?? ''));
-  R.ok(badScheme.length === 0, `every linked source is https (${linked.length} links)`,
-    badScheme.map((s) => `${s.country}: ${s.href}`).join(', '));
-
-  // "no chip href is a dead in-app route": a citation points OUT. A leading "/"
-  // would be an in-app route rendered as an external anchor with a "↗" glyph
-  // promising a site that is this one — EcoPopup.tsx:155 records that exact defect.
-  const inApp = linked.filter((s) => (s.href ?? '').startsWith('/'));
-  R.ok(inApp.length === 0, 'no source chip points at an in-app route',
-    inApp.map((s) => `${s.country}: ${s.href}`).join(', '));
-
-  const badHost = linked.filter((s) => {
-    try { const u = new URL(s.href); return !u.hostname.includes('.') || u.hostname === 'localhost'; }
-    catch { return true; }
-  });
-  R.ok(badHost.length === 0, 'every linked source resolves to a named external domain',
-    badHost.map((s) => `${s.country}: ${s.href}`).join(', '));
-
-  /* NO QUERY STRING AND NO FRAGMENT (p4·01, closing the real half of #187 F2).
-     The ledger item said the SCHEME was unchecked and that an `http://` deep
-     path stayed green. Measured at `81fafca`, that is FALSE — `badScheme` above
-     catches it, and the exact mutation reds with "every linked source is https
-     (23 links)". What actually sails through is the SHAPE half: an href of
-     `https://www.fincen.gov/some/deep/guessed/path?utm_source=xmrirish`
-     measured 68 passed · 0 failed, fully green.
-     This closes the machine-checkable part of that. A citation here is a
-     regulator's front door, and `data.ts`'s own header commits to "either a
-     regulator's ROOT or a canonical permanent identifier" — neither of which
-     carries tracking parameters, and a `#anchor` on a root is a guess at a
-     heading nobody has loaded the page to confirm. A `?utm_*` would also leak
-     this site's name to a regulator's analytics, which is the same privacy
-     claim the rel="noopener noreferrer" assertion below is making.
-     BLIND SPOT, MEASURED RATHER THAN ASSUMED: this does NOT detect a guessed
-     deep PATH, and that is not an omission — it is not machine-definable here.
-     Germany's `gesetze-im-internet.de/estg/` is one segment and canonical;
-     the EU's ELI URI `eur-lex.europa.eu/eli/reg/2023/1114/oj` is FIVE segments
-     and equally canonical. No depth rule separates those from a guess, so path
-     shape stays an editorial judgement (recorded in data.ts's header and in
-     p3·18's adversarial pass) rather than a fabricated assertion. */
-  const junkUrl = linked.filter((s) => {
-    try { const u = new URL(s.href); return u.search !== '' || u.hash !== ''; }
-    catch { return true; }
-  });
-  R.ok(junkUrl.length === 0,
-    `no citation href carries a query string or fragment (${linked.length} links) — a regulator root or canonical identifier has neither, and a ?utm_* would name this site to their analytics`,
-    junkUrl.map((s) => `${s.country}: ${s.href}`).join(', '));
-
-  // Privacy, not boilerplate: noreferrer withholds the Referer header, so a
-  // regulator's server is never told its visitor came from a Monero legality page.
-  const leaky = linked.filter((s) => !/noreferrer/.test(s.rel ?? '') || !/noopener/.test(s.rel ?? ''));
-  R.ok(leaky.length === 0, 'every outbound citation carries rel="noopener noreferrer"',
-    leaky.map((s) => `${s.country}: rel="${s.rel}"`).join(', '));
-
-  const notAnchor = linked.filter((s) => s.tag !== 'A');
-  R.ok(notAnchor.length === 0, 'linked sources are anchors; unlinked ones are not',
-    notAnchor.map((s) => `${s.country}: <${s.tag}>`).join(', '));
-  const clickableUnlinked = unlinked.filter((s) => s.tag === 'A' || s.href);
-  R.ok(clickableUnlinked.length === 0, 'an unlinked source is not secretly clickable',
-    clickableUnlinked.map((s) => s.country).join(', '));
-
-  // The explanatory sentence appears IFF the row has an unlinked source — an
-  // absence assertion paired with a presence one, so a standing disclaimer that
-  // has stopped describing the page reds instead of reassuring.
-  const noteWrong = panels.filter((p) => p.unlinkedNote !== p.sources.some((s) => s.kind === 'unlinked'));
-  R.ok(noteWrong.length === 0,
-    'the "dashed entries are unlinked" note renders exactly on the rows that have one',
-    noteWrong.map((p) => `${p.country}: note=${p.unlinkedNote}`).join(', '));
-
-  R.group('── §C · review dates · honest, derived, never a mass-stamp ─');
-
-  const ISO = /^\d{4}-\d{2}-\d{2}$/;
-  const badDate = panels.filter((p) => !p.reviewed || !ISO.test(p.reviewed));
-  R.ok(badDate.length === 0, 'every row renders a parseable ISO review date',
-    badDate.map((p) => `${p.country}: ${p.reviewed}`).join(', '));
-
-  const today = new Date().toISOString().slice(0, 10);
-  const future = panels.filter((p) => p.reviewed && p.reviewed > today);
-  R.ok(future.length === 0, `no review date is in the future (today ${today})`,
-    future.map((p) => `${p.country}: ${p.reviewed}`).join(', '));
-
-  // THE FABRICATED-REVIEW CHECK. Stamping build-day on 21 rows nobody re-verified
-  // is the defect this whole field exists to refuse, and it is textually
-  // indistinguishable from an honest date — only the DISTRIBUTION gives it away.
-  const stampedToday = panels.filter((p) => p.reviewed === today);
-  R.ok(stampedToday.length < panels.length,
-    `not every row claims to have been reviewed today — a uniform build-date stamp is a fabricated review (${stampedToday.length}/${panels.length})`);
-
-  const dm = panels.filter((p) => SRC_ROWS.get(p.country)?.reviewed !== p.reviewed);
-  R.ok(dm.length === 0, 'each rendered date is the one data.ts declares',
-    dm.map((p) => `${p.country}: ${p.reviewed} vs ${SRC_ROWS.get(p.country)?.reviewed}`).join(', '));
-
-  // The LABEL must not overclaim. "reviewed"/"verified" asserts a human checked
-  // the law that day; what the date actually proves is when the text was written.
-  const overclaim = panels.filter((p) => /\b(verified|re-?verified|checked against)\b/i.test(p.reviewedText));
-  R.ok(overclaim.length === 0,
-    'no row claims its note was VERIFIED on that date — only that it was last updated',
-    overclaim.map((p) => `${p.country}: "${p.reviewedText}"`).join(', '));
-  const saysUpdated = panels.filter((p) => /last updated/i.test(p.reviewedText));
-  R.ok(saysUpdated.length === panels.length,
-    `every row says "last updated" (${saysUpdated.length}/${panels.length}) — the paired positive control for the assertion above`);
-
-  // The page-level line RECOMPUTES from the rows, the file's own idiom.
-  const rangeAttr = await page.getAttribute('[data-lg-review-range]', 'data-lg-review-range');
-  const dates = panels.map((p) => p.reviewed).filter(Boolean).sort();
-  const wantRange = `${dates[0]}|${dates[dates.length - 1]}`;
-  R.ok(rangeAttr === wantRange,
-    `the page-level oldest/newest line recomputes from the rendered rows (${rangeAttr} vs ${wantRange})`);
-  const rangeText = (await page.textContent('[data-lg-review-range]')) ?? '';
-  R.ok(dates[0] !== dates[dates.length - 1],
-    `the rows do NOT all share one date, so the range line is a real range (${wantRange})`);
-  R.ok(rangeText.includes(dates[0]) && rangeText.includes(dates[dates.length - 1]),
-    'the range line PRINTS both endpoints it claims');
-  R.ok(/not a re-?verification/i.test(rangeText),
-    'the range line says plainly that these are not re-verification dates',
-    rangeText.trim());
-
-  R.group('── §D · the status channel survives greyscale ──────────────');
-
-  const marks = await page.evaluate(() => {
-    const seen = {};
-    for (const chip of document.querySelectorAll('.lg-acts > *, .lg-act-row dd > *')) {
-      const shape = chip.querySelector('[data-status-shape]')?.getAttribute('data-status-shape') ?? null;
-      // The visible status word is the LAST text node of the chip; the sr-only
-      // prefix is a separate element, so textContent alone would merge them.
-      const word = (chip.childNodes[chip.childNodes.length - 1]?.textContent ?? '').trim();
-      if (!word) continue;
-      seen[word] = seen[word] ?? new Set();
-      if (shape) seen[word].add(shape);
-    }
-    return Object.fromEntries(Object.entries(seen).map(([k, v]) => [k, [...v]]));
-  });
-
-  // DERIVED from data.ts, not a literal 4: however many distinct statuses the
-  // matrix actually contains is how many distinct words it must render.
-  const srcStatuses = new Set([...SRC_ROWS.values()].flatMap((v) => v.statuses));
-  const words = Object.keys(marks);
-  R.ok(srcStatuses.size >= 2, `data.ts uses ${srcStatuses.size} distinct statuses — the floor for the checks below`);
-  R.ok(words.length === srcStatuses.size,
-    `the matrix renders one WORD per distinct status, a channel that survives greyscale (${words.length} of ${srcStatuses.size}: ${words.join(', ')})`);
-  const oneShapeEach = words.filter((w) => marks[w].length !== 1);
-  R.ok(oneShapeEach.length === 0, 'each status word maps to exactly one shape',
-    oneShapeEach.map((w) => `${w}: ${marks[w]}`).join('; '));
-  const shapes = new Set(words.map((w) => marks[w][0]));
-  R.ok(shapes.size === words.length,
-    `the shapes are DISTINCT per status, so hue is never the only channel (${[...shapes].join(', ')})`);
-
-  // The greyscale render check: with colour removed, two statuses must still be
-  // told apart. Word and shape are both hue-free, so the pair is the proof.
-  const pairs = new Set(words.map((w) => `${w}/${marks[w][0]}`));
-  R.ok(pairs.size === words.length,
-    `every status is uniquely identified by (word, shape) with no colour at all — ${[...pairs].join(' · ')}`);
-
-  await page.context().close();
+  R.ok(!off.length, 'each of the five changes the sums on the stage to those of its column in the list, and marks its line in the card', off.join(' · '));
+  R.ok(!mute.length, 'and each time the sums, and the answer for the place that is picked, are read out', mute.join(' · '));
+  const now = await read(page), days = now.rows.map((r) => r.checked[0]).sort(), since = days[0] === days[30] ? `on ${day(days[0])}` : `between ${day(days[0])} and ${day(days[30])}`;
+  R.ok(since === CHECKED && now.over.includes(`Every row was checked ${since}.`), `the sentence over the list says what its rows say: checked ${since}`, now.over);
 }
 
-// ── §E · 320px reflow (WCAG 2.2 AA 1.4.10 / 400% zoom) ───────────────────────
+/* ── §5 ────────────────────────────────────────────────────────────────── */
+R.group('§5 · the keyboard alone');
 {
-  R.group('── §E · 320px reflow — no horizontal scroll ────────────────');
-  const page = await newThemedPage(browser, { width: 320, height: 844 }, 'indigo');
-  await page.goto(BASE + ROUTE, { waitUntil: 'networkidle' });
-  await page.waitForSelector('.lg-row', { timeout: 10_000 });
+  await page.locator('.lcard select').focus();
+  await page.keyboard.type('Jap');
+  R.ok(shows(await read(page), named('Japan')), 'a place can be typed into the card');
+  const met = { act: 0, row: 0, link: 0, other: 0 };
+  for (let i = 0; i < 400; i += 1) {
+    await page.keyboard.press('Tab');
+    const at = await page.evaluate(() => { const e = document.activeElement; return !e.closest('[data-v7-page]') ? '' : e.matches('.seg button') ? 'act' : e.matches('.ltab th button') ? 'row' : e.matches('a[href^="https:"]') ? 'link' : 'other'; });
+    if (!at) break;
+    met[at] += 1;
+  }
+  const links = facts.length + named('Japan').rules.length;
+  R.ok(met.act === 5 && met.row === 31 && met.link === links && !met.other, `from there the tab key goes to all five buttons, all 31 names and all ${links} links, and nowhere else`, JSON.stringify(met));
+  await page.locator('.seg button').nth(3).focus();
+  await page.keyboard.press('Space');
+  await page.locator(`.ltab tr[data-row="${named('China').id}"] button`).focus();
+  await page.keyboard.press('Enter');
+  const now = await read(page);
+  R.ok(now.marked === 3 && shows(now, named('China')), 'the space bar presses a button, and the enter key picks a row');
+}
 
-  const before = await page.evaluate(() => ({
-    rows: document.querySelectorAll('.lg-row').length,
-    docW: document.documentElement.scrollWidth,
-    winW: window.innerWidth,
-  }));
-  // Non-vacuity first: a page that rendered nothing also has no overflow.
-  R.ok(before.rows === 21, `21 rows render at 320px (got ${before.rows})`);
-  R.ok(before.docW - before.winW <= 2,
-    `no horizontal scroll at 320px, collapsed (doc ${before.docW} vs win ${before.winW})`);
+/* ── §6 ────────────────────────────────────────────────────────────────── */
+R.group('§6 · reduced motion');
+{
+  const lost = [];
+  for (const [i, p] of tour.entries()) {
+    await page.locator('.seg button').nth(i % 5).click();
+    await place(page, p);
+    const now = await read(page);
+    if (!shows(now, p) || now.marked !== i % 5) lost.push(p.name);
+    if (!now.note.includes(`stands still. It shows Europe and “${ACTS[AT_FIRST.act]}”`) || /\bmoving|\bturn/.test(now.note + now.over)) lost.push(`“${now.note}” under “${ACTS[i % 5]}”`);
+    if (!same(now.names, tints(AT_FIRST.act))) lost.push(`names in the colours of “${ACTS[i % 5]}” on a picture of “${ACTS[AT_FIRST.act]}”`);
+  }
+  R.ok(!lost.length && !(await page.locator('.live canvas').count()), 'the picture stands still, all 31 places and all five things to do can still be reached, and the page says what the picture shows meanwhile', [...new Set(lost)].slice(0, 5).join(' · '));
+  const click = (x, y) => page.mouse.click(x, y);
+  await firstPress('a click', page, click);
+  tell('on the still a click', await presses(page, click));
+}
 
-  // And expanded — the citation chips are the widest new content on the page,
-  // so the closed state is the easy case and proves the less interesting half.
-  await page.click('.lg-row');
-  await page.waitForSelector('.lg-panel', { timeout: 5_000 });
-  const after = await page.evaluate(() => {
-    const panel = document.querySelector('.lg-panel');
-    const chips = [...panel.querySelectorAll('[data-lg-source]')];
-    return {
-      chips: chips.length,
-      docW: document.documentElement.scrollWidth,
-      winW: window.innerWidth,
-      overflowing: chips.filter((c) => c.getBoundingClientRect().right > window.innerWidth + 0.5).length,
-    };
+/* ── §7 ────────────────────────────────────────────────────────────────── */
+R.group('§7 · touch alone, at 390 px');
+{
+  const phone = await open(390);
+  await awake(phone);
+  await phone.touchscreen.tap(...await spot(phone, TURKEY));
+  R.ok(shows(await read(phone), TURKEY), 'a finger on the globe picks the place that is under it');
+  await phone.locator('.seg button').nth(4).tap();
+  await phone.locator(`.ltab tr[data-row="${named('South Korea').id}"] button`).tap();
+  const now = await read(phone);
+  R.ok(now.marked === 4 && shows(now, named('South Korea')) && same(now.names, tints(4)), 'a finger presses a button and picks a row, and the names on the moving globe take the colours of what was asked');
+  const wide = await phone.evaluate(() => {
+    const box = document.querySelector('.tw'), out = [...document.querySelectorAll('[data-v7-page] *')].filter((e) => !box.contains(e) && !e.closest('.live') && e.getClientRects().length && e.getBoundingClientRect().right > innerWidth + 0.5);
+    box.scrollLeft = 1e4;
+    return { out: out.slice(0, 4).map((e) => `${e.tagName}.${e.className}`), end: Math.round(box.querySelector('td:last-child').getBoundingClientRect().right), box: Math.round(box.getBoundingClientRect().right) };
   });
-  R.ok(after.chips > 0, `the expanded panel renders its source chips at 320px (${after.chips})`);
-  R.ok(after.docW - after.winW <= 2,
-    `no horizontal scroll at 320px with a panel OPEN (doc ${after.docW} vs win ${after.winW})`);
-  R.ok(after.overflowing === 0, 'no source chip is clipped at the right edge at 320px');
+  R.ok(!wide.out.length && wide.end <= wide.box + 1, 'nothing runs past the edge of the screen, and the list can be pushed until its last column is there', JSON.stringify(wide));
+  await phone.context().close();
+}
+{
+  const phone = await open(390, { one: true });
+  await awake(phone);
+  tell('a finger', await presses(phone, (x, y) => phone.touchscreen.tap(x, y)));
+  await phone.context().close();
+}
+{
+  const phone = await open(390, { reducedMotion: 'reduce' }), tap = (x, y) => phone.touchscreen.tap(x, y);
+  await up(phone);
+  await firstPress('a finger', phone, tap);
+  tell('on the still a finger', await presses(phone, tap));
+  await phone.context().close();
+}
 
-  /* ── NAME THE ERROR THE THREE ASSERTIONS ABOVE CANNOT SEE ─────────────────
-     They are nearly UNFALSIFIABLE at this width, and that was measured rather
-     than suspected. At <=768px `styles.css:2798` applies
-     `.main *, .proto-body * { min-width: 0 !important }` to every descendant,
-     and `!important` in an author sheet beats an inline declaration — so a chip
-     given `style={{minWidth:900}}` renders at its natural 74px. On top of that
-     `.art` and `body` are `overflow-x: clip`, so `documentElement.scrollWidth`
-     CANNOT exceed the viewport whatever a child does.
-     A break test proved it: a chip forced to 900px at a 320px viewport left all
-     three green, with the mutation confirmed present in the built chunk. The
-     class they are blind to is therefore "content CLIPPED rather than fitted",
-     which is exactly the shape CLAUDE.md's tolerance rule describes — the
-     detectable-error bound, not a safety margin.
-     They are kept because they would still catch the removal of that clip. What
-     follows is the assertion with content: a chip's own box must not clip its own
-     text. `.v6-res` sets no `white-space`, so a long label WRAPS; the failure this
-     detects is a future `nowrap` (or a fixed width) making a citation unreadable
-     at the narrowest supported viewport, which no document-level check can see. */
-  const clip = await page.evaluate(() => {
-    const chips = [...document.querySelectorAll('.lg-panel [data-lg-source]')];
-    return {
-      n: chips.length,
-      clipped: chips.filter((c) => c.scrollWidth > c.clientWidth + 1)
-        .map((c) => `${c.textContent.trim().slice(0, 28)} (${c.scrollWidth} > ${c.clientWidth})`),
-      widest: Math.max(...chips.map((c) => c.scrollWidth)),
-      panelW: Math.round(document.querySelector('.lg-panel').clientWidth),
-    };
-  });
-  R.ok(clip.n > 0, `${clip.n} chip(s) measured for self-clipping — the floor for the check below`);
-  R.ok(clip.clipped.length === 0,
-    `no citation chip clips its own label at 320px (widest content ${clip.widest}px in a ${clip.panelW}px panel)`,
-    clip.clipped.join(', '));
-
-  await page.context().close();
+/* ── §8 ────────────────────────────────────────────────────────────────── */
+R.group('§8 · no feed has a say');
+{
+  const texts = [], answered = [];
+  for (const answers of [{ status: 503, body: '' }, { json: { height: 1, price: 1, checked: '2020-01-01', status: 'ok', data: [1, 2, 3] } }]) {
+    const p = await open(1440, { reducedMotion: 'reduce' }, answers);
+    // the page answers, each feed that was asked has answered, and what came of it is on the page
+    await up(p);
+    answered.push((await Promise.all(p.asked.map((r) => r.response()))).filter(Boolean).length);
+    await p.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    texts.push((await read(p)).all);
+    await p.context().close();
+  }
+  R.ok(texts[0] === texts[1] && texts[0].length > 5000 && Math.min(...answered) > 0, 'the page says the same whether the feeds are silent or say something else, because nothing on it is live', `${answered.join(' and ')} answers`);
 }
 
 await browser.close();

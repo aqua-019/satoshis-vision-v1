@@ -36,19 +36,13 @@ Views currently take `data` as a prop, which is fine. If you'd rather
 read it from context, drop the prop and call `useMoneroLive()` inside.
 Pick one convention and stick with it across all views.
 
-## 3. Update `src/views/index.tsx`
+## 3. Update `src/views/protocols.tsx`
 
-Replace each `stub("…")` with a real import:
+Give each simulator its own lazy import there, under the id that
+`src/views/protocol-meta.ts` has for it:
 
 ```tsx
-import { ReactorView }       from "@/mempool/reactor";
-import { BridgeView }        from "@/mempool/bridge";
-// …
-
-export const MEMPOOL_VIEWS = [
-  { id: "reactor", label: "Reactor", sub: "…", star: true, Component: ReactorView },
-  // …
-];
+  dandelion:  lazyView(() => import("@/protocols/dandelion"), "DandelionView"),
 ```
 
 ## 4. Resolve `ProtoArtboard` `title` prop
@@ -70,9 +64,9 @@ Going with HTML strings keeps the title editable in-line by non-engineers.
 
 ## 5. Drop the legacy `NavTop` / `NetRail` / `Footer` inside views
 
-Each mempool view contained its own copy of the page chrome. After
-porting, the page (`MempoolPage`) renders the chrome and the view
-renders only its content. Delete the chrome from each `*View.tsx`:
+Each view contained its own copy of the page chrome. After porting, the
+shell (`SiteLayout`) renders the chrome and the view renders only its
+content. Delete the chrome from each `*View.tsx`:
 
 ```diff
 - <div className="art">

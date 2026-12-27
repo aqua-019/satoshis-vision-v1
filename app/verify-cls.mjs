@@ -48,6 +48,11 @@
  * Deriving a ceiling for one experiment from measurements of another is
  * precisely what the vintage table below exists to stop happening again.
  *
+ * ── AND THE MEMPOOL PAGE BY ITSELF ─────────────────────────────────────────
+ * The page reads more than those answers hold, and it is laid out by its width:
+ * so it has a section of its own at the end, with answers in the form of the
+ * real ones, at five widths.
+ *
  * ── PROVENANCE: EVERY CLS NUMBER IN THIS TREE, AND ITS HARNESS ─────────────
  * Four vintages existed with nothing saying which harness produced which.
  * Recorded once, here:
@@ -82,6 +87,11 @@ import {
 // silently went stale in the nav restructure and the gate could not notice —
 // ROUTES is Object.keys(MEASURED), so a key can never miss its own lookup.
 import { R as RT } from './scripts/routes.mjs';
+import { oldPage } from './scripts/folders.mjs';
+// The mempool page's own world of answers, and what of it this file sets.
+import { QROWS, T0, firstOf, handler, id, world } from './verify-mm-page.mjs';
+// And Home's: the answers of the site's own server, in its own form.
+import { answered, patient, serve, world as homeWorld } from './verify-home-page.mjs';
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -229,9 +239,10 @@ const ROUTES = Object.keys(MEASURED);
 const R = makeReporter('verify-cls');
 
 const { browser } = await launchChromium();
-// v6.1.8: `/` is one of the MEASURED routes and now boots behind a splash.
-// Without this every `/` number below would describe the splash. See
-// verify-lib.mjs's COLD BOOT block for why the wrapper, not per-site edits.
+// `/` is one of the MEASURED routes, and a first visit of it opens with a boot.
+// Without this every `/` number in the two passes would describe the boot. Home
+// WITH its boot has a section of its own, and for that the plain factory stays.
+const newBareContext = browser.newContext.bind(browser);
 await coldBootOffBrowser(browser);
 
 /* Feature-detect once, on a throwaway page, before claiming anything. */
@@ -257,12 +268,12 @@ if (!supported) {
  * freezes the new-block render path, so the page never updates and an outage
  * (or an arrival) becomes invisible. */
 let TIP = 3_700_123;
-const HEX = (c) => c.repeat(64);
 const FIX = {
   tip: () => ({ height: TIP }),
   network: () => ({ height: TIP + 1, difficulty: 412_000_000_000, hashrate: 3_433_333_333, nettype: 'mainnet', version: '0.18.4.1' }),
   blocks: () => ({ blocks: Array.from({ length: 10 }, (_, i) => ({ height: TIP - i, timestamp: 1_770_000_000 - i * 120, size: 22_000, txs: 12 })) }),
-  mempool: () => ({ txs: Array.from({ length: 24 }, (_, i) => ({ id: HEX((i % 10).toString()), fee: 3_400 + i, size: 1_500 + i, receive_time: 1_770_000_000 - i })), count: 24, bytes: 41_000 }),
+  // in the form that the site's server sends: without its list an answer counts as a miss
+  mempool: () => ({ pool_list: 'ok', tx_count: 24, bytes_total: 41_000, recent_txs: Array.from({ length: 24 }, (_, i) => ({ txid: String(i).padStart(64, '0'), blob_size: 1_500 + i, fee: 30_000_000 + i, fee_rate: 20_000 + i, receive_time: 1_770_000_000 - i })) }),
   fees: () => ({ fees: [20_000, 80_000, 320_000, 4_000_000] }),
 };
 
@@ -340,80 +351,106 @@ async function mockFeed(ctx) {
   await mockStatus(ctx);
 }
 
+/** In the page, BEFORE app code: a shift during hydration is the shift that matters. */
+function watchShifts() {
+  window.__CLS__ = 0;
+  // ATTRIBUTION, not just magnitude. Until v6.1.5 PR B this observer read
+  // `value` and nothing else, so the only record of WHICH element moved was
+  // prose in this file's header — written from ad-hoc instrumentation that was
+  // never committed, and which PR B then disproved three ways. That is exactly
+  // the defect PR A found at PERF-BASELINE.md:17 (a documented measurement
+  // whose harness does not exist), committed by the PR that flagged it. The
+  // fix is to make the diagnosis a gate output reproduced every run.
+  window.__CLS_ENTRIES__ = [];
+  const box = (r) => (r ? { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) } : null);
+  // A selector-ish path, 4 levels deep. `source.node` is null for a node that
+  // has since been removed, which is itself informative — say so rather than
+  // dropping the source and under-reporting the entry.
+  const ident = (n) => {
+    if (!n) return '(node removed)';
+    if (n.nodeType !== 1) return String(n.nodeName || 'node');
+    const parts = [];
+    let el = n;
+    for (let d = 0; el && el.nodeType === 1 && d < 4; d++, el = el.parentElement) {
+      let s = el.nodeName;
+      if (el.id) s += '#' + el.id;
+      else if (el.classList && el.classList.length) s += '.' + [...el.classList].slice(0, 3).join('.');
+      parts.unshift(s);
+    }
+    return parts.join('>');
+  };
+  try {
+    new PerformanceObserver((list) => {
+      for (const e of list.getEntries()) {
+        // Shifts within 500ms of a real interaction are the user's doing.
+        if (e.hadRecentInput) continue;
+        window.__CLS__ += e.value;
+        // PER-ENTRY, never aggregated. CLS is a SUM, so one reading of 0.35 is
+        // equally consistent with a single ~294px shift and with ~98 repeats of
+        // a 3px one — and those have opposite fixes. A reserve cures the first
+        // and does nothing for the second, which is something relayouting over
+        // and over. Only the entry list can tell them apart.
+        window.__CLS_ENTRIES__.push({
+          value: e.value,
+          at: Math.round(e.startTime),
+          sources: (e.sources || []).map((s) => ({
+            node: ident(s.node),
+            prev: box(s.previousRect),
+            cur: box(s.currentRect),
+          })),
+        });
+      }
+    }).observe({ type: 'layout-shift', buffered: true });
+  } catch { /* feature-detected above; belt-and-braces */ }
+}
+
+/** In the page: Home's console, box by box. Where each stands in it, and how high it is, and where the console itself
+ *  stands on the page. The rows of the tail are not among them: they are what comes, and the list that they stand in is. */
+function homeBoxes() {
+  const all = document.querySelector('.h-console');
+  if (!all) return null;
+  const from = all.getBoundingClientRect().top;
+  const figure = (what) => all.querySelector(`[data-hm="${what}"]`)?.textContent.trim() ?? '';
+  return {
+    at: from + scrollY + document.querySelector('main').scrollTop,
+    says: ['height', 'pool', 'fee', 'hashrate'].map(figure).join(' | '),
+    boxes: [all, ...all.querySelectorAll(':scope > *, :scope > * > *, .h-mod > *, .h-stats > *')].map((e) => {
+      const r = e.getBoundingClientRect();
+      return { name: `${e.parentElement.className.split(' ').pop()} > ${e.nodeName.toLowerCase()}.${e.getAttribute('class') ?? ''}`, y: r.top - from, h: r.height };
+    }),
+  };
+}
+
+/** What of the console stands elsewhere in the second reading, or is of another height. */
+function movedBoxes(was, now) {
+  const lost = was.length === now.length ? [] : [`there were ${was.length} boxes, and then ${now.length}`];
+  return [...lost, ...was.flatMap((a, i) => {
+    const b = now[i];
+    return b?.name === a.name && Math.abs(b.y - a.y) <= 0.5 && Math.abs(b.h - a.h) <= 0.5 ? [] : [`${a.name}: at ${Math.round(a.y)} and ${Math.round(a.h)}px high, then at ${b && Math.round(b.y)} and ${b && Math.round(b.h)}`];
+  })];
+}
+
 /** One load of `route`, returning its CLS. `mocked` selects the pass. */
 async function measure(route, mocked) {
   const ctx = await browser.newContext({
     viewport: { width: PHONE.width, height: PHONE.height },
     deviceScaleFactor: PHONE.deviceScaleFactor,
   });
-  // BEFORE app code: a shift during hydration is the shift that matters.
-  await ctx.addInitScript(() => {
-    window.__CLS__ = 0;
-    // ATTRIBUTION, not just magnitude. Until v6.1.5 PR B this observer read
-    // `value` and nothing else, so the only record of WHICH element moved was
-    // prose in this file's header — written from ad-hoc instrumentation that was
-    // never committed, and which PR B then disproved three ways. That is exactly
-    // the defect PR A found at PERF-BASELINE.md:17 (a documented measurement
-    // whose harness does not exist), committed by the PR that flagged it. The
-    // fix is to make the diagnosis a gate output reproduced every run.
-    window.__CLS_ENTRIES__ = [];
-    const box = (r) => (r ? { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) } : null);
-    // A selector-ish path, 4 levels deep. `source.node` is null for a node that
-    // has since been removed, which is itself informative — say so rather than
-    // dropping the source and under-reporting the entry.
-    const ident = (n) => {
-      if (!n) return '(node removed)';
-      if (n.nodeType !== 1) return String(n.nodeName || 'node');
-      const parts = [];
-      let el = n;
-      for (let d = 0; el && el.nodeType === 1 && d < 4; d++, el = el.parentElement) {
-        let s = el.nodeName;
-        if (el.id) s += '#' + el.id;
-        else if (el.classList && el.classList.length) s += '.' + [...el.classList].slice(0, 3).join('.');
-        parts.unshift(s);
-      }
-      return parts.join('>');
-    };
-    try {
-      new PerformanceObserver((list) => {
-        for (const e of list.getEntries()) {
-          // Shifts within 500ms of a real interaction are the user's doing.
-          if (e.hadRecentInput) continue;
-          window.__CLS__ += e.value;
-          // PER-ENTRY, never aggregated. CLS is a SUM, so one reading of 0.35 is
-          // equally consistent with a single ~294px shift and with ~98 repeats of
-          // a 3px one — and those have opposite fixes. A reserve cures the first
-          // and does nothing for the second, which is something relayouting over
-          // and over. Only the entry list can tell them apart.
-          window.__CLS_ENTRIES__.push({
-            value: e.value,
-            at: Math.round(e.startTime),
-            sources: (e.sources || []).map((s) => ({
-              node: ident(s.node),
-              prev: box(s.previousRect),
-              cur: box(s.currentRect),
-            })),
-          });
-        }
-      }).observe({ type: 'layout-shift', buffered: true });
-    } catch { /* feature-detected above; belt-and-braces */ }
-  });
-  if (mocked) await mockFeed(ctx);
+  await ctx.addInitScript(watchShifts);
+  if (mocked) await (route === RT.HOME ? serve(ctx, homeWorld(), MOCK_LATENCY_MS) : mockFeed(ctx));
 
   const page = await ctx.newPage();
   await throttle(ctx, page);
 
-  // `load`, never networkidle — the banned idiom (verify-future.mjs:34-40).
+  // `load`, never networkidle — the banned idiom (see the header of verify-future.mjs).
   // The tiered feed polls forever, so networkidle would never settle anyway.
   await page.goto(base + route, { waitUntil: 'load' });
   // Let hydration and the first data tick land; shifts after this are not
   // "on load" by any reading.
   await page.waitForTimeout(3000);
 
-  // v6.1.8 PRECONDITION. A CLS number measured through the cold-boot splash
-  // describes the splash, not the route — and it would read LOW (a
-  // full-bleed overlay does not shift), so it would pass while measuring
-  // nothing. Only meaningful on Home; asserted only there.
+  // PRECONDITION. A CLS number measured through the boot describes the boot and
+  // not the route. Only meaningful on Home; asserted only there.
   if (route === RT.HOME) await assertColdBootBypassed(page, R, `${route}${mocked ? ' healthy' : ' degraded'}`);
 
   const cls = await page.evaluate(() => window.__CLS__ ?? 0);
@@ -432,25 +469,12 @@ async function measure(route, mocked) {
     const t = el.innerText || '';
     return { hasDigit: /\d/.test(t), saysDidNotAnswer: /did not answer/i.test(t) };
   });
-  /* Home's hero kicker, for the cross-pass assertion below. Captured here
-     rather than in a gate of its own because the two passes ALREADY load the
-     two states it needs — degraded is the feed-absent copy of this label,
-     healthy is the feed-present copy — so the check costs no extra page load. */
-  const kicker = route !== RT.HOME ? null : await page.evaluate(() => {
-    const el = document.querySelector('.home-hero .kicker');
-    if (!el) return null;
-    const r = el.getBoundingClientRect();
-    const range = document.createRange();
-    range.selectNodeContents(el);
-    return {
-      text: (el.textContent || '').trim(),
-      h: Math.round(r.height),
-      // Distinct line-box tops — the property that actually moved the page.
-      lines: new Set([...range.getClientRects()].map((x) => Math.round(x.top))).size,
-    };
-  });
+  /* The boxes of Home's console, for the cross-pass assertion below. Captured
+     here because the two passes ALREADY load the two states it needs: degraded
+     is Home without an answer, healthy is Home with all of them. */
+  const boxes = route !== RT.HOME ? null : await page.evaluate(homeBoxes);
   await ctx.close();
-  return { cls: cls + INFLATE, entries, nodePanel, kicker };
+  return { cls: cls + INFLATE, entries, nodePanel, boxes };
 }
 
 const movedPx = (s) => (s.prev && s.cur
@@ -500,7 +524,7 @@ for (const pass of PASSES) {
     const worst = Math.max(...values);
     const shown = values.map((v) => v.toFixed(4)).join(', ');
     const worstRun = results[values.indexOf(worst)];
-    recorded[pass.key].routes[route] = { worst, runs: values, entries: worstRun.entries, kicker: worstRun.kicker };
+    recorded[pass.key].routes[route] = { worst, runs: values, entries: worstRun.entries, boxes: worstRun.boxes };
 
     // The measurement is printed EVERY run, pass or fail. This is the line that
     // makes drift visible long before it becomes a failure.
@@ -512,7 +536,7 @@ for (const pass of PASSES) {
        because the panel's EMPTY state has a fixed reserve and therefore cannot
        shift. Both states score 0.0000, so without this the precondition to a
        real assertion is itself unguarded and its failure is invisible. */
-    if (pass.mocked && route === RT.LIVE_NETWORK) {
+    if (pass.mocked && route === RT.LIVE_NETWORK && oldPage(route, 'healthy · its panel of the nodes is there and has the answer of /api/nodes in it, while the shift is measured', R)) {
       const np = worstRun.nodePanel;
       R.ok(np !== null, 'healthy · /live/network · the node-population panel is present');
       R.ok(!!np && np.hasDigit && !np.saysDidNotAnswer,
@@ -546,48 +570,187 @@ for (const pass of PASSES) {
   }
 }
 
-/* ── Home's hero kicker: the same box in both feed states ────────────────────
- * Added after CI failed here at 0.0158 where this box was the whole cause. The
- * kicker is the only element above the hero's reserved rotator, so its height
- * is the height of everything below it. It read
- * `LIVE · MONERO NETWORK · BLOCK 3,700,124` once the feed landed — 327px of
- * one-line text in 334px of space at 390px, seven pixels decided by font
- * metrics. It fitted on the authoring box and wrapped on the runner, and the
- * resulting 14px push moved the rotator, the CTA row and the live strip
- * together for a single 0.0158 entry with four sources.
+/* ── Home's console: the same boxes in both states of the feeds ──────────────
+ * A score is an area times a distance, and only of what is on the screen. On a
+ * phone most of the console is below it: the list of the nodes that the site
+ * reads from grew by 60px when its answer came, pushed the whole tail down, and
+ * the score said 0.0000. So the boxes themselves are compared. Whether a box has
+ * its room is the same on every machine, also where the letters are a little
+ * wider than here.
  *
- * WHY THIS ASSERTION AND NOT A TIGHTER CEILING. The CLS number did its job —
- * it went red — but only just, and only where the metrics happened to tip. The
- * property that has to hold is not "the score stays under 0.005"; it is "this
- * box is the same height whether or not the feed answered". That is binary,
- * it holds by construction (the label is now nowrap and carries no growing
- * number), and it fails on the machine where the wrap happens rather than on
- * whichever machine also happens to exceed a threshold.
- *
- * The precondition is the point: both readings come from the SAME selector on
- * pages that are supposed to differ, so a selector that matches nothing, or
- * two passes that silently rendered the same state, would make the equality
- * trivially true. The text-differs check is what stops that. */
+ * The precondition is the point: both readings come from the SAME function, on
+ * pages that are supposed to differ, so two passes that silently rendered the
+ * same state would make the equality trivially true. */
 if (!MEASURE_ONLY) {
-  R.group('verify-cls · Home hero kicker — one box, both feed states');
-  const cold = recorded.degraded?.routes?.[RT.HOME]?.kicker ?? null;
-  const live = recorded.healthy?.routes?.[RT.HOME]?.kicker ?? null;
-  R.ok(!!cold && !!live,
-    'precondition: the hero kicker was found in both passes',
-    `degraded=${JSON.stringify(cold)} healthy=${JSON.stringify(live)} — .home-hero .kicker matched nothing, so the equality below would be vacuous`);
-  if (cold && live) {
-    R.info(`  degraded "${cold.text}" — ${cold.lines} line(s), ${cold.h}px`);
-    R.info(`  healthy  "${live.text}" — ${live.lines} line(s), ${live.h}px`);
-    R.ok(cold.text !== live.text,
-      'precondition: the two passes really did render different kicker text (feed-absent vs feed-present)',
-      `both read "${cold.text}" — the passes are not exercising the two states, so equal heights prove nothing`);
-    R.ok(cold.lines === 1 && live.lines === 1,
-      `the hero kicker sets on ONE line in both states (${cold.lines} / ${live.lines})`,
-      'a second line here pushes the whole hero down — it is the only element above the reserved rotator');
-    R.ok(cold.h === live.h,
-      `the hero kicker is the same height in both states (${cold.h}px / ${live.h}px)`,
-      'the feed landing must not change this box; everything below it moves by the difference');
+  R.group("verify-cls · Home's console — the same boxes in both states of the feeds");
+  const [cold, live] = ['degraded', 'healthy'].map((k) => recorded[k]?.routes?.[RT.HOME]?.boxes ?? null);
+  if (R.ok(!!cold && !!live && cold.boxes.length > 20 && !/\d/.test(cold.says) && /\d.*\|.*\d.*\|.*\d.*\|.*\d/.test(live.says),
+    `precondition: one pass shows Home without an answer and the other with all of them (${cold?.says} · ${live?.says})`)) {
+    const moved = movedBoxes(cold.boxes, live.boxes);
+    R.ok(moved.length === 0,
+      `each of the ${cold.boxes.length} boxes of Home's console stands where it did and is as high as it was, with an answer and without`,
+      moved.slice(0, 6).join('\n     '));
   }
+}
+
+/* ── Home with its boot ──────────────────────────────────────────────────────
+ * The page lies under the boot from the first paint on, so what moves there is a
+ * shift like any other. Watched from the first paint until the boot has run to
+ * its end by itself, with the answers coming meanwhile. The limit is the one that
+ * Home has without its boot.
+ *
+ * WHY THE BOXES AS WELL. In the frame in which the boot ends the page gets other
+ * layers, and what the browser scores there differs from run to run: a console
+ * that jumps by 32px in it scored 0.0176 three times and 0.0008 twice. So the boxes
+ * are read under the boot, with the figures, and once more when it is over.
+ *
+ * On a desk the figures in the site's bar and in its foot move by up to 163px when
+ * they come, on every page: 0.0022 on /about/terms at 1,440px, and 0.0041 on the
+ * Home before this one. That is not Home's to mend, so there the two are kept out
+ * of sight, and what is left is Home itself. */
+if (!MEASURE_ONLY) {
+  R.group('verify-cls · Home with its boot, from the first paint to the landing');
+  // each boot lasts its seven and a half seconds by the clock, so the two run side by side
+  const boots = await Promise.all([[PHONE.width, PHONE.height], [1440, 900]].map(async ([width, height]) => {
+    const ctx = await newBareContext({ viewport: { width, height }, deviceScaleFactor: 1 });
+    await ctx.addInitScript(watchShifts);
+    if (width > PHONE.width) await ctx.addInitScript(() => {
+      const away = new CSSStyleSheet();
+      away.replaceSync('.n-foot { visibility: hidden !important }');
+      document.adoptedStyleSheets = [away];
+    });
+    await serve(ctx, homeWorld(), MOCK_LATENCY_MS);
+    await patient(ctx);
+    const page = await ctx.newPage();
+    await throttle(ctx, page);
+    await page.goto(base + RT.HOME, { waitUntil: 'load' });
+    const ran = await page.waitForFunction(() => window.__XMR_STAGE__?.phase === 'boot' && window.__XMR_STAGE__.T > 0.05, null, { timeout: 40_000 }).then(() => true).catch(() => false);
+    const under = ran && (await answered(page).then(() => page.evaluate(homeBoxes)).catch(() => null));
+    const stillRuns = under && (await page.evaluate(() => window.__XMR_STAGE__.phase === 'boot'));
+    const over = ran && (await page.waitForFunction(() => window.__XMR_STAGE__.phase === 'rest', null, { timeout: 40_000 }).then(() => true).catch(() => false));
+    // and until the orb was drawn in its place twenty times after that
+    if (over) await page.waitForFunction((n) => window.__XMR_STAGE__.frames >= n, (await page.evaluate(() => window.__XMR_STAGE__.frames)) + 20, { timeout: 20_000 });
+    const got = await page.evaluate(() => ({ cls: window.__CLS__, entries: window.__CLS_ENTRIES__ }));
+    const after = await page.evaluate(homeBoxes);
+    await ctx.close();
+    return { width, ended: ran && over, under: stillRuns ? under : null, after, ...got };
+  }));
+  for (const { width, ended, cls, entries, under, after } of boots) {
+    R.ok(ended && !!under && under.boxes.length > 20 && /\d.*\|.*\d.*\|.*\d.*\|.*\d/.test(under.says), `precondition: at ${width}px the boot ran, with the figures under it, and ended by itself (${under?.says})`);
+    const moved = under ? movedBoxes(under.boxes, after.boxes) : ['nothing was read under the boot'];
+    if (under && Math.abs(after.at - under.at) > 0.5) moved.unshift(`the console itself: at ${Math.round(under.at)}, then at ${Math.round(after.at)}`);
+    R.ok(moved.length === 0, `${RT.HOME} with its boot at ${width}px · each box of the console stands where it stood under it (${under?.boxes.length ?? 0})`, moved.slice(0, 6).join('\n     '));
+    R.ok(cls + INFLATE <= MEASURED[RT.HOME], `${RT.HOME} with its boot at ${width}px · CLS ${(cls + INFLATE).toFixed(4)} ≤ ${MEASURED[RT.HOME]}`,
+      [...entries].sort((a, b) => b.value - a.value).slice(0, 4).map((e) => `${e.value.toFixed(4)} @${e.at}ms  ${topSource(e)}`).join('\n     '));
+  }
+}
+
+/* ── The mempool page while its figures come ─────────────────────────────────
+ * Until MM-6b its first rows got up to 65px higher with the answers, and pushed
+ * down all that was under them. With this harness that page scored 0.014 at
+ * 390px, 0.05 at 768, 0.15 to 0.19 at 1,440 and 1,600, and 0.07 to 0.35 at
+ * 1,760, by where the answers fell. The two passes above saw none of it: the
+ * short answers they give do not wrap, and they look at a phone only.
+ *
+ * So the page gets answers as the site itself sends them, with the time from the
+ * recorder's list (`first_seen`), which is what makes the longest line. They are
+ * held until the page has asked for its queue, which it does once it is taken
+ * over, and until each of its boxes is measured. Then they come. Scored is
+ * everything from the first paint until 8 s after the start.
+ *
+ * WHY THE BOXES AS WELL. A score is an area times a distance: it does not see
+ * what moves below the fold, and it halves on a screen twice as high. Whether
+ * a box has its room is the same on all of them. */
+const MM_SIZES = [[390, 844], [768, 1024], [1440, 900], [1600, 900], [1760, 990]];
+const MM_CEILING = 0.01;
+const mmWorld = (over) => {
+  const since = T0 - 7_200;
+  return world({ long: 100, answer: { receive_time_source: 'first_seen' }, rows: QROWS.map((r) => ({ ...r, seen: null })), first: firstOf({ since, rows: QROWS.map((r) => [id(r.n), since]) }), ...over });
+};
+/** Every figure that has a line to take is there: the strip's, the forecast's, and who mined what. */
+const mmFigures = (page) => page.waitForFunction(() => /first seen here/.test(document.querySelector('[data-mm-fig="mempool"] [data-mm-sub]')?.textContent)
+  && /\d/.test(document.querySelector('[data-mm-fig="weight"] [data-mm-value]')?.textContent)
+  && document.querySelector('[data-mm-fc]') && document.querySelector('.mm-rib .mm-pip'), null, { timeout: 40_000 });
+const MM_BOXES = '.mm-main > *, .mm-main > * > *, .mm-main > * > * > *';
+/** Where each box of the page stands in it, and how high it is. */
+const mmBoxes = (page, which = MM_BOXES) => page.evaluate((sel) => document.fonts.ready.then(() => {
+  const top = document.querySelector('.mm-main').getBoundingClientRect().top;
+  window.__BOXES__ = [...document.querySelectorAll(sel)].map((e) => { const r = e.getBoundingClientRect(); return [e, r.top - top, r.height]; });
+}), which);
+/** Which of them stand elsewhere since, or are higher or lower. */
+const mmMoved = (page) => page.evaluate(() => {
+  const top = document.querySelector('.mm-main').getBoundingClientRect().top;
+  const name = (e) => `${e.parentElement.className.split(' ')[0]} > ${e.nodeName.toLowerCase()}.${String(e.className).split(' ')[0]}`;
+  const still = window.__BOXES__.filter(([e]) => e.isConnected);
+  return { boxes: still.length, moved: still.map(([e, y, h]) => { const r = e.getBoundingClientRect(); return [name(e), r.top - top - y, r.height - h]; })
+    .filter(([, y, h]) => Math.abs(y) > 0.5 || Math.abs(h) > 0.5).map(([n, y, h]) => `${n}: ${y.toFixed(1)}px down, ${h.toFixed(1)}px higher`) };
+});
+async function measureMempool(width, height) {
+  const phone = width === PHONE.width;
+  const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: phone ? PHONE.deviceScaleFactor : 1, hasTouch: phone });
+  await ctx.addInitScript(watchShifts);
+  let letGo;
+  const w = mmWorld({ hold: new Promise((go) => { letGo = go; }) });
+  const give = handler(w);
+  await ctx.route('**/api/**', async (route) => { await new Promise((r) => setTimeout(r, MOCK_LATENCY_MS)); return give(route); });
+  const page = await ctx.newPage();
+  await page.clock.setFixedTime(w.t * 1000);
+  await throttle(ctx, page);
+  const start = Date.now();
+  const asked = page.waitForRequest((r) => r.url().includes('/api/xmr/mempool/queue'), { timeout: 40_000 });
+  await page.goto(base + RT.LIVE_MEMPOOL, { waitUntil: 'load' });
+  await asked;
+  await mmBoxes(page);
+  letGo();
+  await mmFigures(page);
+  await page.waitForTimeout(Math.max(1_500, 8_000 - (Date.now() - start)));
+  const out = { ...await page.evaluate(() => ({ cls: window.__CLS__, entries: window.__CLS_ENTRIES__ })), ...await mmMoved(page) };
+  await ctx.close();
+  return { ...out, cls: out.cls + INFLATE };
+}
+
+/* A pool that could be read only in part, and a read that fails after a good one, add their
+ * words to the strip, to the chain's head, to the drawing's foot and, from 1,700px on, to the
+ * column beside them. Those are ordinary answers, so their words have their room as well. No
+ * throttle: where a box stands does not depend on how fast the answers come. */
+async function measureLater([width, height]) {
+  const ctx = await browser.newContext({ viewport: { width, height } });
+  const w = mmWorld();
+  await ctx.route('**/api/**', handler(w));
+  const page = await ctx.newPage();
+  await page.clock.setFixedTime(w.t * 1000);
+  await page.goto(base + RT.LIVE_MEMPOOL, { waitUntil: 'load' });
+  await mmFigures(page);
+  await mmBoxes(page, `${MM_BOXES}, .mm-ib > *, .mm-ib > dl > *`);
+  const moved = [];
+  let boxes = Infinity;
+  for (const [words, answer] of [['the pool read failed', { queue: 'malformed', t: w.t + 45 }], ['read in part', { queue: 'ok', complete: false }]]) {
+    Object.assign(w, answer);
+    await page.clock.setFixedTime(w.t * 1000);
+    await page.waitForFunction((x) => document.querySelector('.mm-hd--chain [data-mm-note]')?.textContent.includes(x), words, { timeout: 40_000 });
+    const m = await mmMoved(page);
+    boxes = Math.min(boxes, m.boxes);
+    moved.push(...m.moved.map((x) => `${words} · ${x}`));
+  }
+  await ctx.close();
+  return { boxes, moved };
+}
+
+R.group(`verify-cls · the mempool page while its figures come — answers in the form of the real ones @${MOCK_LATENCY_MS}ms · ${CPU_THROTTLE}x CPU · Slow-4G · 8s from the start`);
+recorded.mempool = { runs: 1, routes: {} };
+for (const [width, height] of MM_SIZES) {
+  const m = await measureMempool(width, height);
+  recorded.mempool.routes[width] = { worst: m.cls, entries: m.entries };
+  if (m.cls > MM_CEILING / 2) for (const e of [...m.entries].sort((a, b) => b.value - a.value).slice(0, 4)) R.info(`     ${e.value.toFixed(4)} @${e.at}ms  ${topSource(e)}`);
+  if (MEASURE_ONLY) { R.info(`${width}px  CLS ${m.cls.toFixed(4)} · ${m.moved.length} of ${m.boxes} boxes moved`); continue; }
+  R.ok(m.cls <= MM_CEILING, `mempool page · ${width}px · CLS ${m.cls.toFixed(4)} ≤ ${MM_CEILING}`, 'what an answer brings has no room before it comes: see the boxes below');
+  R.ok(m.boxes > 60 && m.moved.length === 0, `mempool page · ${width}px · each of its ${m.boxes} boxes is as high with the figures as without, and stands where it stood`, `${m.moved.length} moved: ${m.moved.slice(0, 6).join(' | ')}`);
+}
+const later = await Promise.all(MM_SIZES.map(measureLater));
+for (const [i, [width]] of MM_SIZES.entries()) {
+  const { boxes, moved } = later[i];
+  if (MEASURE_ONLY) { R.info(`${width}px  ${moved.length} moved with a failed read or a part of the pool`); continue; }
+  R.ok(boxes > 60 && moved.length === 0, `mempool page · ${width}px · when a read fails after a good one, and when the pool is read only in part, each of its ${boxes} boxes stays as it is`, `${moved.length} moved: ${moved.slice(0, 6).join(' | ')}`);
 }
 
 if (MEASURE_ONLY && !INFLATE) {

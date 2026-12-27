@@ -13,7 +13,7 @@
 import * as React from "react";
 import { Stat } from "@/design/primitives";
 import { ProtoArtboard, ProtoStep } from "@/design/ProtoArtboard";
-import { ProtoCanvas } from "@/protocols/use-proto-canvas";
+import { FONT, INK_40, INK_60, ProtoCanvas } from "@/protocols/use-proto-canvas";
 import type { ProtoDrawFn } from "@/protocols/use-proto-canvas";
 import { Provenance } from "@/design/provenance";
 import { randHex } from "@/protocols/sim-random";
@@ -38,8 +38,6 @@ const SEALED_EVENTS: SealedEvent[] = [
   { id: "ch-2", kind: "change" },
   { id: "bal-1", kind: "balance" },
 ];
-
-const FONT = "11px 'JetBrains Mono', ui-monospace, monospace";
 
 export function CarrotView({ bg }: ViewProps) {
   const [keyGranted, setKeyGranted] = React.useState(false);
@@ -80,7 +78,7 @@ export function CarrotView({ bg }: ViewProps) {
     ctx.fillRect(lx - 12, ly, 24, 16);
     ctx.font = FONT;
     ctx.textAlign = "center";
-    ctx.fillStyle = "rgba(168,160,148,0.5)";
+    ctx.fillStyle = INK_60;
     ctx.fillText("SEALED · FOREVER", lx, ly + 38);
 
     const rowY = 92, rowH = 26;
@@ -88,10 +86,10 @@ export function CarrotView({ bg }: ViewProps) {
     SEALED_EVENTS.forEach((ev, i) => {
       const y = rowY + i * rowH;
       if (y > h - 10) return;
-      ctx.fillStyle = "rgba(168,160,148,0.4)";
+      ctx.fillStyle = INK_40;
       ctx.fillText(ev.kind.toUpperCase(), 16, y);
       ctx.fillStyle = ev.kind === "balance" ? "rgba(255,212,0,0.5)" : "rgba(184,122,255,0.45)";
-      ctx.fillText("██████████", 112, y);
+      ctx.fillRect(112, y - 10, 66, 13); // a bar, and no text
     });
   }, []);
 
@@ -115,7 +113,7 @@ export function CarrotView({ bg }: ViewProps) {
       ctx.lineTo(lx + 3, ly + 26); ctx.lineTo(lx - 3, ly + 26); ctx.closePath();
       ctx.stroke();
       ctx.textAlign = "center";
-      ctx.fillStyle = "rgba(168,160,148,0.4)";
+      ctx.fillStyle = INK_40;
       ctx.fillText("NO KEY GRANTED", lx, ly + 50);
       return;
     }
@@ -136,7 +134,7 @@ export function CarrotView({ bg }: ViewProps) {
     incomingEvents.forEach((ev, i) => {
       const y = rowY + i * rowH;
       if (y > h - 40) return;
-      ctx.fillStyle = "rgba(168,160,148,0.5)";
+      ctx.fillStyle = INK_60;
       ctx.textAlign = "left";
       ctx.fillText("incoming", 16, y);
       ctx.fillStyle = "rgba(94,211,244,0.95)";
@@ -148,7 +146,7 @@ export function CarrotView({ bg }: ViewProps) {
     ctx.strokeStyle = "rgba(168,160,148,0.15)";
     ctx.beginPath(); ctx.moveTo(16, totalY - 12); ctx.lineTo(w - 16, totalY - 12); ctx.stroke();
     ctx.textAlign = "left";
-    ctx.fillStyle = "rgba(168,160,148,0.5)";
+    ctx.fillStyle = INK_60;
     ctx.fillText("visible total (incoming only)", 16, totalY);
     ctx.textAlign = "right";
     ctx.fillStyle = "rgba(74,222,128,0.9)";
@@ -163,11 +161,11 @@ export function CarrotView({ bg }: ViewProps) {
   return (
     <ProtoArtboard
       label="Carrot · The keyhole"
-      kicker="MONERO FUTURE · v19 · BOUNDED VIEW KEYS · DESIGN · SPEC DRAFT"
+      kicker="MONERO FUTURE · BOUNDED VIEW KEYS · BETA · UNLIKELY ON THE NEW CURVES"
       title='Carrot — a <em>keyhole</em>, not the front door'
       sub="Carrot (Cryptonote Address on Rerandomizable-RingCT Output Transactions) is jeffro256's answer to the institutional question: how does a business prove revenue to an accountant without handing over surveillance-grade access to its whole financial life?"
       badges={[
-        { label: "Spec draft · 2027+", tone: "" },
+        { label: "No date set", tone: "" },
         { label: "No hard fork", tone: "acc" },
         { label: "Bounded disclosure", tone: "priv" },
       ]}
@@ -175,7 +173,7 @@ export function CarrotView({ bg }: ViewProps) {
       bg={bg}
       stage={
         <>
-          <div style={{ position: "absolute", top: 0, right: 0, fontFamily: "var(--f-mono)", fontSize: "var(--fs-label)", color: "var(--ink-40)", letterSpacing: "0.18em" }}>
+          <div className="proto-fig">
             FIG. 19 · THE KEYHOLE · BOUNDED DISCLOSURE
           </div>
 
@@ -269,16 +267,16 @@ export function CarrotView({ bg }: ViewProps) {
               Outgoing transfers need the spend key or the full view key — neither crosses. Balance is a spend-side computation, so it's sealed by the same boundary, not hidden by convention.
             </ProtoStep>
             <ProtoStep n={5} done title="No fork, wallet-by-wallet">
-              An addressing protocol, not a consensus change — Carrot rolls out per wallet, no hard fork, and is designed to stay compatible with today's addresses.
+              An addressing protocol, not a consensus change — Carrot was designed to roll out per wallet, with no hard fork, and to stay compatible with today's addresses. On the new curves its subaddresses don't work, and the developers lean to Jamtis in its place.
             </ProtoStep>
           </div>
 
           <div>
             <h6>Status</h6>
-            <div className="proto-ctrl-row"><span className="k">Status</span><span className="v" style={{ color: "var(--y-50)" }}>DESIGN · spec draft</span></div>
+            <div className="proto-ctrl-row"><span className="k">Status</span><span className="v" style={{ color: "var(--y-50)" }}>BETA · unlikely on the new curves</span></div>
             <div className="proto-ctrl-row"><span className="k">Author</span><span className="v">jeffro256</span></div>
             <div className="proto-ctrl-row"><span className="k">Era</span><span className="v">FCMP++</span></div>
-            <div className="proto-ctrl-row"><span className="k">Timeline</span><span className="v">2027+ · wallet-side</span></div>
+            <div className="proto-ctrl-row"><span className="k">Timeline</span><span className="v">no date set</span></div>
           </div>
 
           <div className="body" style={{ borderTop: "1px dashed var(--ink-10)", paddingTop: 12 }}>

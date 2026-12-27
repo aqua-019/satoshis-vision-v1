@@ -25,14 +25,14 @@
  * `./siteVersion` specifier does not resolve — Vite's resolver is more
  * forgiving than Node's, so an edge that builds fine can still break the gate.
  * Nothing needed the re-export: the only two consumers of the version identity
- * are `NavTop` (the leaf) and this gate (both modules, explicitly).
+ * are the foot (the leaf) and this gate (both modules, explicitly).
  */
 
 /** True for a PR-keyed release id (`#186`), false for a version-keyed one
  *  (`v5.0.20`).
  *
  *  Lives HERE and not in the `siteVersion.ts` leaf on purpose: that leaf is
- *  reachable from the eager entry via NavTop, so everything added to it is paid
+ *  reachable from the eager entry via the foot, so everything added to it is paid
  *  for by all fourteen routes at first paint. Only this module and its gate
  *  need the predicate, and both are lazy/offline.
  *
