@@ -49,7 +49,9 @@ export default function Auction() {
     const [s0, s1, s2, s3] = heap(is.sit), [w0, w1, w2, w3] = heap(is.out);
     set({ s0, s1, s2, s3, w0, w1, w2, w3, room: Math.max(is.seats, is.sits), me: is.me, mq: is.mq, pay });
   });
-  const kb = taken / 1000, always = nf(FREE / 1000), M = free(blocks), grown = taken > FREE, top = room(fee[3], M) / M - 1;
+  const kb = taken / 1000, always = nf(FREE / 1000), M = free(blocks), top = room(fee[3], M) / M - 1;
+  // what the last blocks took does not tell how many waited outside. Where they were as good as full, the page says so
+  const quiet = taken < FREE / 2, full = taken >= 0.95 * FREE, more = taken > FREE;
 
   return (
     <Frame
@@ -78,7 +80,8 @@ export default function Auction() {
       <Part
         title={<>How long <em>you wait</em></>}
         text={`${
-          halls.every((x) => x.wait === 1 && !x.waits) ? `${grown ? "The room has grown with the crowd" : "It is as quiet as this"}, and everybody gets into the next block. Let more payments come and see who waits.`
+          halls.every((x) => x.wait === 1 && !x.waits)
+            ? `${quiet ? "It is as quiet as this, and everybody gets into the next block" : at ? "So many fit in, and everybody gets into the next block" : "As many come as went into the last blocks, so everybody gets into the next one"}. Let more payments come and see who waits.`
             : "A rush of one hour, and you come after 20 minutes of it. A square is a block, and the full one is yours. The table does not count that the room grows when the crowd stays."
         } The highest fee per byte is seated first, and of two equal ones the older.`}
         side={<WorkedOut />}
@@ -86,7 +89,7 @@ export default function Auction() {
         {halls.map(({ wait }, l) => <Row key={PAY[l]} l={l} on={l === pay} wait={wait} cost={cost(l)} />)}
         <p style={{ maxWidth: "80ch", marginTop: 10, fontSize: 14, color: "var(--mut)" }}>
           {[...new Set(days.map(([d]) => d))].map((d) => `${d ? `From ${date(d)}` : "Read today"}: ${and(days.filter((x) => x[0] === d).map((x) => x[1]))}. `)}
-          An ordinary payment has {nf(blocks.by)} bytes, so {nf(is.seats)} fit into {nf(M / 1000)} kB. Yours has one input and two outputs, and that makes {nf(payment.bytes)}.
+          An ordinary payment has {nf(blocks.by)} bytes, so {nf(is.seats)} fit into {nf(M / 1000)} kB{M > FREE ? ", about as much as the last blocks took on average" : ""}. Yours has one input and two outputs, and that makes {nf(payment.bytes)}.
         </p>
       </Part>
       <Part
@@ -101,8 +104,9 @@ export default function Auction() {
           <div>
             <b className="fig">{kb < 0.5 ? "under 1" : nf(kb)} kB</b>
             <p>
-              So much {grown ? "" : `of the ${always} kB `}was taken on average in {of === 1 ? "the last block" : day ? `the ${of} blocks up to ${date(day)}` : `the last ${of} blocks`}.{" "}
-              {grown ? `Only ${always} kB are always free, so the room has grown with the crowd` : kb < FREE / 2000 ? "Most of the time nobody has to bid" : "On average there was room for all"}, and {part(mix[0])} chose the lowest fee.
+              So much {more ? "" : `of the ${always} kB `}was taken on average in {of === 1 ? "the last block" : day ? `the ${of} blocks up to ${date(day)}` : `the last ${of} blocks`}.{" "}
+              {quiet ? "Most of the time nobody has to bid" : !full ? "On average the blocks were not full" : more ? `That is more than the ${always} kB that always cost the miner nothing` : "That is as good as full"}, and {part(mix[0])} chose the lowest fee.
+              {full ? " How many waited outside, a block does not say." : null}
             </p>
           </div>
           <div>

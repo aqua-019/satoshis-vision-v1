@@ -67,7 +67,7 @@ export function sum(blocks: readonly Block[], often: string) {
         ? ["The queue stays.", `It gets longer for ${hours(peak)}. Then more payments go into a block than come, but after three days it is still there.`]
         : ["The queue gets longer.", full
           ? `After ${hours(full)} the blocks have grown to ${bytes(largest)}, and the rules allow no more so soon. The payments wait, whatever they pay.`
-          : `At this fee it doesn’t pay to grow beyond ${bytes(largest)} in three days. The payments wait, or they pay more.`];
+          : `At this fee the blocks grow too slowly to catch up. After three days they have ${bytes(largest)}. The payments wait, or they pay more.`];
   return { largest, longest, lost, gone, says, why };
 }
 /** The blocks, and what they come to. */
