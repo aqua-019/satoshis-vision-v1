@@ -57,21 +57,21 @@
 // a "no motion" assertion and call the contract discharged.
 
 import { launch, BASE, makeReporter } from './verify-lib.mjs';
-import { oldPage } from './scripts/folders.mjs';
+import { oldSim } from './scripts/folders.mjs';
 
 const R = makeReporter('verify-reduce');
 
-/** The 21 registered simulators — views/protocols.tsx's id list. */
+/** The registered simulators — views/protocols.tsx's id list — that run as they were. One in a folder is held by
+ *  verify-p-sim: with reduced motion no animation runs, no canvas is there, and every control still works. */
 const SIMS = [
   'decoy', 'dandelion', 'viewtags', 'ringct', 'stealth', 'fcmp',
   'seraphis', 'jamtis', 'carrot', 'cuprate', 'stressnet', 'ospead',
   'hearth', 'metronome', 'silo', 'thermostat', 'lighthouse', 'auction',
   'skyline', 'bloodhound', 'balance',
-];
+].filter(oldSim);
 
-const SIM_PAGE = oldPage('/learn/sim', 'with reduced motion none of the 21 simulators moves, each looked at once it is there, and with motion allowed they do', R);
 const SURFACES = [
-  ...(SIM_PAGE ? SIMS : []).map((p) => ({ name: `simulate?p=${p}`, url: `${BASE}/learn/sim?p=${p}` })),
+  ...SIMS.map((p) => ({ name: `simulate?p=${p}`, url: `${BASE}/learn/sim?p=${p}` })),
   { name: 'mempool', url: `${BASE}/live/mempool` },
 ];
 
@@ -157,7 +157,7 @@ for (const s of SURFACES) {
      smil.length ? `SMIL: ${[...new Set(smil)].slice(0, 6).join(' | ')}` : ''].filter(Boolean).join('\n     '));
 }
 R.ok(stillMoving === 0, `1 · ${SURFACES.length - stillMoving} of ${SURFACES.length} surfaces reach zero motion under reduce`);
-if (SIM_PAGE) R.ok(unmounted === 0, `1 · all ${SIMS.length} simulator surfaces mounted before being censused`,
+if (SIMS.length) R.ok(unmounted === 0, `1 · all ${SIMS.length} simulator surfaces mounted before being censused`,
   `${unmounted} censused a Suspense fallback — their motion results above are vacuous`);
 await reduceCtx.close();
 
@@ -182,7 +182,7 @@ const motionCtx = await browser.newContext({
 // Measured: the mempool page runs 2 CSS animations with motion allowed and 0
 // under reduce, so the control separates a live page from a blank one. (Its
 // canvases are drawn from the shared clock, which verify-mm holds.)
-for (const probe of [...(SIM_PAGE ? [`${BASE}/learn/sim?p=dandelion&tier=high`] : []), `${BASE}/live/mempool?tier=high`]) {
+for (const probe of [...(oldSim('dandelion') ? [`${BASE}/learn/sim?p=dandelion&tier=high`] : []), `${BASE}/live/mempool?tier=high`]) {
   const { css, smil } = await census(motionCtx, probe);
   R.ok(css.length + smil.length > 0,
     `2 · ${probe.replace(BASE, '')} · animates when motion is allowed (css ${css.length}, smil ${smil.length}) — proves §1 measured a live page`);

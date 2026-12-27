@@ -26,6 +26,7 @@
 import { launch, newThemedPage, makeReporter, BASE } from './verify-lib.mjs';
 // the charts need DATA, or there is nothing to measure: the feeds of verify-contrast, all of them answering
 import { feeds } from './verify-contrast-page.mjs';
+import { oldSim } from './scripts/folders.mjs';
 
 const R = makeReporter('verify-chart-legibility');
 const { browser, engine } = await launch();
@@ -41,13 +42,12 @@ const ROUTES = [
   '/live/markets/thesis',
   '/live/network',
   '/monero/tech',
-  '/learn/sim?p=decoy',
-  '/learn/sim?p=dandelion',
-  '/learn/sim?p=ringct',
-  '/learn/sim?p=fcmp',
-  '/learn/sim?p=bloodhound',
-  '/learn/sim?p=skyline',
+  // One in a folder draws its charts on a canvas, as large as it stands on the screen. verify-contrast has the size
+  // of their labels, and verify-p-sim keeps each drawing in its place.
+  ...['decoy', 'dandelion', 'ringct', 'fcmp', 'bloodhound', 'skyline'].filter(oldSim).map((p) => `/learn/sim?p=${p}`),
 ];
+/** A simulator that has an explainer beside its chart, as each of the old ones does. */
+const EXPLAINED = ROUTES.find((at) => at.startsWith('/learn/sim?p='));
 
 /** Everything the three assertions need, measured in one page-side pass. */
 const PROBE = () => {
@@ -133,11 +133,12 @@ for (const vp of PASSES) {
 
 // ── the lede:tick ratio — §2.3, "the chart is the focal point" ───────────────
 R.group('── type balance · caption must not out-size the chart ───────');
-{
+if (!EXPLAINED) R.skip('the explainer beside a chart is at most 1.6 times as large as its ticks', 'each simulator above is in a folder now, and has none');
+else {
   for (const vp of PASSES) {
     const page = await newThemedPage(browser, vp, 'indigo');
     await page.route('**/api/**', feeds());
-    await page.goto(BASE + '/learn/sim?p=decoy', { waitUntil: 'networkidle' });
+    await page.goto(BASE + EXPLAINED, { waitUntil: 'networkidle' });
     await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
     const m = await page.evaluate(() => {
       const lede = document.querySelector('.proto-panel .lede');

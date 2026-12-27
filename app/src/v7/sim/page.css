@@ -1,0 +1,158 @@
+@layer frame, page;
+
+/*
+ * What the simulators share beside frame.css. Ported from docs/v7-mockups/pages/src/sims/page.css, with
+ * .p-sim before each rule. The tables and lists at the end are for the ones that are still to come.
+ */
+
+/* a simulator without a folder is as it was: nothing of these two layers reaches into it */
+@layer frame { .p-sim:not(#x) :is(.sim-frame, .sim-frame *), .p-sim:not(#x) .sim-frame *::before, .p-sim:not(#x) .sim-frame *::after { all: revert-layer; } }
+
+@layer page {
+.p-sim:not(#x) :is(.sim-frame, .sim-frame *), .p-sim:not(#x) .sim-frame *::before, .p-sim:not(#x) .sim-frame *::after { all: revert-layer; }
+
+/* it inherits what it did, and has the same width */
+.p-sim:not(#x) .sim-frame { margin: 34px 0 0; color: var(--ink-100); font: 16px/normal var(--f-sans); -webkit-font-smoothing: auto; }
+@media (max-width: 1199px) { .p-sim:not(#x) .sim-frame { margin-inline: 18px; } }
+/* the site's blanket rules for a phone leave out the pages in folders, and here are those that it had */
+@media (max-width: 768px) {
+  .p-sim:not(#x) :is(.sim-frame, .sim-frame *) { min-width: 0 !important; overflow-wrap: anywhere; }
+  .p-sim .sim-frame [style*="grid-template-columns"]:not(.kpi-grid, .col-2, .col-3, .ob-row, .keep-cols) { grid-template-columns: 1fr !important; }
+  .p-sim .sim-frame :is(.card, [class*="panel"]) { padding: 14px !important; }
+  .p-sim:not(#x) .sim-frame { margin-inline: 14px; }
+}
+@media (max-width: 720px) { .p-sim:not(#x) :is(.sim-frame, .sim-frame *) { overflow-wrap: break-word; } }
+@media (max-width: 479px) { .p-sim:not(#x) .sim-frame { margin-inline: 12px; } }
+
+.p-sim h1.t { margin-top: 22px; }
+.p-sim .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 20px; }
+/* the chip that says so where the picture stands still: the reader wants it so, there is no script, or the stage found out */
+.p-sim .chip.stands { display: none; }
+@media (prefers-reduced-motion: reduce), (scripting: none) { .p-sim .chip.stands { display: inline-flex; } }
+.p-sim .play[data-still] .chip.stands { display: inline-flex; }
+.p-sim .play[data-near] { cursor: pointer; }
+/* the empty part of the dock lies over the picture, on a phone over all of it */
+.p-sim .stage .dock { pointer-events: none; }
+.p-sim .stage .dock > * { pointer-events: auto; }
+/* three places to choose from, or up to six as in Assembly line, go on in a second line where a phone has no room for them */
+.p-sim .dock .seg:has(> :nth-child(3)) { flex-wrap: wrap; }
+.p-sim .dock .seg > button { flex-grow: 1; }
+.p-sim .btn[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--hue); color: var(--hue2); }
+
+/* words that hang on the picture. The dark behind them is for the moments when it is bright there */
+.p-sim .lab, .p-sim .dmk { --px: max(100vw / 1600, var(--stage) / 900); position: absolute; left: calc(50% + var(--x, 0) * var(--px)); top: calc(50% + var(--y, 0) * var(--px)); display: none; white-space: nowrap; pointer-events: none; border-radius: 3px; background: rgba(5, 5, 6, .3); box-shadow: 0 0 0 5px rgba(5, 5, 6, .3); }
+.p-sim :is(.lab, .dmk)[data-on] { display: block; }
+.p-sim .lab { font: 500 13px/1.3 var(--sans); color: var(--tx); text-shadow: 0 0 10px #000, 0 0 3px #000; }
+.p-sim .lab span { display: block; font: 500 12px/1.5 var(--mono); color: var(--mut); }
+.p-sim .dmk { text-transform: none; letter-spacing: .02em; font-size: 13px; color: var(--tx); text-shadow: 0 0 8px #000, 0 0 3px #000; }
+/* what can be picked in it: the pointer is told by the picture, so these are for the keyboard. Where the picture stands still they are rings */
+.p-sim .spots { position: absolute; inset: 0; pointer-events: none; }
+.p-sim .spots button { position: absolute; left: -22px; top: -22px; width: 44px; height: 44px; border-radius: 50%; visibility: hidden; }
+.p-sim .spots button:focus-visible { outline-offset: -4px; border-radius: 50%; }
+.p-sim .play[data-still] .spots button:not([data-off]) { box-shadow: inset 0 0 0 1.5px var(--line2); }
+.p-sim .play[data-still] .spots button[data-on], .p-sim .spots button[data-on][data-off] { box-shadow: inset 0 0 0 2.5px #FFB27A; }
+/* on a phone the one that was looked for may lie outside the picture. Then its ring stands at the edge, and an arrow says to which side */
+.p-sim .spots button[data-on]:is([data-off="left"], [data-off="right"])::after { content: "→"; display: inline-block; font: 500 20px/1 var(--mono); color: #FFB27A; }
+.p-sim .spots button[data-on][data-off="left"]::after { transform: scaleX(-1); }
+.p-sim .play[data-past] .live { opacity: .3; }
+
+/* without a script nothing answers, neither in the picture nor in the dock, and the figures come from the day on which the page was built */
+@media (scripting: none) {
+  .p-sim .stage .dock::after { content: "The controls need JavaScript"; padding: 6px 10px; border-radius: 7px; background: rgba(8, 8, 10, .78); font: 500 13px/1.4 var(--mono); color: var(--tx); }
+  .p-sim .d-say::after { content: "Without JavaScript nothing here answers."; display: block; }
+  .p-sim .chip.here { display: inline-block; height: auto; padding-block: 6px; white-space: normal; line-height: 1.4; }
+  .p-sim .chip.here::after { content: " or when this page was built"; }
+}
+
+/* the card that says what just happened */
+.p-sim .dcard { position: absolute; left: 28px; bottom: 98px; width: 330px; padding: 18px 20px; border-radius: 15px; background: rgba(8, 8, 10, .74); backdrop-filter: blur(10px); box-shadow: inset 0 0 0 1px var(--line2); }
+.p-sim .dcard b { font: italic 500 25px/1.12 var(--voice); }
+.p-sim .dcard p, .p-sim .d-say::after { margin-top: 7px; font-size: 15.5px; line-height: 1.45; color: var(--mut); }
+.p-sim .dcard .num { margin-top: 12px; padding-top: 11px; border-top: 1px solid var(--line); font-size: 13.5px; color: var(--mut); }
+.p-sim .dcard .num b { font: 500 15px/1 var(--mono); color: var(--tx); }
+
+.p-sim .sld { display: inline-flex; align-items: center; gap: 14px; height: 40px; padding: 0 15px; border-radius: 11px; background: rgba(8, 8, 10, .78); backdrop-filter: blur(10px); box-shadow: inset 0 0 0 1px var(--line2); font: 500 13px/1 var(--mono); color: var(--mut); }
+.p-sim .sld input { appearance: none; width: 230px; height: 28px; margin: 0; background: none; cursor: pointer; }
+.p-sim .sld input::-webkit-slider-runnable-track { height: 5px; border-radius: 3px; background: linear-gradient(90deg, rgba(245, 239, 230, .22), var(--hue)); }
+.p-sim .sld input::-webkit-slider-thumb { appearance: none; width: 22px; height: 22px; border-radius: 50%; margin-top: -8.5px; background: #F5EFE6; box-shadow: 0 0 0 5px color-mix(in srgb, var(--hue) 28%, transparent); }
+.p-sim .sld input::-moz-range-track { height: 5px; border-radius: 3px; background: linear-gradient(90deg, rgba(245, 239, 230, .22), var(--hue)); }
+.p-sim .sld input::-moz-range-thumb { width: 22px; height: 22px; border: 0; border-radius: 50%; background: #F5EFE6; }
+.p-sim .sld .num { min-width: 7ch; text-align: right; color: var(--tx); font-weight: 500; }
+
+/* the parts below the stage */
+/* the canvas stands outside the flow: a box that takes its height from its width would grow round it, be drawn anew, and grow */
+.p-sim .cv { position: relative; display: block; width: 100%; }
+.p-sim .cv > canvas { position: absolute; inset: 0; }
+/* without a script there is none, and the words that describe it stand there */
+@media (scripting: none) { .p-sim .cv::before { content: attr(aria-label); display: block; max-width: 60ch; color: var(--mut); } }
+.p-sim .sh p a { color: var(--hue2); text-decoration: underline; text-underline-offset: 3px; }
+.p-sim .two3 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 52px; }
+.p-sim .big3 { display: flex; align-items: center; gap: 18px; margin-bottom: 20px; }
+.p-sim .big3 b { flex: none; min-width: 1.2em; font: italic 500 66px/.9 var(--voice); color: #FFB27A; }
+.p-sim .big3 span { max-width: 30ch; font-size: 16px; line-height: 1.4; color: var(--mut); }
+.p-sim .three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px; }
+.p-sim .three > div { padding-top: 18px; border-top: 1px solid var(--line); }
+.p-sim .three b { display: block; font: italic 500 27px/1.12 var(--voice); }
+.p-sim .three p { margin-top: 8px; font-size: 16px; color: var(--mut); }
+.p-sim .three .fig { font: 500 38px/1 var(--sans); letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.p-sim .more21 { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+.p-sim .more21 a { display: block; padding: 13px 14px 15px; border-radius: 12px; text-decoration: none; background: var(--sf); box-shadow: inset 0 0 0 1px var(--line); }
+.p-sim .more21 b { display: block; font: 500 15px/1.25 var(--sans); }
+.p-sim .more21 span { font: 500 12px/1.5 var(--mono); color: var(--c); }
+.p-sim .more21 a:hover, .p-sim .more21 [aria-current] { box-shadow: inset 0 0 0 1px var(--c); }
+
+/* tables and lists: ringct, fcmp, seraphis, jamtis, carrot, cuprate, auction */
+.p-sim .dh { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 20px; margin: 14px 0 0; }
+.p-sim .dh dt, .p-sim .dh dd { margin: 0; padding: 13px 0; border-top: 1px solid var(--line); font-size: 16px; }
+.p-sim .dh dt small { display: block; font-size: 14px; color: var(--mut); }
+.p-sim .dh dd { font-size: 19px; text-align: right; }
+.p-sim .dh dt:last-of-type, .p-sim .dh dd:last-of-type { color: var(--hue2); }
+.p-sim .dhs { display: flex; align-items: center; gap: 22px; flex-wrap: wrap; margin-top: 22px; padding: 18px 22px; border-radius: 14px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hue) 45%, transparent); }
+.p-sim .dhs span { color: var(--mut); }
+.p-sim .dhs b { font-size: 24px; font-weight: 500; }
+.p-sim .dhs .btn { margin-left: auto; }
+.p-sim .lck { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 52px; }
+.p-sim .lck ul { list-style: none; margin: 0; padding: 0; }
+.p-sim .lck li { display: grid; grid-template-columns: minmax(0, 1fr) 7ch 14ch; gap: 16px; align-items: baseline; padding: 13px 0; border-top: 1px solid var(--line); font-size: 16px; }
+.p-sim .lck i { font-style: normal; text-align: right; color: var(--mut); }
+.p-sim .lck b { font-weight: 500; text-align: right; font-size: 19px; }
+.p-sim .lck .hd { border: 0; padding-bottom: 10px; font: 500 12px/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--low); }
+.p-sim .lck .hd b, .p-sim .lck .hd i { font: inherit; color: inherit; }
+.p-sim .lck .sum { border-top: 1px solid var(--line2); grid-template-columns: minmax(0, 1fr) auto; }
+.p-sim .lck .sum i { display: none; }
+.p-sim .lck .sum b { font-size: 25px; }
+.p-sim .tw { overflow-x: auto; }
+.p-sim .tb5 { width: 100%; border-collapse: collapse; }
+.p-sim .tb5 th { padding: 0 14px 12px 0; font: 500 12px/1.3 var(--mono); letter-spacing: .05em; text-transform: uppercase; text-align: left; color: var(--low); }
+.p-sim .tb5 td { padding: 15px 14px 15px 0; border-top: 1px solid var(--line); font-size: 16px; }
+.p-sim .tb5 tbody tr { cursor: pointer; }
+.p-sim .tb5 tbody tr:hover td { color: var(--hue2); }
+.p-sim .tb5 td:first-child { font: italic 500 22px/1.1 var(--voice); white-space: nowrap; }
+.p-sim .tb5 i { display: inline-block; width: 13px; height: 13px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px rgba(245, 239, 230, .34); }
+.p-sim .tb5 .y { background: var(--hue); box-shadow: 0 0 12px color-mix(in srgb, var(--hue) 60%, transparent); }
+.p-sim .tb5 .h { background: linear-gradient(90deg, var(--hue) 50%, transparent 50%); box-shadow: inset 0 0 0 1.5px var(--hue); }
+.p-sim .aurow { display: grid; grid-template-columns: 250px minmax(0, 1fr) 170px; gap: 28px; align-items: center; padding: 17px 0; border-top: 1px solid var(--line); }
+.p-sim .aurow b { display: block; font: italic 500 25px/1.1 var(--voice); }
+.p-sim .aurow span { display: block; margin-top: 3px; font-size: 14px; color: var(--mut); }
+.p-sim .aurow.on b { color: var(--c); }
+.p-sim .aurow .w { font-size: 17px; text-align: right; }
+.p-sim .sq { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+.p-sim .sq i { width: 12px; height: 12px; border-radius: 3px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 55%, transparent); }
+.p-sim .sq .me { background: var(--c); box-shadow: 0 0 14px color-mix(in srgb, var(--c) 70%, transparent); }
+.p-sim .sq em { margin-left: 8px; font: 500 13px/1 var(--mono); color: var(--mut); }
+
+@media (max-width: 900px) {
+  .p-sim .dcard { position: static; order: 6; width: auto !important; margin-top: 12px; }
+  .p-sim :is(.lab, .dmk)[data-on] { display: none; }
+  .p-sim .sld { width: 100%; }
+  .p-sim .sld input { flex: 1; width: auto; min-width: 0; }
+  .p-sim .two3 { grid-template-columns: minmax(0, 1fr); gap: 40px; }
+  .p-sim .three { grid-template-columns: minmax(0, 1fr); gap: 22px; }
+  .p-sim .more21 { grid-template-columns: 1fr 1fr; }
+  .p-sim .lck { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+  .p-sim .lck li { grid-template-columns: minmax(0, 1fr) 6ch 12ch; gap: 10px; }
+  .p-sim .tb5 { min-width: 640px; }
+  .p-sim .aurow { grid-template-columns: minmax(0, 1fr) auto; gap: 12px 20px; }
+  .p-sim .aurow .sq { grid-column: 1 / -1; order: 3; }
+}
+}
