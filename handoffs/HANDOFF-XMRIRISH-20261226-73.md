@@ -172,6 +172,7 @@ LOOP LOG:
 - Quality round 1 of 2 · FAIL · High 0, Medium 6, Low 12 · `fcmp/form.tsx`: all-that-a-guesser-has · `bloodhound/form.tsx`: can't-see-what-comes-after, marked-with-nothing-marked · `fcmp/check.mjs`: looks-only-at-the-stage, looks-only-for-whole-sentences · `bloodhound/check.mjs`: run-compared-on-one-trail · Low: NOTES 5, 9, 10 and 11, and three gaps in this section, closed
 - Quality round 2 of 2 · REQUEST CHANGES · High 0, Medium 1, Low 3 · `bloodhound/check.mjs`: checked-against-its-own-function · Low: NOTES 2 and 9
 - Design round 2 of 2 · REQUEST CHANGES · High 0, Medium 1, Low 2 · `bloodhound/scene.ts`: one-of-them-with-the-orange-way-in-view · Low: NOTES 2 and 3
+- After it, found on a rehearsed merge by a gate that section 6 leaves to CI: `verify-future.mjs`: camera's-number-taken-for-a-year, repaired in `5f9c4cb`
 
 *Base: `c5afca0383670d8092d6c7b5215db3300c5ce8c8`, the head of the branch of -68 when this one began. to follow*
 
@@ -276,6 +277,7 @@ Not in the table, because they say nothing of their own: the headings of the pan
 | The sums | the real bird of 40 payments | the hound's choice and the coin's way in 40 runs |
 | The scene | 262,728 points with 13 numbers each, the shader, the camera, the second of the still | 226,777 points on each of two trails, the shader, the camera, the second of the still |
 | The state | the 64 numbers of the shader, the light, the fog and the camera, at 4 moments in 4 states, and where the 16 birds are | the same at 3 moments in 4 states. And three runs, two on trails with rings and one on an open ledger, picture by picture from the last one before the hound sets out to the 620th, with where each ends |
+| The way of the coin on the snow | | on 33 trails at 100 points each, for the band of light over the still, and on 100 trails at 388 points, for what the scene says of its last picture |
 | Both | the title, the chip, the picture in motion (90 of 100 of the light at the same place), the parts and the controls by name, and at least as many labels, drawings and sources | |
 
 **The faults that were planted.** Each line of the two `check.mjs` was red at least once, on a copy with the fault, in one browser. Unbroken, all are green. No assertion of a shared gate went, and one was changed.
@@ -303,7 +305,7 @@ DISCLOSED:
 - **One browser beside the container's own** was loaded into the scratch folder: 148.0.7778.96, which CI has.
 PR: to follow
 LOG-LINE: to follow
-NOTES: for L2. 1 is a question, 2 to 9 are what the reviews called Low and nobody repaired, the rest was seen on the way. **17 is for the sessions that build Carrot, Jamtis and Seraphis now.**
+NOTES: for L2. 1 is a question, 2 to 9 are what the reviews called Low and nobody repaired, the rest was seen on the way.
 
 1. **May the camera of Bloodhound follow the hound further?** As in the mockup it goes with it 0.62 of the way, and to the sides no further than 330. So at the end of 1,000 runs the hound is outside the picture in 405 at 1,440 px, in 396 at 1,760 and in 741 at 390, while the card says "It stands in the snow." or, on an open ledger, "There it is." If the camera followed the whole way it would be none at all three. Section 4 wants the camera one to one, so it stayed.
 2. Bloodhound: what the card says at the end of a run fits the window in which it ran. Who makes the window much narrower after it, or turns the phone, can read "The orange one was right" with nothing orange in the picture, or the other way round. The camera's slow swing can do the same with a way that touches the edge.
@@ -321,7 +323,7 @@ NOTES: for L2. 1 is a question, 2 to 9 are what the reviews called Low and nobod
 14. **The first load of `?p=fcmp` is a little over the bare 110,000 bytes,** within the room that the gate gives for each folder of a page and of a simulator. The shared scripts grow with the simulators that come: `geo.ts` took up to 499 bytes more with these two.
 15. At 390 px the band "DEGRADED" covers the first line of the title. That is the frame's, on every page with a stage. And the front edge of the snowfield can be seen there, as in the mockup. Both are for 7.1.
 16. `verify-p-sim` reads where the things in the picture are right after a press on a phone. In a scene that moves fast it could tap beside one. It did not here.
-17. **`verify-future` can turn red on the still of Carrot, Jamtis or Seraphis, too, with nothing wrong,** as it did on Murmuration's: when one of the camera's numbers in `stills/index.ts` ends in four digits that look like a year from 2027 on. Section 6 does not have that gate, so it shows only in CI. The line that is changed here stops it for all of them.
+17. **`verify-future` could turn red on a still of Carrot, Jamtis or Seraphis, too, with nothing wrong,** as it did on Murmuration's: when a number of the camera in `stills/index.ts` has four digits that look like a year from 2027 on. Those that -74 has pushed have none today, but each new still can bring one. Section 6 does not have that gate, so it shows only in CI. The line that is changed here stops it for all of them.
 
 ## 8 · FEEDBACK (L2 to L3, read first)
 
