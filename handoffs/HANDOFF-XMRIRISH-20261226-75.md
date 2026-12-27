@@ -4,7 +4,7 @@ project: XMR.IRISH
 task_id: XMRIRISH-20261226-75
 branch: claude/confident-meitner-fj9m8s
 base: v7
-status: in_progress
+status: done
 archived: false
 mode: normal
 outcome: "Twin engines, Wind tunnel and Auction stand as approved: one block through two programs, a storm of payments on one block, and a hall with 128 seats."
@@ -142,11 +142,11 @@ In the mockup one file holds a whole simulator: `scene` is its picture, `dock` i
 - [x] Every fixed fact has a link, and a day or at least a year, and the gate counts them. Fails when: one has none.
 - [x] Every control works with the keyboard alone and by touch alone, and what it changes is read out once. With reduced motion every state can still be reached. Leaving the simulator stops it: no frame, no timer, no worker.
 - [x] The list of D stands in section 7, and L2 can tick it off without opening the old three.
-- [ ] `git diff --name-only origin/v7...HEAD`, after the last merge, names nothing outside YOURS.
-- [ ] Each new or changed assertion was seen to fail once on a broken copy, listed in section 7, and each that went is named with its subject. The section 6 commands exit 0.
+- [x] `git diff --name-only origin/v7...HEAD`, after the last merge, names nothing outside YOURS.
+- [x] Each new or changed assertion was seen to fail once on a broken copy, listed in section 7, and each that went is named with its subject. The section 6 commands exit 0.
 - [x] The `verify` skill was run on `/learn/sim?p=cuprate`, `/learn/sim?p=stressnet` and `/learn/sim?p=auction`, each with every control moved once, at 1,760, 1,440 and 390 px, with the steps in section 7.
 - [x] `design-reviewer` compared every section and state with the mockup, still and moving, in Classic, with one look each at Indigo and Phosphor. `director-quality` re-judged the rules against their sources, the numbers, and the list of D. Both in a fresh context. No finding of Medium or higher is left.
-- [ ] Section 7 is filled, with a `LOG-LINE:` and `NOTES:`, and `status:` is `done`.
+- [x] Section 7 is filled, with a `LOG-LINE:` and `NOTES:`, and `status:` is `done`.
 - [ ] The draft pull request into `v7` is open with Known limits in its text, the last commit is pushed, and CI is green on it.
 
 ## 6 · VERIFY COMMANDS
@@ -165,10 +165,12 @@ Then, with the built site served as `verify-site.mjs` says, these one after the 
 
 ## 7 · REPORT
 
-STATUS: in progress
+STATUS: DONE. Everything in section 3 is built, tested and reviewed. The branch holds `v7` at `430d9ee`, with -54 in it (#288), `main` at `a451c2d` (#286), and the branch of -68 up to its last commit, `445b544` (#292). L2 may want to look first at DECISIONS, at what stands in bold in the list of D, and at the first part of NOTES.
 MODEL: the lead for the code, the gates and the pictures; `design-reviewer` and `director-quality` as judges, each on the model pinned for its seat in CLAUDE.md's lineup.
 EFFORT: the two seats as pinned. For the lead `printenv CLAUDE_EFFORT` prints `max`.
-GATE-TALLY: evaluated 15 boxes, 4 open. All four wait for -68 in `v7`: what the branch changes after the last merge, section 6 after it, this section as `done`, and the draft. Section 6 is rehearsed on the tree with all of -54 and -68 in it, every line exit 0: `verify-p-sim` 77 for the three, `verify-sims` 38, `verify-stage` 122, `verify-hydrate` 43, `verify-origins` 19, `verify-contrast` 151, `verify-mobile` 81, `verify:bundle` 75, `verify:static`, and the 19 of `api/_tests`. The run that counts comes after the last merge.
+GATE-TALLY: evaluated 15 boxes, 1 open: it asks for a green CI on the commit that holds this report, so it cannot be ticked here. The pull request carries the result. Two boxes need a word:
+- **The box about files outside YOURS** is counted against the branch of -68, as L2 ruled. `git diff --name-only origin/claude/nifty-lovelace-nf76y2...HEAD` names the 30 files of the three folders and this file, and nothing else.
+- **The commands of section 6** ran on `58c0cfc`, the tree with `v7`, `main` and all pages of -68 in it. Each exits 0: `verify-p-sim` 77 for the three, `verify-sims` 37, `verify-stage` 121, `verify-hydrate` 42, `verify-origins` 18, `verify-contrast` 150, `verify-mobile` 80, `verify:bundle` 75, `verify:static`, and the 19 of `api/_tests`. The browser gates ran one after the other, in CI's version of Chromium, 148, and with CI's fonts. Before the merge they had been as green in the newer one of this machine. After `58c0cfc` came the last commits of -68, which change its report alone, so only the part without a browser ran once more. Three lines skip themselves: one of `verify-hydrate` and one of `verify-contrast` ask after the old page at `/learn/sim`, and one of `verify-mobile` could not fail there and says so.
 REVIEW: two rounds, the most that section 4 allows, all in fresh contexts that did not build it. `director-quality` for the rules, the numbers, the checks and the list of D, `design-reviewer` for the look and the use.
 - Round 1, five passes: 33 findings, 4 High, 11 Medium, 18 Low. The High and Medium ones were reproduced and repaired.
 - Round 2, three passes, only on what had changed: 16 findings, 2 High, 7 Medium, 7 Low. The nine High and Medium ones were reproduced and repaired. Three of the Low ones were wrong lines of this section and are corrected, one went with a repair, and three stand under NOTES.
@@ -177,7 +179,7 @@ REVIEW: two rounds, the most that section 4 allows, all in fresh contexts that d
 SCENARIO-STATUS: none, normal mode
 LOOP LOG: round 1: 33 (4 High, 11 Medium, 18 Low) · round 2: 16 (2, 7, 7) · one fingerprint came back: `stressnet/storm.ts` · why the queue does not go away · High. The mockup says that a much larger block "doesn’t pay". My first repair named the size and kept that reason, and the reason is what is wrong: the blocks go on growing, only too slowly. Now the card says that, and the check asks of every storm that says it whether it is so.
 
-*Base: `c5afca0`, the branch of -68 as it was at the start, with its later commits up to `3fec511` merged in, and with them all of -54, up to `e80761f`. To follow: `v7` with both in it.*
+*Base: `c5afca0`, the branch of -68 as it was at the start, with its later commits up to `3fec511` merged in, and with them all of -54. Then `v7` at `430d9ee`, which has -54 now, `main` at `a451c2d`, and the end of -68, `445b544`. Nothing clashed in any of these merges. The stills were taken again on the merged tree, and not one byte of them changed.*
 
 **Every number that the gate compares with the mockup**
 
@@ -370,7 +372,8 @@ One more fault of mine was none: half a payment, which the line about the mockup
 - With the script of the scene blocked, and with reduced motion: the still, the chip "Still picture", and the card says what the picture shows. `?p=auctionx`, `?p=AUCTION`: "There is no machine by that name." The window from 1,440 to 390 and 1,760 px, also while the page loads: the drawings are drawn anew.
 - Nothing stood out to the side. The console had the 501 of the local server and a hint about the missing graphics card, and nothing else.
 
-DECISIONS: none so far.
+DECISIONS:
+1. **Ruled by L2 on 27 Dec 2026 (UTC):** this one does not wait until -68 is in `v7`. `v7`, with -54 in it, and then the branch of -68 come in here, each with `--no-ff`, section 6 runs on that tree, and the draft is opened before -68 is merged. Its text says that it holds the commits of -68 and is merged after it. What stands outside YOURS is counted against the branch of -68 and not against `v7`. The limit: the files of -68 stay as they are, and one that has to change is named under NOTES. None has to. `main` had moved as well, so it came in by the rule of section 4.
 LEDGER-LINE: none.
 INFERRED:
 - **You are one of the payments** that the slider names, and not one more. So with one payment and one fee nobody is before you.
@@ -378,7 +381,7 @@ INFERRED:
 - **After five days the table stops counting:** "not in sight, more than 5 days". On the page's own readings that never happens, with a live mix and other fees it may.
 - **An answer of the feed that is older than a day names its day,** as the readings of 26 Dec 2026 do.
 - **The long median is a bound in the Wind tunnel:** blocks of 30 MB at most. Three days are 2,160 of the 100,000 blocks that it counts, so it stays at 300 kB, and the median counts for 50 times that. The handoff does not name it, `cryptonote_config.h` does.
-SCOPE SWEEP: the three folders and this file. No shared gate had to change, nothing was added to the packages, and `git diff --name-only` names nothing else.
+SCOPE SWEEP: the 30 files of the three folders, and this file. No shared gate had to change, and nothing was added to the packages. Against `v7` the list is longer by the work of -68 and by the five files that came from `main`.
 DISCLOSED:
 - **Two environment values were printed besides the one that is allowed:** `CHROME_PATH` and `PLAYWRIGHT_BROWSERS_PATH`, when I looked for the browser of this machine. They are paths and no secrets.
 - **I asked the project's own preview three times** for the live answers that the Auction reads. It sent me to its login, and I left it at that.
@@ -386,7 +389,8 @@ DISCLOSED:
 - My first runs in Indigo and Phosphor set the theme with a key that the site does not know, so they were in Classic. They were made again with the right one, and each run printed the theme that the page wore. What stands above under the `verify` skill is what these showed.
 - The merge `d47c531` carries git's own message, without the lines that name its author's tool.
 PR: to follow
-LOG-LINE: to follow
+LOG-LINE:
+- XMRIRISH-20261226-75 · done · v7 — three simulators stand as approved. Twin engines sends one block through monerod and Cuprate, and with one program alone nobody notices its mistake. Wind tunnel works out three days of blocks from how many payments come, what they pay and how large they are. Auction seats 128 payments by their fee and says how long the others wait, with the fees, the price and the choices of the last 240 blocks. The rules of both stand in one file, `stressnet/rules.ts`, and are held against Monero's own code in whole piconero
 NOTES, for L2:
 
 *To look at, or to decide*
