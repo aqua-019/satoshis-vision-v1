@@ -22,7 +22,7 @@ const words = (s: number) =>
 export default function Ospead() {
   // `s` is the cut that is seen, `goal` where it goes, `said` the one that was read out, `turn` how often it was changed
   const [{ s, goal, said, turn }, put] = React.useState({ s: 0, goal: 0, said: 0, turn: 0 });
-  const set = useStage(), still = useStill(), going = s !== goal, back = goal > 0.5;
+  const set = useStage(), still = useStill(), going = s !== goal, back = goal > 0.5, step = Math.round(s * 100);
   const right = React.useMemo(() => best(cut(s)), [s]), ear = React.useMemo(() => best(cut(said)), [said]);
   React.useEffect(() => set({ s }));
 
@@ -57,21 +57,21 @@ export default function Ospead() {
         <>
           <div className="sr-only">{words(said)}<p>Right in {(ear * 100).toFixed(1)} of 100 rings, as if only {(1 / ear).toFixed(1)} coins stood there.</p></div>
           <div aria-hidden="true">{words(s)}</div>
-          {still && s > 0 ? <p>The picture stands still and shows today’s cut.</p> : null}
+          {still && said > 0 ? <p>The picture stands still and shows today’s cut.</p> : null}
         </>
       }
       running={<span aria-hidden="true">Right in <b>{(right * 100).toFixed(1)}</b> of 100 · as if only <b>{(1 / right).toFixed(1)}</b> stood there</span>}
       dock={
         <>
           <Slider
-            label="The cut" min={0} max={100} at={Math.round(s * 100)} says={s < 0.02 ? "as today" : s > 0.98 ? "the new one" : `${Math.round(s * 100)}%`}
+            label="The cut" min={0} max={100} at={step} says={step === 0 ? "as today" : step === 100 ? "the new one" : `${step}%`}
             move={(x) => put((c) => ({ ...c, s: x / 100, goal: x / 100, turn: c.turn + 1 }))}
           />
           <Btn pri onClick={() => put((c) => ({ ...c, goal: +!back, s: still ? +!back : c.s, turn: c.turn + 1 }))}>{back ? "Back to today’s" : "Cut it anew"}</Btn>
         </>
       }
     >
-      <Sixteen s={Math.round(s * 100) / 100} turn={turn} />
+      <Sixteen s={step / 100} turn={turn} going={going} />
       <Part title={<>Why nobody wears it <em>yet</em></>} side={<Source of={ospead}>Rucknium, OSPEAD</Source>}>
         <div className="three">
           <div>
@@ -92,22 +92,22 @@ export default function Ospead() {
   );
 }
 
-const Sixteen = React.memo(function Sixteen({ s, turn }: { s: number; turn: number }) {
-  // the answer is read out after the button beside it, and not when the cut has been changed since
+const Sixteen = React.memo(function Sixteen({ s, turn, going }: { s: number; turn: number; going: boolean }) {
+  // the answer is read out after the button beside it, as a whole and once the cut is at rest, and not when the cut has been changed since
   const [{ seed, asked }, draw] = React.useState({ seed: FIRST, asked: -1 });
   const decoys = React.useMemo(() => cut(s), [s]), on = React.useMemo(() => thousand(decoys), [decoys]), ring = React.useMemo(() => sixteen(seed, decoys), [seed, decoys]);
   const n = on.filter(Boolean).length, own = age(ring.ages[0]), named = age(ring.ages[ring.guess]);
   return (
     <Part
       title={<>Sixteen coins, <em>one is real</em></>}
-      text="An observer sees sixteen ages and names the one that the coat covers worst. Blue is how old real coins are, gold how old the decoys are. An age counts from the moment when the coin can be spent."
+      text="An observer sees sixteen ages and names the one that the coat covers worst. Blue is how old real coins are, gold how old the decoys are. Nobody can see the blue curve: it is an estimate, shaped so that both published results come out. An age counts from the moment when the coin can be spent."
       side={<div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}><Btn onClick={() => draw({ seed: seed + 1, asked: turn })}>Another sixteen</Btn><WorkedOut /></div>}
     >
       <div className="two3">
         <div>
           <Curves decoys={decoys} ring={ring} seed={seed} />
-          <p className="mut" aria-live={asked === turn ? "polite" : "off"} style={{ marginTop: 12, minHeight: "3em" }}>
-            <span className="sr-only">Ring {seed - FIRST + 1}. </span>
+          <p className="mut" aria-live={asked === turn && !going ? "polite" : "off"} aria-atomic="true" style={{ marginTop: 12, minHeight: "3em" }}>
+            <span className="sr-only">{going ? null : `Ring ${seed - FIRST + 1}. `}</span>
             {ring.guess === 0
               ? <><span style={{ color: "#FF9AAA" }}>Right this time.</span> He named a coin that is {named} old, and it was the real one.</>
               : <><span style={{ color: "#BFE2FF" }}>Wrong.</span> He named a coin that is {named} old. The real one is {own === named ? "just as old" : `${own} old`}.</>}

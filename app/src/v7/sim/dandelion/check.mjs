@@ -1,7 +1,6 @@
 /** What only Botanical bloom has to hold. verify-p-sim.mjs calls it, after what it asks of every simulator. */
 import { readFileSync } from 'node:fs';
 
-/** The last column of the histogram says that it holds the longer ones as well, and the mockup's has no name. */
 export default async function check({ R, open, load, mock, until, ready }) {
   const T = await load('stem.ts'), { rule } = await load('facts.ts'), { lcg } = await load('../random.ts'), lit = (all) => all.filter(Boolean).length;
 
@@ -12,13 +11,16 @@ export default async function check({ R, open, load, mock, until, ready }) {
   R.ok(!other.length && stems[0].hops === 7 && long > 0, `300 stems are the mockup's, number by number, but for ${long} that it cuts after 17 hops`, `other ones: ${other.slice(0, 9).join(', ')} · longer than 17: ${long}`);
 
   // the network and the 3,000 stems: the mockup's own lines, worked out here beside ours
-  const src = readFileSync(new URL('../../../../../docs/v7-mockups/pages/src/sims/10-dandelion.js', import.meta.url), 'utf8');
-  const due = new Function('lcg', '$', `${src.slice(src.indexOf('const N=600,'), src.indexOf('A.draw=()=>'))} return { flood: F, stem: S, long: H };`)(lcg, () => ({}));
+  const src = readFileSync(new URL('../../../../../docs/v7-mockups/pages/src/sims/10-dandelion.js', import.meta.url), 'utf8'), lines = src.slice(src.indexOf('const N=600,'), src.indexOf('A.draw=()=>'));
+  const run = (lines) => new Function('lcg', '$', `${lines} return { flood: F, stem: S, long: H };`)(lcg, () => ({})), due = run(lines);
   const work = T.guesses();
   let step = work.next();
   while (!step.done) step = work.next();
   const is = step.value, same = ['flood', 'stem', 'long'].every((k) => is[k].join() === due[k].join());
   R.ok(same && lit(is.flood) === 231 && lit(is.stem) === 97 && is.flood.length === 1000 && is.stem.length === 1000 && T.COMPUTERS === 600 && T.LISTEN === 60, `on the mockup's network the first guess is right for ${lit(is.flood)} of 1,000 told at once and for ${lit(is.stem)} with a stem, payment by payment, and ${T.STEMS} stems are as long as there`, `the mockup has ${lit(due.flood)} and ${lit(due.stem)} · ${is.long} · ${due.long}`);
+  // the same once more, but what is guessed from a bloom counts for nothing
+  const straight = lit(run(lines.replace('return flood(at)', 'return flood(at),-1')).stem);
+  R.ok(straight < lit(is.stem) && straight >= 0.9 * lit(is.stem), `with a stem they are right “almost only when the sender hands it straight to one of them”: ${straight} of the ${lit(is.stem)} times`);
 
   const many = Array.from({ length: 10_000 }, (_, i) => T.stem(i + 6).hops), mean = many.reduce((a, b) => a + b) / many.length;
   R.ok(rule.tells === 20 && Math.abs(mean - 5) <= 0.25 && Math.min(...many) === 1, `ten thousand stems have ${mean.toFixed(2)} hops on average, and the shortest has ${Math.min(...many)}`);
@@ -56,16 +58,30 @@ export default async function check({ R, open, load, mock, until, ready }) {
   for (let i = 0; i < 60 && left > before[1] / 4; i++) { await live.waitForTimeout(150); left = await glow(); }
   const after = await names();
   R.ok(before[0] === 'the sender' && after === 'heard here first' && before[1] > 40 && left <= before[1] / 4, `“What a listener sees” puts the light of the sender out (${before[1]} → ${left}), and the name stands at the bloom`, `${before[0]} → ${after}`);
+
+  /** Where the name of the bloom hangs, 104 px above it, and how far from that bloom the red round it lies, up or down: these are the listener's rings. */
+  const bloom = () => live.evaluate(() => {
+    const cv = document.querySelector('.stage canvas'), s = cv.getBoundingClientRect(), w = 720, h = Math.round((w * s.height) / s.width), c = Object.assign(document.createElement('canvas'), { width: w, height: h }).getContext('2d'), red = [];
+    c.drawImage(cv, 0, 0, w, h);
+    const px = c.getImageData(0, 0, w, h).data, name = [...document.querySelectorAll('.stage .lab')].find((e) => e.textContent === 'heard here first' && e.checkVisibility())?.getBoundingClientRect().y;
+    for (let i = 0; i < px.length; i += 4) if (px[i] > px[i + 1] + 30 && px[i] > px[i + 2] + 30) red.push(Math.floor(i / 4 / w));
+    return name === undefined ? null : { name, off: s.y + (red[red.length >> 1] * s.width) / w - name - 104 };
+  });
+  const grown = async (not) => { let b; for (let i = 0; i < 100; i++) { b = await bloom(); if (b && Math.abs(b.name - not) > 40 && Math.abs(b.off) <= 30) break; await live.waitForTimeout(150); } return b; };
+  const one = await grown(-1000);
+  await live.getByRole('button', { name: 'Send another' }).click();
+  const two = await grown(one?.name);
+  R.ok(one && two && Math.abs(two.name - one.name) > 40 && [one, two].every((b) => Math.abs(b.off) <= 30), `“Send another” grows another stem in the picture: the name goes from ${one?.name.toFixed(0)} to ${two?.name.toFixed(0)} px, and the light of the bloom goes with it (${one?.off.toFixed(0)} and ${two?.off.toFixed(0)} px beside it)`);
   await live.context().close();
 
-  // the next one comes by itself after 19 seconds of the picture, and nobody is interrupted by it. The page's clock goes in steps of 0.4 seconds, the longest that a picture may take
-  const later = await open({ before: (p) => p.clock.install() });
-  for (let i = 0; i < 100 && !await later.$('.stage canvas.on'); i++) await later.clock.fastForward(400);
+  // the next one comes by itself after 19 seconds of the picture, and nobody is interrupted by it. The page's clock stands, and goes in steps of 0.4 seconds, the longest that a picture may take
+  const later = await open({ before: async (p) => { await p.clock.install({ time: '2026-12-27T12:00:00Z' }); await p.clock.pauseAt('2026-12-27T12:01:00Z'); } });
+  for (const end = Date.now() + 60_000; Date.now() < end && !await later.$('.stage canvas.on');) await later.clock.fastForward(400);
   const heard = () => later.evaluate(() => window.__heard.length), was = await heard(), gone = async (says) => {
     for (let i = 0; i < 90; i++) { const [now, at] = await later.evaluate(() => [document.querySelector('.dcard .sr-only').textContent, performance.now() / 1000]); if (now !== says) return at; await later.clock.fastForward(400); }
     return NaN;
   };
   const second = await gone('Payment 1. '), third = await gone('Payment 2. '), took = third - second;
-  R.ok(took > 18.5 && took < 22 && await heard() === was, `by itself the next payment comes after ${took.toFixed(0)} seconds, and it is not read out`, `after ${took.toFixed(1)} seconds · read out ${await heard() - was} times`);
+  R.ok(took > 18.5 && took < 20 && await heard() === was, `by itself the next payment comes after ${took.toFixed(0)} seconds, and it is not read out`, `after ${took.toFixed(1)} seconds · read out ${await heard() - was} times`);
   await later.context().close();
 }

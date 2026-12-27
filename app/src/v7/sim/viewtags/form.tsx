@@ -82,12 +82,12 @@ function Time() {
       }
     };
     // beside the second step there is no room on a phone, so its words end where the drawing ends
-    const beside = (says: string, y: number) => txt(c, says, wide ? second : W, y, "#FFB27A", wide ? "left" : "right");
+    const beside = (says: string, y: number, color: string) => txt(c, says, wide ? second : W, y, color, wide ? "left" : "right");
     row(34, saves.drawn, "Without the byte");
     row(138, saves.drawn / BYTE, "With it");
     txt(c, "find the secret", x0 + g * 0.2, 34 + g * 4 + 16, "#C9B6FF");
-    beside("work out the address", 34 + g * 4 + 16);
-    beside("time saved", 138 + g * 4 + 16);
+    beside("work out the address", 34 + g * 4 + 16, "#FFB27A");
+    beside("time saved", 138 + g * 4 + 16, inkOf(css, 0.62));
   });
   return <div ref={box} className="cv" style={{ height: 230 }} role="img" aria-label={`Two rows of grains. Without the byte: ${first} for the first step and ${saves.drawn} for the second. With it: only the ${first}.`} />;
 }

@@ -39,7 +39,7 @@ export default function Dandelion() {
         <>
           <span className="sr-only">Payment {n}. </span>
           <b>{hops === 1 ? "One hop" : `${hops} hops`} in the dark.</b>
-          <p>Each computer hands it to one other, until one of them tells everybody. {lis ? "A listener hears the bloom. What came before it, he doesn’t." : "From outside, only the bloom can be seen."}</p>
+          <p>Each computer hands it to one other, until one of them tells everybody. {lis ? "A listener hears the bloom. What came before it, he doesn’t, unless he stands on the stem." : "From outside, only the bloom can be seen."}</p>
           {still && (n > 1 || lis) ? <p>The picture stands still and shows the first payment, with its stem.</p> : null}
         </>
       }
@@ -88,7 +88,7 @@ function Below() {
     <>
       <Part
         title={<>Does the listener <em>guess right?</em></>} side={<WorkedOut />}
-        text={`A made-up network of ${COMPUTERS} computers, and ${LISTEN} of them listen. A thousand payments each way. A grain lights up when their first guess is the sender.`}
+        text={`A made-up network of ${COMPUTERS} computers, and ${LISTEN} of them listen. A thousand payments each way. A grain lights up when their first guess is the sender. With a stem that is almost only when the sender hands it straight to one of them.`}
       >
         <div className="two3">
           <Given on={all?.flood}>of {nf(PAYMENTS)} given away when the sender tells everybody at once</Given>

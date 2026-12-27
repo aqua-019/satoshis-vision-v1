@@ -8,8 +8,9 @@ export default async function check({ R, open, load, until, ready }) {
   const { OS, age, ring } = new Function(`${from('const OS=', "simpage('ospead'")} const ${from('yr=s=>', ';let seed=3')}, ${from('ring=(R,CR,CD,D)=>', ',CR=OS.cdf')}; return { OS, age: (i) => one(yr((OS.E(i) + OS.E(i + 1)) / 2)), ring };`)();
   const far = (a, b) => Math.max(...a.map((v, i) => Math.abs(v - b[i]) / b[i])), cuts = Array.from({ length: 101 }, (_, i) => i / 100), best = cuts.map((s) => T.best(T.cut(s)) * 100), figures = (p) => `${p.toFixed(1)} and ${(100 / p).toFixed(1)}`;
 
-  const off = Math.max(far(T.real, OS.RE), far(T.cut(0), OS.TD), far(T.cut(1), OS.NW), far(best, cuts.map((s) => OS.best(OS.RE, OS.cut(s)) * 100))), rise = Math.max(...best.slice(1).map((p, i) => p - best[i]));
-  R.ok(off < 1e-9 && figures(best[0]) === '23.5 and 4.2' && figures(best[100]) === '7.6 and 13.2' && figures(best[0]) === ospead.today.join(' and ') && figures(best[100]) === ospead.anew.join(' and ') && rise <= 0.1, `today's cut gives ${figures(best[0])} and the new one ${figures(best[100])}, as published, all 101 cuts are the mockup's, and on the way it never rises by more than ${rise.toFixed(2)} points`, `off by ${off}`);
+  const off = Math.max(far(T.real, OS.RE), far(T.cut(0), OS.TD), far(T.cut(1), OS.NW), far(best, cuts.map((s) => OS.best(OS.RE, OS.cut(s)) * 100))), rise = Math.max(...best.slice(1).map((p, i) => p - best[i])), low = Math.min(...best), at = best.indexOf(low);
+  // the real ages lie nearest to a cut a little before the new one, so the figure has its lowest there
+  R.ok(off < 1e-9 && figures(best[0]) === '23.5 and 4.2' && figures(best[100]) === '7.6 and 13.2' && figures(best[0]) === ospead.today.join(' and ') && figures(best[100]) === ospead.anew.join(' and ') && rise <= 0.1 && best[100] - low <= 0.25, `today's cut gives ${figures(best[0])} and the new one ${figures(best[100])}, as published, and all 101 cuts are the mockup's. From one to the next it never rises by more than ${rise.toFixed(2)} points, and the new one stands ${(best[100] - low).toFixed(2)} above the lowest, at ${at}`, `off by ${off}`);
 
   const guessed = [0, 0.4, 1].map((s) => { const D = OS.cut(s), CR = OS.cdf(OS.RE), CD = OS.cdf(D), r = lcg(77), is = T.thousand(T.cut(s)); for (let i = 0; i < 9; i++) r(); return [is.filter(Boolean).length, is.length === 1000 && is.every((v) => v === (ring(r, CR, CD, D).w === 0))]; });
   R.ok(guessed.every(([, same]) => same) && guessed[0][0] === 242 && guessed[2][0] === 60, `of the thousand rings the mockup's ${guessed.map(([n]) => n).join(', ')} are guessed right, ring by ring, with today's cut, one between and the new one`);
@@ -17,10 +18,10 @@ export default async function check({ R, open, load, until, ready }) {
   // fifty rings by hand: the share of real coins to decoys for each of the 16 ages, and the highest one
   const page = await open(), D = T.cut(0), seeds = Array.from({ length: 50 }, (_, i) => T.FIRST + i);
   await ready(page);
-  const due = seeds.map((seed) => {
-    const { ages } = T.sixteen(seed, D), share = ages.map((x) => OS.RE[x] / OS.TD[x]), top = share.lastIndexOf(Math.max(...share)), named = age(ages[top]), own = age(ages[0]);
+  const answer = (seed, D, theirs) => {
+    const { ages } = T.sixteen(seed, D), share = ages.map((x) => OS.RE[x] / theirs[x]), top = share.lastIndexOf(Math.max(...share)), named = age(ages[top]), own = age(ages[0]);
     return `Ring ${seed - T.FIRST + 1}. ${top === 0 ? `Right this time. He named a coin that is ${named} old, and it was the real one.` : `Wrong. He named a coin that is ${named} old. The real one is ${own === named ? 'just as old' : `${own} old`}.`}`;
-  });
+  }, due = seeds.map((seed) => answer(seed, D, OS.TD));
   const said = await page.evaluate(async (n) => {
     const p = document.querySelector('.two3 p'), b = [...document.querySelectorAll('button')].find((e) => e.textContent === 'Another sixteen'), all = [p.textContent];
     while (all.length < n) { b.click(); await new Promise(requestAnimationFrame); all.push(p.getAttribute('aria-live') === 'polite' ? p.textContent : `not read out: ${p.textContent}`); }
@@ -66,6 +67,18 @@ export default async function check({ R, open, load, until, ready }) {
   await until(page.waitForFunction(() => document.querySelector('.dock input').value === '0' && document.querySelector('.big3 b').textContent === '242', null, { timeout: 20_000 }));
   R.ok(await all() === before[0] && await page.evaluate(() => window.__way.live) === 0, '“Back to today’s” leads back to where it began, and the answer below is not read out once more', await all());
 
+  // asked for while the cut is still on its way: the answer waits until it has come to rest, and is read out once and as a whole
+  await page.evaluate(async () => {
+    const p = document.querySelector('.two3 p'), all = window.__said = [];
+    new MutationObserver(() => { if (p.getAttribute('aria-live') === 'polite' && p.textContent !== all.at(-1)) all.push(p.textContent); }).observe(p, { attributes: true, childList: true, characterData: true, subtree: true });
+    document.querySelector('.dock .btn.pri').click();
+    await new Promise(requestAnimationFrame);
+    [...document.querySelectorAll('button')].find((e) => e.textContent === 'Another sixteen').click();
+  });
+  await until(page.waitForFunction(() => document.querySelector('.dock input').value === '100' && window.__said.length, null, { timeout: 20_000 }));
+  const once = await page.evaluate(() => [...window.__said, `atomic: ${document.querySelector('.two3 p').getAttribute('aria-atomic')}`]), last = answer(T.FIRST + seeds.length, T.cut(1), OS.NW);
+  R.ok(once.join('|') === `${last}|atomic: true`, 'one that is asked for on the way is read out once, as a whole, when the cut has come to rest', `${once.join(' | ')}\n     ${last}`);
+
   // these two have a canvas of their own making, so it is asked here whether they follow the window
   await page.locator('.two3').scrollIntoViewIfNeeded();
   await page.setViewportSize({ width: 900, height: 900 });
@@ -88,6 +101,26 @@ export default async function check({ R, open, load, until, ready }) {
     await until(page.waitForFunction(() => location.search === '?p=ospead' && document.querySelector('.three'), null, { timeout: 15_000 }));
   }
   await page.context().close();
+
+  // with reduced motion a press is there at once. The ear hears where it leads, once, and at every cut the card has the mockup's words and the figures of this very cut
+  const calm = await open({ reducedMotion: 'reduce' }), words = new Function('s', `return ${from("s<.3?'<b>", ",'Right in <b>'")}`), cards = [], theirs = [];
+  await ready(calm);
+  await calm.evaluate(() => {
+    const card = document.querySelector('.dcard'), ear = () => [...card.querySelectorAll('b, p')].filter((e) => !e.closest('[aria-hidden="true"]')).map((e) => e.textContent).join(' '), all = window.__ear = [ear()];
+    new MutationObserver(() => { if (ear() !== all.at(-1)) all.push(ear()); }).observe(card, { childList: true, characterData: true, subtree: true });
+    document.querySelector('.dock .btn.pri').click();
+  });
+  await until(calm.waitForFunction(() => window.__ear.at(-1).startsWith('It fits. '), null, { timeout: 5000 }));
+  const hears = await calm.evaluate(() => window.__ear.slice(1));
+  R.ok(hears.length === 1 && hears[0].endsWith(' Right in 7.6 of 100 rings, as if only 13.2 coins stood there. The picture stands still and shows today’s cut.'), 'with reduced motion, too, the ear hears the outcome once', hears.join(' | '));
+  for (const x of [0, 1, 29, 30, 84, 85, 99, 100]) {
+    await calm.locator('.dock input').fill(String(x));
+    cards.push(await calm.evaluate(() => [document.querySelector('.d-say > [aria-hidden]').innerHTML, document.querySelector('.d-sc').textContent, document.querySelector('.dock input').getAttribute('aria-valuetext'), document.querySelector('.big3 b').textContent].join(' · ')));
+    theirs.push([words(x / 100), `Right in ${best[x].toFixed(1)} of 100 · as if only ${(100 / best[x]).toFixed(1)} stood there`, x === 0 ? 'as today' : x === 100 ? 'the new one' : `${x}%`, T.thousand(T.cut(x / 100)).filter(Boolean).length].join(' · '));
+  }
+  const odd = cards.findIndex((c, i) => c !== theirs[i]);
+  R.ok(odd < 0 && new Set(theirs.map((c) => c.slice(0, 20))).size === 3, `at ${cards.length} cuts the card has the mockup's words, all three of them, and with the slider and the thousand the figures of this very cut`, `${cards[odd]}\n     ${theirs[odd]}`);
+  await calm.context().close();
 
   // on a processor six times slower, there and back and there. What else runs on this computer only adds time, so the quickest way counts
   const slow = await open(), ways = [];
