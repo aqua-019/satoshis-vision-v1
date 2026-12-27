@@ -393,6 +393,20 @@ const parts = [
     await still(page);
     same([got, await whole(page)], [[[1, 0, true], [1, 0, true]], ['grid', 'Where to?']], 'each press loads the page anew once, and it stays. As soon as the script can be had the next press opens the map');
   }),
+  // The second press of a double click can come in the very moment in which the map does. That moment is long on a slow machine.
+  part('§7 · a press in the map as soon as it is there', DESK, '/monero/attacks', async (page, { same }) => {
+    await (await page.context().newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: 6 });
+    await page.evaluate(() => {
+      new MutationObserver((_, watch) => {
+        const indigo = document.querySelector('.ap-colours [value="indigo"]');
+        if (indigo) { watch.disconnect(); indigo.click(); window.pressed = true; }
+      }).observe(document.body, { childList: true, subtree: true });
+      document.querySelector('button.n-all').click();
+    });
+    await page.waitForFunction(() => window.pressed, null, { timeout: 15000 });
+    await still(page);
+    same([await page.evaluate(() => document.documentElement.dataset.theme), await map(page).count()], ['indigo', 1], 'it counts, and the map stays');
+  }),
   // The reader goes on before the map is there. What is held back comes after that.
   ...[['its script is on its way', '**/assets/AllPages-*.js'], ['its script cannot be had and the site is asked whether it answers', `${BASE}/robots.txt`], ['its script cannot be had and the page is being loaded anew', `${BASE}/monero/attacks`]].flatMap(([when, what], n) => [['another word', HAND], ['Escape', DESK]].map(([how, on]) => part(`§7 · ${how} while ${when}`, on, '/monero/attacks', async (page, { same }) => {
     let come;

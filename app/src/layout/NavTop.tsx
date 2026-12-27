@@ -126,7 +126,8 @@ export function NavTop() {
     hold.current.remove();
     hold.current = null;
   }, [mapOpen, AllPages]);
-  React.useEffect(() => {
+  // A layout effect, because it has to end in the very moment in which the map is there: a press that comes then is one in the map.
+  useIsoLayoutEffect(() => {
     if (!mapOpen || AllPages) return;
     let wanted = true;
     let anew = false;
