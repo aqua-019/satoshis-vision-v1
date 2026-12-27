@@ -1,7 +1,7 @@
 /** What only The keyhole has to hold. verify-p-sim.mjs calls it, after what it asks of every simulator. */
 import { readFileSync } from 'node:fs';
 import { apart, picksInTable, sameCards, sameKeys } from '../jamtis/check.mjs';
-import { MOCK, OTHER, emptyFacts, holds, listen, noFacts, oldWords, otherFacts, sameScene, textOf } from '../seraphis/check.mjs';
+import { MOCK, OTHER, dates, emptyFacts, holds, listen, noFacts, oldWords, otherFacts, sameScene, textOf } from '../seraphis/check.mjs';
 
 export { mockFacts as feeds } from '../seraphis/check.mjs';
 
@@ -61,8 +61,8 @@ export default async function check(gate) {
   await moving.context().close();
   const shown = holds(today.text, words), left = holds(other.text, [...shown, 'four']);
   const due = ['Six keys, one wallet', 'Whoever has this key can do thing 1. He can’t do thing 2.', 'Key 2 of 6 · another state of carrot', ...OTHER[3].tiers.map((t) => `${t.name}Can ${t.can}.${t.cannot ? ` Can’t ${t.cannot}.` : ''}`), 'Another sentence on carrot.', 'value 0', 'Name 0: note 0.', 'value 1', 'Name 1.', 'value 2', 'Name 2: note 2.'], lacks = due.filter((w) => !holds(other.text, [w]).length);
-  R.ok(shown.length >= 10 && today.table === 1 && !left.length && !lacks.length && !other.table && other.dock.join() === OTHER[3].tiers.map((t) => t.name).join() && Object.values(teeth).join() === Array(6).fill(1700).join() && cut,
-    `with other facts: six keys and what each can do instead of the table, a key with up to six teeth in the picture, and none of the ${shown.length} old texts is left`, `left: ${left.join(' · ')} · lacks: ${lacks.join(' · ')} · ${JSON.stringify({ ...other, text: '' })} · ${points} points in the picture, ${G.n} due, teeth of ${Object.values(teeth).join()}`);
+  R.ok(shown.length >= 10 && today.table === 1 && !left.length && !lacks.length && !other.table && other.dock.join() === OTHER[3].tiers.map((t) => t.name).join() && Object.values(teeth).join() === Array(6).fill(1700).join() && !dates(other.text).length && cut,
+    `with other facts: six keys and what each can do instead of the table, a key with up to six teeth in the picture, and none of the ${shown.length} old texts is left, nor any date`, `left: ${left.join(' · ')} · lacks: ${lacks.join(' · ')} · dates: ${dates(other.text).join(' · ')} · ${JSON.stringify({ ...other, text: '' })} · ${points} points in the picture, ${G.n} due, teeth of ${Object.values(teeth).join()}`);
   const still = ['What each key can see.', 'A key for each pair of eyes.', 'More than one key, one wallet', 'That is what the levels of Carrot were made for.', 'The daily facts say nothing about it right now.'];
   R.ok(holds(bare.text, still).length === still.length && !holds(bare.text, [...shown, 'undefined', 'null', 'NaN', '·']).length && !bare.table && !bare.dock.length && empty.text === bare.text, 'without facts all that does not change stands, and also when the facts have nothing in them', JSON.stringify([bare, empty]));
 }

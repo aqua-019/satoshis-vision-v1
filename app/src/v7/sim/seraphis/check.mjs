@@ -70,6 +70,8 @@ export const mockFacts = answer(MOCK);
 export const oldWords = (id) => { const p = protocols.find((x) => x.id === id), all = (o) => Object.values(o).flatMap((v) => (typeof v === 'object' ? all(v) : [String(v)])); return all(p).filter((s) => / /.test(s) && !s.startsWith('https:')); };
 /** The text of the page, small letters and one space between words, so that a chip in capitals counts as well. */
 export const textOf = (page) => page.evaluate(() => [...document.querySelectorAll('.play, .wrap section:not(:has(.more21))')].map((e) => e.textContent).join(' ').replace(/\s+/g, ' ').toLowerCase());
+/** The years and the months in it, in small letters. No date is set for the upgrade, so with other facts the only one left is that of a fixed fact. */
+export const dates = (text) => text.match(/\b(20\d\d|jan(uary)?|feb(ruary)?|mar(ch)?\.? \d+|apr(il)?|may \d+|june?|july?|aug(ust)?|sept?(ember)?|oct(ober)?|nov(ember)?|dec(ember)?)\b/g) ?? [];
 export const holds = (text, words) => words.filter((w) => text.includes(w.replace(/\s+/g, ' ').toLowerCase()));
 
 /* ── The new engine ── */
@@ -131,6 +133,6 @@ export default async function check({ R, open, load, mock, until, ready }) {
   const words = oldWords('seraphis'), at = async (feeds, says) => { const p = await open({ reducedMotion: 'reduce', feeds }); await ready(p); await until(p.waitForFunction((says) => document.querySelector('.wrap .chip.on').textContent.includes(says), says, { timeout: 8000 })); const text = await textOf(p); await p.context().close(); return text; };
   const [copy, other, bare, empty] = await Promise.all([at(null, words[0]), at(otherFacts, 'Another'), at(noFacts, '—'), at(emptyFacts, '—')]);
   const shown = holds(copy, words), left = holds(other, shown), new3 = holds(other, ['1 of 16 · another state of seraphis', 'Another sentence on seraphis.', 'value 0', 'Name 0: note 0.', 'value 1', 'Name 1.', 'value 2', 'Name 2: note 2.']);
-  R.ok(shown.length >= 7 && !left.length && new3.length === 8, `with other facts its state, its sentence and its three figures are the new ones, and none of the ${shown.length} old texts is left`, `left: ${left.join(' · ')} · new: ${new3.join(' · ')}`);
+  R.ok(shown.length >= 7 && !left.length && new3.length === 8 && dates(other).join() === '2020', `with other facts its state, its sentence and its three figures are the new ones, and none of the ${shown.length} old texts is left, nor a date but that of CLSAG`, `left: ${left.join(' · ')} · new: ${new3.join(' · ')} · dates: ${dates(other).join(' · ')}`);
   R.ok(!holds(bare, [...shown, 'undefined', 'null', 'NaN', '·']).length && holds(bare, ['Three parts on one shaft.', '1 of 16', 'The daily facts say nothing about it right now.', 'Is the coin on the chain?', 'As much goes in as comes out']).length === 5 && empty === bare, 'without facts its state is a dash, and all that does not change stands, and also when the facts have nothing in them', `${bare}\n     ${empty}`);
 }
