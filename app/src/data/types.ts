@@ -32,6 +32,8 @@ export interface Tx {
   perB: number;
   /** opaque seed for stable styling across re-renders */
   seed?: number;
+  /** when the site's server first saw it, in unix seconds; null when it was in the pool before the server first looked */
+  seen?: number | null;
 }
 
 export interface Block {

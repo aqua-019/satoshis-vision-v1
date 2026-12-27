@@ -110,6 +110,7 @@ interface XmrRecentTx {
   blob_size?: number;
   fee?: number; // piconero
   fee_rate?: number; // piconero/B
+  first_seen_here?: number | null; // unix seconds, by the server's clock
 }
 
 interface XmrMempool extends Partial<PoolTotals> {
@@ -205,6 +206,7 @@ function toTx(t: XmrRecentTx): Tx {
     fee: num(t.fee, 0) / PICO,
     perB: num(t.fee_rate, 0),
     seed: hashToUnit(t.txid),
+    seen: num(t.first_seen_here, 0) || null,
   };
 }
 

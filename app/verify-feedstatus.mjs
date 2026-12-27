@@ -18,7 +18,7 @@ const f = await import('./src/data/feed-status.ts');
 const {
   FEED_KEYS, FEED_ENDPOINT, STALE_AFTER, BOOT_OBS,
   deriveStatus, deriveAll, hasData, isStale, isDown, isDegraded,
-  feedDegraded, chromePhase, lastOkAt,
+  feedDegraded, chromePhase,
   CHAIN_CHROME_KEYS, CHAIN_MARKET_CHROME_KEYS,
 } = f;
 
@@ -144,15 +144,7 @@ group('chromePhase');
      'one stale endpoint does not turn the chrome pill yellow (not a worst-wins roll-up)');
 }
 
-/* ── 5 · lastOkAt ────────────────────────────────────────────────────── */
-group('lastOkAt');
-{
-  const m = deriveAll({ ...BOOT_OBS, network: obs(500, 0), blocks: obs(900, 0), market: obs(0, 0) });
-  ok(lastOkAt(m) === 900, 'returns the newest success across keys (got ' + lastOkAt(m) + ')');
-  ok(lastOkAt(deriveAll(BOOT_OBS)) === 0, 'zero when nothing has ever succeeded');
-}
-
-/* ── 6 · D1624 — the phase is DERIVED, never stored ──────────────────── */
+/* ── 5 · D1624 — the phase is DERIVED, never stored ──────────────────── */
 group('D1624 · derived, not stored');
 {
   const feed = stripComments(read('./src/data/xmrirish-feed.ts'));
@@ -175,8 +167,7 @@ group('D1624 · derived, not stored');
   /* lastUpdate is still the per-commit heartbeat map.ts stamps — its meaning
      was never redefined. What changed in v6.1.4 is that the UI stopped READING
      it: every clock, elapsed calculation, remount key and dep array now reads
-     the specific endpoint it reports on (`status[key].at` via freshAt) or, for
-     the two snapshot differs whose job really is "anything landed", lastOkAt.
+     the specific endpoint it reports on (`status[key].at` via freshAt).
 
      That migration is what makes an outage legible — NetRail's clock freezes at
      last-good instead of ticking on, the mempool LED stops flashing, and
@@ -185,7 +176,6 @@ group('D1624 · derived, not stored');
      no longer "don't redefine it" but "don't drift back to it". */
   ok(/lastUpdate\s*=\s*Date\.now\(\)/.test(map) || /lastUpdate:\s*Date\.now\(\)/.test(map),
      'map.ts still stamps lastUpdate per commit (its meaning is unchanged)');
-  ok(!/lastUpdate:\s*lastOkAt/.test(feed), 'the feed does NOT redefine lastUpdate as max(at)');
 
   const uiReads = [];
   for (const f of readdirSync(new URL('./src/', import.meta.url), { recursive: true })) {
@@ -199,7 +189,7 @@ group('D1624 · derived, not stored');
      uiReads.join(', '));
 }
 
-/* ── 7 · one vocabulary ──────────────────────────────────────────────── */
+/* ── 6 · one vocabulary ──────────────────────────────────────────────── */
 group('one vocabulary');
 {
   const mh = stripComments(read('./src/data/useMarketHistory.ts'));

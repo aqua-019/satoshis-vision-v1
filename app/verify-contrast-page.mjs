@@ -25,6 +25,7 @@ import { createRequire } from 'node:module';
 import { promisify } from 'node:util';
 import { inflate } from 'node:zlib';
 import { STATUS_FIXTURE } from './verify-fixtures.mjs';
+import { CODE } from './verify-home-page.mjs';
 import { H, T0, coinbaseOf, handler, id, poolTx, txIn, world } from './verify-mm-page.mjs';
 import { R, ROUTES } from './scripts/routes.mjs';
 import { PAGES } from './src/nav/ia.ts';
@@ -115,6 +116,11 @@ const ledger = {
   commits: ['a', 'b'].map((c, i) => ({ sha: c.repeat(16), short: c.repeat(7), note: `feat(ledger): line ${i + 1} of the work log`, date: '2027-01-14', url: `${REPO}/commit/${c.repeat(7)}` })),
 };
 
+/** What Home shows of the news: of a place that has any, of the meetings to come, and of the posts. */
+const NEWS = { source: 'upgrade', status: 'live', facts: { meetings: [{ at: iso(NOW + DAY), name: 'Community', href: 'https://github.com/monero-project/meta/issues/1500' }] }, file: null, github: null,
+  news: { official: [{ day: '2027-01-10', title: 'A headline of the blog', link: 'https://www.getmonero.org/2027/01/10/a-headline.html' }], officialReadAt: iso(NOW), observer: [], observerReadAt: iso(NOW) } };
+const POSTS = { source: 'x', status: 'live', polledAt: iso(NOW), accounts: [{ username: 'somebody', name: 'Somebody' }], items: [{ id: '1', username: 'somebody', text: 'A post that says something.', created_at: iso(NOW - HOUR), url: 'https://x.com/somebody/status/1' }] };
+
 /** What /api/nodes says, by its own handler over the fixture that its gate uses, read at the pinned time. */
 const nodes = await (async () => {
   const need = createRequire(import.meta.url), answer = need('../api/nodes.js'), read = need('../api/_fixtures/monerofail-health.json');
@@ -154,7 +160,9 @@ export function feeds(failed = () => false) {
     if (p === '/api/xmr/emission') return json({ current_height: H, current_supply_xmr: 18_850_000, block_reward_current: 0.6 });
     if (p === '/api/feeds' && q.get('src') === 'ghrepo') return json({ stars: 9_500, issues: 412, pushed: iso(NOW - 3 * DAY), issueAt: iso(NOW - DAY) });
     // the Updates page keeps what it was built with unless a newer state comes
-    if (p === '/api/feeds' && q.get('src') === 'upgrade') return json(null);
+    if (p === '/api/feeds' && q.get('src') === 'upgrade') return json(new URL(route.request().frame().url()).pathname === R.HOME ? NEWS : null);
+    if (p === '/api/feeds' && q.get('src') === 'codebase') return json(CODE);
+    if (p === '/api/feeds' && q.get('src') === 'x') return json(POSTS);
     const cg = p === '/api/coingecko' ? coingecko(q) : null;
     if (cg) return json(cg);
     // the newest Monero, on /about/sources
@@ -705,11 +713,11 @@ export function contrast(pic, { boxes, ink, fs, whole, on = [0, 0, 0, 0] }, dx =
 export const THEMES = ['classic', 'indigo', 'phosphor'];
 export const WIDTHS = [1440, 390];
 
-/** A page to measure on: the feeds answered, the clock pinned, no motion, no cold boot. `held`: its clock stands, and goes
+/** A page to measure on: the feeds answered, the clock pinned, no motion, no boot. `held`: its clock stands, and goes
     only as far as it is put. `motion`: that as well, and what moves does. */
-export async function openContext(browser, width, { failed = false, height = width < 700 ? 844 : 900, coldBoot = false, motion = false, held = motion } = {}) {
+export async function openContext(browser, width, { failed = false, height = width < 700 ? 844 : 900, motion = false, held = motion } = {}) {
   const phone = width < 700, ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, hasTouch: phone, isMobile: phone, reducedMotion: motion ? 'no-preference' : 'reduce' });
-  if (!coldBoot) await ctx.addInitScript(() => { window.__XMR_COLDBOOT__ = 'off'; });
+  await ctx.addInitScript(() => { window.__XMR_COLDBOOT__ = 'off'; });
   await ctx.addInitScript(BEFORE);
   const p = { ctx, failed, motion, width, height };
   await ctx.route('**/api/**', feeds(() => p.failed));

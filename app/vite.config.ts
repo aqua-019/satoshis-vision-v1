@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { HOME, PAGES } from "./src/nav/ia";
+import { doorFacts } from "./scripts/door-facts";
 import { PLACES } from "./scripts/folders.mjs";
 
 /**
@@ -104,8 +105,12 @@ function fallbackPages(): Plugin {
 // Override `base` to a sub-path if you embed the build under /v5/ etc.
 export default defineConfig({
   plugins: [react(), bundleGraph(), fallbackPages()],
-  // which page in a folder stands at which address, for src/v7/folders.ts
-  define: { __V7_AT__: JSON.stringify(PLACES) },
+  define: {
+    // which page in a folder stands at which address, for src/v7/folders.ts
+    __V7_AT__: JSON.stringify(PLACES),
+    // What Home says of the upgrade before the site's server has answered. The Updates page loads the file itself.
+    ...doorFacts,
+  },
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   base: process.env.VITE_BASE ?? "/",
   build: {

@@ -44,12 +44,9 @@ import { startVt } from "./viewTransition";
 import { R, REDIRECTS, ROUTES } from "../../scripts/routes.mjs";
 import { FOLDER, folderAt } from "@/v7/folders";
 
-// HomePage is EAGER (App.tsx keeps it off React.lazy — it is the LCP route),
-// so its real content is synchronously available on every render; there is
-// no "fallback capture" risk to guard against for it. Seeding it here rather
-// than special-casing `path === "/"` in navigate() below keeps exactly ONE
-// mechanism ("is this chunk's real content in the Set") instead of two.
-const resolved = new Set<string>([R.HOME]);
+// Every page is a chunk of its own, Home too, so each stands here only once
+// its chunk has come.
+const resolved = new Set<string>();
 
 /** Called once from each `React.lazy(() => import(...))`'s own `.then()` in
  *  App.tsx (via `lazyRoute` in `nav/usePrefetch.ts`), at the moment that
@@ -64,7 +61,6 @@ export function markChunkResolved(chunk: string): void {
  *  without needing a real chunk load to *not* have happened yet. */
 export function resetResolvedChunksForTests(): void {
   resolved.clear();
-  resolved.add(R.HOME);
 }
 
 // Mirrors App.tsx's <Routes> table. Order does not affect matching —

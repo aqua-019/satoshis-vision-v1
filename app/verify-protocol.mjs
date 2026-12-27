@@ -22,8 +22,8 @@
 //   npm run build && npm run wait-preview && node verify-protocol.mjs
 //
 // NO COLD-BOOT BYPASS IS INSTALLED HERE, and that is structural rather than
-// asserted: the splash gate's own predicate (coldboot/gate.ts) ends
-// `pathname === R.HOME`, and this gate never visits `/`. Adding a bypass would
+// asserted: landing/boot/gate.ts lets the boot run at `/` alone, and this gate
+// never visits `/`. Adding a bypass would
 // red verify-coldboot-live §0, which audits the set of gates that install one.
 
 import { readFileSync } from 'node:fs';

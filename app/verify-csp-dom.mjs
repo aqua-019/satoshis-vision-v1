@@ -41,7 +41,7 @@ import { fileURLToPath } from 'node:url';
 import { BASE, coldBootOff, launchChromium } from './verify-lib.mjs';
 import { makeReporter } from './verify-reporter.mjs';
 import { ROUTES } from './scripts/routes.mjs';
-import { coldBootWillRender, COLDBOOT_OFF } from './src/coldboot/gate.ts';
+import { bootWillRun, COLDBOOT_OFF } from './src/landing/boot/gate.ts';
 import {
   auditCspDocuments,
   readVercelHeadersConfig,
@@ -49,6 +49,8 @@ import {
 } from './verify-csp.mjs';
 
 const APP_DIR = dirname(fileURLToPath(import.meta.url));
+/** Whether index.html has to announce a boot at an address, to a reader who is new here, on a machine that can draw it. */
+const boots = (flag, address) => bootWillRun(flag, address, false, false, false, () => true);
 const R = makeReporter('verify-csp-dom');
 
 const NON_DEFAULT_THEME = 'indigo';
@@ -167,7 +169,7 @@ async function installPrePaintObserver(ctx, themeToStore) {
       window.__prePaint.themeAtInteractive = document.documentElement.getAttribute('data-theme');
       window.__prePaint.cbPendingAtInteractive = document.documentElement.classList.contains('cb-pending');
       window.__prePaint.cbT0TypeAtInteractive = typeof window.__xmriCbT0;
-      window.__prePaint.willRenderAtInteractive = typeof window.__xmriColdBootWillRender === 'function';
+      window.__prePaint.willRenderAtInteractive = typeof window.__xmriBootWillRun === 'function';
     };
     document.addEventListener('readystatechange', () => {
       if (document.readyState === 'interactive') captureInteractive();
@@ -222,7 +224,7 @@ try {
       if (snap.prePaint.themeAtInteractive !== NON_DEFAULT_THEME || snap.prePaint.themeAtDCL !== NON_DEFAULT_THEME) {
         themeFailures.push(`${label} ${route}: interactive=${snap.prePaint.themeAtInteractive}, dcl=${snap.prePaint.themeAtDCL}`);
       }
-      const expectedCb = coldBootWillRender(COLDBOOT_OFF, route);
+      const expectedCb = boots(COLDBOOT_OFF, route);
       if (!snap.prePaint.willRenderAtInteractive || snap.prePaint.cbPendingAtInteractive !== expectedCb) {
         cbFailures.push(`${label} ${route}: willRender=${snap.prePaint.willRenderAtInteractive}, cbPending=${snap.prePaint.cbPendingAtInteractive}, expected=${expectedCb}`);
       }
@@ -239,7 +241,7 @@ try {
     `pre-paint theme script stamped data-theme="${NON_DEFAULT_THEME}" at interactive & DOMContentLoaded on all ${ROUTES.length * WIDTHS.length} loads`,
     themeFailures.slice(0, 5).join('; '));
   R.ok(cbFailures.length === 0,
-    `pre-paint cb-pending script executed and matched coldBootWillRender("${COLDBOOT_OFF}", route) on all ${ROUTES.length * WIDTHS.length} loads`,
+    `pre-paint cb-pending script executed and matched bootWillRun("${COLDBOOT_OFF}", route) on all ${ROUTES.length * WIDTHS.length} loads`,
     cbFailures.slice(0, 5).join('; '));
 
   // ── §2 · cb-pending positive polarity (fresh context without coldBootOff) ──
@@ -255,15 +257,17 @@ try {
     });
 
     await page.goto(`${BASE}/`, { waitUntil: 'domcontentloaded', timeout: 25000 });
-    await page.waitForTimeout(200);
+    // until the storm is drawn: its script comes after the page, and compiles shaders
+    await page.waitForFunction(() => window.__XMR_STAGE__?.phase === 'boot' && window.__XMR_STAGE__.frames > 3, null, { timeout: 20000 }).catch(() => {});
     const homeSnap = await page.evaluate(() => ({
       violations: window.__cspViolations || [],
       prePaint: window.__prePaint || {},
+      drawn: window.__XMR_STAGE__?.phase === 'boot' ? window.__XMR_STAGE__.frames : 0,
     }));
 
-    R.ok(homeSnap.violations.length === 0 && consoleCsp.length === 0,
-      'ColdBoot path on / produces zero CSP violations');
-    R.ok(homeSnap.prePaint.cbPendingAtInteractive === coldBootWillRender(undefined, '/') &&
+    R.ok(homeSnap.violations.length === 0 && consoleCsp.length === 0 && homeSnap.drawn > 3,
+      `the boot of / runs (${homeSnap.drawn} frames) and produces zero CSP violations`);
+    R.ok(homeSnap.prePaint.cbPendingAtInteractive === boots(undefined, '/') &&
          homeSnap.prePaint.cbPendingAtInteractive === true &&
          homeSnap.prePaint.cbT0TypeAtInteractive === 'number',
       `on / without bypass, cb-pending is stamped pre-paint (cbPending=${homeSnap.prePaint.cbPendingAtInteractive}, __xmriCbT0=${homeSnap.prePaint.cbT0TypeAtInteractive})`);
@@ -278,7 +282,7 @@ try {
     }));
     R.ok(memSnap.violations.length === 0 && consoleCsp.length === 0,
       'non-home /live/mempool without bypass produces zero CSP violations');
-    R.ok(memSnap.prePaint.cbPendingAtInteractive === coldBootWillRender(undefined, '/live/mempool') &&
+    R.ok(memSnap.prePaint.cbPendingAtInteractive === boots(undefined, '/live/mempool') &&
          memSnap.prePaint.cbPendingAtInteractive === false &&
          memSnap.prePaint.cbT0TypeAtInteractive === 'undefined',
       `on /live/mempool without bypass, cb-pending is NOT stamped (cbPending=${memSnap.prePaint.cbPendingAtInteractive}, __xmriCbT0=${memSnap.prePaint.cbT0TypeAtInteractive})`);

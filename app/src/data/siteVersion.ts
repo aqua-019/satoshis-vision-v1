@@ -104,7 +104,7 @@ export const SITE_PR = 286;
 export const SITE_REL = 0;
 
 /** The rendered version label (`Footer.tsx`, linking to
- *  `/about/sources#release-notes`, and `ColdBootConsole.tsx`).
+ *  `/about/sources#release-notes`).
  *
  *  DERIVED, never typed twice: the label and the number cannot disagree,
  *  because there is only one number. The gate reads `SITE_REL` directly rather

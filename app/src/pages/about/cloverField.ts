@@ -2,23 +2,14 @@
  * pages/about/cloverField.ts — the seeded glyph field that coalesces into a
  * four-leaf clover, and nothing else. Pure geometry + pure draw.
  *
- * ── WHY THIS IS A SIXTH SIBLING AND NOT AN IMPORT ────────────────────────
- * The repo already carries five per-layer canvas fields — ParticleField
- * (design/ArtBackground.tsx), useMiniCanvas (pages/future/FutureMini.tsx),
- * useMemCanvas (mempool/), use-proto-canvas (protocols/) and the cold-boot
- * decrypt field (coldboot/field.ts). They are deliberately NOT one shared
+ * ── WHY THIS IS A SIBLING AND NOT AN IMPORT ──────────────────────────────
+ * The repo already carries per-layer canvas fields — ParticleField
+ * (design/ArtBackground.tsx), useMiniCanvas (pages/future/FutureMini.tsx) and
+ * use-proto-canvas (protocols/). They are deliberately NOT one shared
  * module, and `protocols/use-proto-canvas.tsx`'s header states the doctrine
  * in as many words: the loop "is deliberately duplicated on this side of the
  * code-split seam", because importing across it "would drag one chunk into
  * the other".
- *
- * That is not a style preference here, it is a measurement. `ColdBoot` is
- * `React.lazy` (App.tsx:65), so coldboot/field.ts sits in a LAZY chunk group.
- * Importing it from this page — also lazy, and a different group — makes it a
- * leaf shared ACROSS groups, which this repo has recorded four times as
- * costing a chunk (canvasColor · repoPulse · future/data.ts · Disclosure).
- * It would have taken CHUNK_COUNT to 73, exactly onto its own band ceiling —
- * the state p4·03 and p4·04 each measured and each declined.
  *
  * The two leaves this file DOES import are free, and that was measured at
  * `768ba13` rather than assumed, by grepping the built entry chunk:
@@ -30,7 +21,7 @@
  *                            permits exactly this: every importer must be on
  *                            the lazy side of the line, which this page is.
  *
- * ── DETERMINISM CONTRACT (coldboot/field.ts's, kept verbatim in intent) ───
+ * ── DETERMINISM CONTRACT ─────────────────────────────────────────────────
  * `drawClover(ctx, w, h, T, density?)` is PURE IN ITS ARGUMENTS. The same
  * five inputs issue the same `drawImage()` calls: no `Date.now()`, no frame
  * counter, no `matchMedia()` read, nothing accumulated across calls except a
@@ -41,8 +32,7 @@
  * instead of racing a wall clock, and it is why `T` — not elapsed seconds —
  * is this module's only notion of time.
  *
- * Three things this module deliberately does NOT do, each mirroring the
- * cold-boot field's own ruling:
+ * Three things this module deliberately does NOT do:
  *   1. No `prefers-reduced-motion` branch. Reduced motion is the HOST's
  *      decision; see CloverOverlay.tsx, which simply never mounts a canvas.
  *   2. No frame-budget governor. The HOST computes `density` (from
@@ -56,15 +46,9 @@
  *
  * ── COLOUR: THE CLOVER IS LUMINANCE FIRST, HUE SECOND ────────────────────
  * Two tints only. Ambient scramble is `--ink-100` (ash); the clover is
- * `--g-50`. `--g-50` is one of the four tints coldboot/field.ts already uses
- * decoratively, so a decorative use of it here is precedent rather than a new
- * claim.
+ * `--g-50`.
  *
- * ONE OF THE TWO IS THEME-REBOUND, AND THE NEIGHBOURING FILE SAYS OTHERWISE.
- * coldboot/field.ts's header states that none of its four tints "is
- * redeclared per `:root[data-theme=...]`", and adds that "if that ever
- * changes, the atlas cache below would need a theme key added to it".
- * Measured at `768ba13`, that premise does not hold for `--ink-100`:
+ * ONE OF THE TWO IS THEME-REBOUND. Measured at `768ba13`:
  *
  *     styles.css:148            :root                        #a8a094
  *     styles-theme.css:116      :root[data-theme="indigo"]   #ECEAF6
@@ -72,9 +56,7 @@
  *
  * `--g-50` really is base-only (styles.css:87). So the atlas here IS keyed on
  * the live theme — see `geometry()` — and a theme switch rebuilds it against
- * the tokens in force. The same staleness in the cold-boot field is
- * pre-existing, is in a file this change does not touch, and is recorded here
- * rather than fixed here.
+ * the tokens in force.
  *
  * `--tk-accent` is NOT used. On this site Monero orange means crypto data and
  * never decoration, and a clover is decoration.
@@ -122,9 +104,8 @@ const MONO_FALLBACK = "ui-monospace, SFMono-Regular, Menlo, monospace";
  *  roughly 30 rows to read as four lobes rather than a blob (measured while
  *  rasterising the stencil at 34/52/76 columns), and an 11px cell yields 24. */
 export const MIN_CELL_PX = 8;
-/** Hard ceiling on cols × rows. The cold-boot field uses 16000 for the same
- *  reason: it bounds the per-frame `drawImage` count independently of how
- *  large a display the page is opened on. */
+/** Hard ceiling on cols × rows. It bounds the per-frame `drawImage` count
+ *  independently of how large a display the page is opened on. */
 export const MAX_CELLS = 14000;
 
 /* ── the stencil ──────────────────────────────────────────────────────────
@@ -198,8 +179,7 @@ export interface CloverTarget {
   readonly filled: number;
 }
 
-/** Lay a cell grid over a viewport. Mirrors the cold-boot field's approach:
- *  one derivation, shared by the atlas builder and the target composer, so the
+/** Lay a cell grid over a viewport: one derivation, shared by the atlas builder and the target composer, so the
  *  two cannot disagree about cell size. */
 export function layoutClover(w: number, h: number): CloverLayout {
   let font = Math.max(MIN_CELL_PX, Math.min(16, Math.round(Math.min(w, h) / 62)));
@@ -222,8 +202,7 @@ export function layoutClover(w: number, h: number): CloverLayout {
 
 /**
  * Bake every glyph × tint × alpha into one offscreen canvas, so the per-frame
- * loop is `drawImage()` and never `fillText()`. Straight from
- * coldboot/field.ts's `buildAtlas`, which exists for exactly this reason.
+ * loop is `drawImage()` and never `fillText()`.
  */
 export function buildAtlas(layout: CloverLayout, dpr: number, mono?: string): GlyphAtlas {
   const cellW = Math.ceil(layout.cw * dpr);

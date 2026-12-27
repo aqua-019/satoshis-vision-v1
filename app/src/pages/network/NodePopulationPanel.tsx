@@ -216,8 +216,8 @@ export function NodePopulationPanel() {
     const torPct = splitPct(split.tor, split.total);
     const i2pPct = splitPct(split.i2p, split.total);
 
-    // Shared with the cold-boot console via the one implementation in
-    // @/data/useNodePopulation — both surfaces render this statistic under the
+    // Shared with NetworkPage via the one implementation in
+    // @/data/useNodePopulation — both render this statistic under the
     // same label, so it cannot be allowed to exist twice.
     const heightSample = height.clusters.reduce((a, c) => a + c.count, 0);
     const agreementPct = heightAgreementPct(height);

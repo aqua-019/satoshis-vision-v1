@@ -26,7 +26,7 @@ npm run wait-preview
 
 - Routes are in `app/scripts/routes.mjs`. The `?v=`, `?p=` and `?range=` views, the `:tab` paths and `/live/mempool/tx/:txid` are not in that list, so go to them by hand.
 - Arrive once through the nav or the command palette and once by typing the URL. The second one tests the prerendered file.
-- The cold boot covers the first visit to `/` until the reader continues. If the change is not the cold boot, switch it off with `coldBootOffBrowser(browser)` from `verify-lib.mjs`. If it is, start from a clean profile.
+- The boot of Home runs on the first visit of `/` in a session, for 7.5 seconds or until the reader does something. If the change is not the boot, switch it off with `coldBootOffBrowser(browser)` from `verify-lib.mjs`. If it is, start from a clean profile.
 - `verify-lib.mjs` also has `launch()`, `mockStatus()` and `PHONE` for a short Playwright probe. Set `VERIFY_BASE` to point a probe or a gate at a preview.
 
 ## Look

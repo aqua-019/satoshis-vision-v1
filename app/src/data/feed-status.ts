@@ -265,28 +265,6 @@ export const oldestFreshAt = (m: FeedStatusMap, keys: readonly FeedKey[]): numbe
 };
 
 /**
- * Newest successful response across every key.
- *
- * Used by the differs whose job is "something landed" rather than "this
- * endpoint landed" — a snapshot diff has to run whenever any tier commits, so
- * keying it on one endpoint would make it miss the others.
- *
- * Deliberately NOT wired to `MoneroLive.lastUpdate`.
- * `lastUpdate` is the feed's HEARTBEAT, not a freshness stamp: map.ts stamps it
- * at each commit, whether or not anything new was heard. The two are the same in
- * the common case and differ exactly during an outage. This exists for per-panel
- * timestamps (D0859) to build on.
- */
-export function lastOkAt(m: FeedStatusMap): number {
-  let max = 0;
-  for (const k of FEED_KEYS) {
-    const at = m[k].at;
-    if (at !== null && at > max) max = at;
-  }
-  return max;
-}
-
-/**
  * Exhaustiveness guard for `switch (status.phase)`. Widening FeedPhase without
  * updating a renderer becomes a COMPILE error rather than a silently-missing
  * branch.

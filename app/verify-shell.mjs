@@ -13,7 +13,7 @@
  *   §2  Route-table parity after CLIENT navigation (rail, fluid, tier, intensity)
  *   §3  Lazy route loading INSIDE persistent chrome with 2,000 ms delay (+ double-chrome control)
  *   §4  Scroll restore + focus with 2,000 ms delayed chunk (+ >12-frame delay proof)
- *   §6  ColdBoot handoff style cleanup on persistent #main (interrupted mid-handoff + normal)
+ *   §6  Home's boot dims the shell and gives it back (left halfway + ended by a key)
  *   §7  REDIRECTS stay outside the layout route (no chrome painted on redirect source)
  *
  * Run from app/: node verify-shell.mjs (against serve-dist on :4173).
@@ -546,98 +546,54 @@ for (const vp of VIEWPORTS) {
  * page is 1b, and that the right word is marked is verify-nav §17. */
 
 /* ═══════════════════════════════════════════════════════════════════════════
- * §6 · ColdBoot handoff cleanup on persistent #main (rawNewContext, splash ON)
+ * §6 · Home's boot dims the shell that stays, and gives it back (rawNewContext, boot ON)
  * ═══════════════════════════════════════════════════════════════════════════ */
-R.group('§6 · ColdBoot handoff clears #main inline styles on interruption and completion');
+R.group('§6 · Home’s boot leaves nothing on the shell, left halfway or ended');
+/** What the shell looks like: how much of each of its parts shows, and what is written on `<html>` and on `#main`. */
+const shellNow = (page) => page.evaluate(() => {
+  const parts = [...document.querySelectorAll('.art-stage > :not(.shell), .shell > :not(.main)')];
+  const main = document.getElementById('main');
+  return {
+    parts: parts.map((e) => `${e.nodeName.toLowerCase()}.${String(e.className).split(' ')[0]} ${getComputedStyle(e).opacity}`),
+    dim: parts.filter((e) => Number(getComputedStyle(e).opacity) < 0.05).length,
+    of: parts.length,
+    boot: `${document.documentElement.className.match(/\bcb-\w+/g) ?? ''}${document.querySelectorAll('[data-coldboot]').length || ''}`,
+    written: main.getAttribute('style') ?? '',
+    sameMain: main === (window.__MAIN__ ??= main),
+  };
+});
+const boots = (page) => page.waitForFunction(() => window.__XMR_STAGE__?.phase === 'boot', null, { timeout: 20000 }).then(() => true, () => false);
 for (const vp of VIEWPORTS) {
-  // 6a: Interrupted mid-handoff via route change away from /
+  // 6a, 6b: from another page to Home, and back in the middle of the boot
   {
     const ctx = await rawNewContext({ viewport: { width: vp.width, height: vp.height } });
-    // Session flag skips the 5.56s decrypt loop while keeping the real 1,333ms X-ramp handoff
-    await ctx.addInitScript(() => {
-      try { sessionStorage.setItem('xmrirish.coldboot', '1'); } catch {}
-    });
     const page = await ctx.newPage();
-    await page.goto(BASE + Routes.HOME, { waitUntil: 'domcontentloaded' });
-    const ready = await page.waitForSelector('[data-coldboot-console="ready"]', { timeout: 15000 }).then(() => true, () => false);
-    R.ok(ready, `6a [${vp.tag}] · ColdBoot console mounted on un-bypassed cold /`);
-
-    await page.evaluate(() => { window.__CB_MAIN__ = document.getElementById('main'); });
-    await page.keyboard.press('Enter');
-
-    // Positive precondition: prove applyHandoffFrame actually wrote inline styles onto #main
-    const wroteStyles = await page.waitForFunction(() => {
-      const m = document.getElementById('main');
-      return !!m && (m.style.opacity !== '' || m.style.transform !== '' || m.style.filter !== '');
-    }, null, { timeout: 5000 }).then(() => true, () => false);
-    R.ok(wroteStyles, `6b [${vp.tag}] · precondition: ColdBoot handoff actively styled #main before interruption`);
-
-    // Navigate away mid-handoff via real client link click above the z-index:1000 ColdBoot overlay
-    await page.evaluate((to) => {
-      const a = document.createElement('a');
-      a.id = '__cb-escape-link';
-      a.href = to;
-      a.textContent = 'escape';
-      a.style.cssText = 'position:fixed;top:0;left:0;z-index:99999;padding:4px;';
-      document.body.appendChild(a);
-    }, Routes.LIVE_MEMPOOL);
-    await page.click('#__cb-escape-link');
-    await page.evaluate(() => document.getElementById('__cb-escape-link')?.remove());
-    await soft(page.waitForFunction(() => location.pathname === Routes.LIVE_MEMPOOL, null, { timeout: 10000 }));
-    await page.waitForTimeout(300);
-
-    const afterInterrupt = await page.evaluate(() => {
-      const m = document.getElementById('main');
-      return {
-        path: location.pathname,
-        sameMain: m === window.__CB_MAIN__,
-        splashes: document.querySelectorAll('[data-coldboot]').length,
-        opacity: m?.style.opacity ?? null,
-        transform: m?.style.transform ?? null,
-        filter: m?.style.filter ?? null,
-      };
-    });
-    R.ok(
-      afterInterrupt.path === Routes.LIVE_MEMPOOL &&
-      afterInterrupt.sameMain &&
-      afterInterrupt.splashes === 0 &&
-      afterInterrupt.opacity === '' &&
-      afterInterrupt.transform === '' &&
-      afterInterrupt.filter === '',
-      `6c [${vp.tag}] · interrupted mid-handoff cleared all #main inline styles on persistent #main (sameMain=${afterInterrupt.sameMain}, splashes=${afterInterrupt.splashes}, style=${JSON.stringify({ op: afterInterrupt.opacity, tf: afterInterrupt.transform, fl: afterInterrupt.filter })})`,
-    );
+    await page.goto(BASE + Routes.ABOUT_TERMS, { waitUntil: 'load' });
+    await page.waitForSelector('main h1');
+    const before = await shellNow(page);
+    await page.locator(`.topbar a[href="${Routes.HOME}"]:visible`).first().click();
+    const ran = await boots(page), during = await shellNow(page);
+    R.ok(ran && before.dim === 0 && during.of > 2 && during.dim === during.of,
+      `6a [${vp.tag}] · precondition: the boot runs, and dims each of the ${during.of} parts of the shell (${during.dim})`, during.parts.join(' · '));
+    await page.goBack();
+    await soft(page.waitForFunction((to) => location.pathname === to && document.querySelector('main h1'), Routes.ABOUT_TERMS, { timeout: 10000 }));
+    const after = await shellNow(page);
+    R.ok(after.sameMain && before.parts.every((x) => after.parts.includes(x)) && after.dim === 0 && !after.boot && after.written === before.written,
+      `6b [${vp.tag}] · left halfway, the shell is as it was before: the same #main, no part dimmed, nothing written on it`, JSON.stringify({ before, after }));
     await ctx.close();
   }
-
-  // 6b: Normal handoff completion on /
+  // 6c: ended on Home itself
   {
     const ctx = await rawNewContext({ viewport: { width: vp.width, height: vp.height } });
-    await ctx.addInitScript(() => {
-      try { sessionStorage.setItem('xmrirish.coldboot', '1'); } catch {}
-    });
     const page = await ctx.newPage();
     await page.goto(BASE + Routes.HOME, { waitUntil: 'domcontentloaded' });
-    await soft(page.waitForSelector('[data-coldboot-console="ready"]', { timeout: 15000 }));
+    const ran = await boots(page);
+    await shellNow(page);
     await page.keyboard.press('Enter');
-    await soft(page.waitForFunction(() => document.querySelectorAll('[data-coldboot]').length === 0, null, { timeout: 8000 }));
-    await page.waitForTimeout(200);
-
-    const afterNormal = await page.evaluate(() => {
-      const m = document.getElementById('main');
-      return {
-        splashes: document.querySelectorAll('[data-coldboot]').length,
-        opacity: m?.style.opacity ?? null,
-        transform: m?.style.transform ?? null,
-        filter: m?.style.filter ?? null,
-      };
-    });
-    R.ok(
-      afterNormal.splashes === 0 &&
-      afterNormal.opacity === '' &&
-      afterNormal.transform === '' &&
-      afterNormal.filter === '',
-      `6d [${vp.tag}] · normal ColdBoot handoff ends with zero inline styles on #main`,
-    );
+    await soft(page.waitForFunction(() => window.__XMR_STAGE__?.phase === 'rest', null, { timeout: 8000 }));
+    const after = await shellNow(page);
+    R.ok(ran && after.sameMain && after.dim === 0 && !after.boot && !after.written,
+      `6c [${vp.tag}] · ended by a key, the shell of Home is whole, and nothing is written on #main`, JSON.stringify(after));
     await ctx.close();
   }
 }

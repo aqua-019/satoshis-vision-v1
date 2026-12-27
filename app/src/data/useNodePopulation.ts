@@ -122,8 +122,8 @@ export type NodePopulation = NodePopulationOk | NodePopulationUnavailable;
  *
  * ── WHY THIS LIVES HERE AND NOT AT ITS CALL SITES ─────────────────────────
  *
- * It shipped TWICE, character-identical, in `NodePopulationPanel.tsx` and
- * `ColdBootConsole.tsx` — the second carrying a comment that named the hazard
+ * It shipped TWICE, character-identical, in `NodePopulationPanel.tsx` and in
+ * the old boot's console — the second carrying a comment that named the hazard
  * ("two surfaces computing height agreement two different ways is a defect
  * waiting for a user to find it") two lines above reproducing it. Both render
  * the same statistic under the same label on the same site. They agreed on the

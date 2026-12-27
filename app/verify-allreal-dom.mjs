@@ -287,7 +287,7 @@ if (oldPage('/live/markets', 'D: with no feed the coins of the last visit are li
     auction: oldPage('/learn/sim', 'E: the depth in the fee auction is what the route knows of the pool: all of it, a part, nothing, or a number that is in doubt') };
   const NET = (own, any) => (old.network ? own : any);
   /** What each page's own content brings with it. */
-  const BODY = { home: '.stat', network: NET('[data-panel-key="mempool"]', '#page-title'), auction: old.auction ? '.stat' : '#page-title' };
+  const BODY = { home: '[data-hm="pool"]', network: NET('[data-panel-key="mempool"]', '#page-title'), auction: old.auction ? '.stat' : '#page-title' };
   const tabs = {}, answered = {};
   for (const id of Object.keys(PATHS)) {
     const t = tabs[id] = await newPage({ viewport: { width: 1440, height: 900 } });
@@ -309,7 +309,7 @@ if (oldPage('/live/markets', 'D: with no feed the coins of the last visit are li
     const tile = q('.stat').find((e) => /^mempool( depth)?$/i.test(txt(e.querySelector('.lbl'))));
     const main = txt(document.querySelector('main'));
     return {
-      tile: txt(tile?.querySelector('.val')), tileSub: txt(tile?.querySelector('.sub')),
+      tile: txt(document.querySelector('[data-hm="pool"]') ?? tile?.querySelector('.val')), tileSub: txt(tile?.querySelector('.sub')),
       depth: kv('Mempool depth'), txPool: kv('Tx pool'),
       panel: txt(q('.panel-h').find((e) => /^Mempool size/i.test(txt(e)))).match(/(\d+ tx now|—)$/)?.[1] ?? '(missing)', caption: main.match(/Over \d+(?: of \d+)? mempool tx/)?.[0] ?? '(missing)',
       backlog: main.match(/Right now: ([\d.]+ blocks deep \([^)]*\))/)?.[1] ?? '(none)',
@@ -351,7 +351,7 @@ if (oldPage('/live/markets', 'D: with no feed the coins of the last visit are li
   // 412 waiting, 100 sent, 300 fit in the next block.
   const weight = sum(ROWS.map((r) => r.size));
   let v = await show(pool(412, { fit: 300 }), { load: true, until: { ...everywhere(412), network: NET(/412Depth is mempool bytes/, ANY) } });
-  same('[cut] Home tile', ['home', v.home.tile, '412 tx']);
+  same('[cut] Home, the pool', ['home', v.home.tile, '412 tx']);
   same('[cut] rail depth on /live/network', ['network', v.network.depth, '412 tx']);
   same('[cut] rail "Tx pool" on /live/network', ['network', v.network.txPool, `412 · ${kb(weight)}`]);
   same('[cut] Network tile', ['network', `${v.network.tile} · ${v.network.tileSub}`, `412 tx · ${kb(weight)}`]);
@@ -387,17 +387,22 @@ if (oldPage('/live/markets', 'D: with no feed the coins of the last visit are li
   letGo(); later = null;
   v = await show(NO_LIST, { polls: 2, until: { ...everywhere('—'), network: NET(/no list from any node/, ANY) } });
   ok(lies(v).length === 0, `E: [no list] nothing calls the pool empty or its route silent ${lies(v).join(', ')}`.trim());
-  same('[no list] Home, Network tile, panel, auction', ['home', v.home.tile, '—'], ['network', v.network.tile, '—'], ['network', v.network.tileSub, '—'], ['network', v.network.panel, '—'], ['auction', v.auction.tile, '— tx']);
+  same('[no list] Home, Network tile, panel, auction', ['home', v.home.tile, '— tx'], ['network', v.network.tile, '—'], ['network', v.network.tileSub, '—'], ['network', v.network.panel, '—'], ['auction', v.auction.tile, '— tx']);
   same('[no list] Network prints no backlog', ['network', v.network.backlog, '(none)']);
   same('[no list] rail', ['network', v.network.depth, '—'], ['network', v.network.txPool, '—']);
   const notes = v.network.all.match(/\/api\/xmr\/mempool has no list from any node — /g) ?? [];
   if (old.network) ok(notes.length === 3, `E: [no list] the three mempool notes on the Network page say the route has no list (${notes.length})`);
 
+  // An answer that has nothing of a pool in it is no empty pool either.
+  v = await show({}, { load: true, polls: 2, until: { ...everywhere('—'), network: NET(/no list from any node/, footer('—')) } });
+  ok(lies(v).length === 0, `E: [an empty answer] nothing calls the pool empty or its route silent ${lies(v).join(', ')}`.trim());
+  same('[an empty answer] Home, Network tile, panel, auction', ['home', v.home.tile, '— tx'], ['network', v.network.tile, '—'], ['network', v.network.panel, '—'], ['auction', v.auction.tile, '— tx']);
+
   // A pool the server could read only in part: the true count and the node's own
   // weight, and a dash for whatever would have to be worked out from the part.
   const part = { ...pool(412), tx_count: 2500, bytes_total: 4_250_000, fee_histogram: null, projected_block: null, median_fee_rate: null, pool_complete: false };
   v = await show(part, { load: true, until: { ...everywhere(2500), network: NET(/2500Depth is mempool bytes/, ANY) } });
-  same('[part] Home, Network tile, panel, auction', ['home', v.home.tile, '2500 tx'], ['network', v.network.tile, '2500 tx'], ['network', v.network.panel, '2500 tx now'], ['auction', v.auction.tile, '2500 tx']);
+  same('[part] Home, Network tile, panel, auction', ['home', v.home.tile, '2,500 tx'], ['network', v.network.tile, '2500 tx'], ['network', v.network.panel, '2500 tx now'], ['auction', v.auction.tile, '2500 tx']);
   same("[part] Network backlog, from the node's own weight", ['network', v.network.backlog, `${(4_250_000 / 600000).toFixed(2)} blocks deep (${kb(4_250_000)})`]);
   v = await show({ ...part, tx_count: 2501, bytes_total: null }, { until: everywhere(2501) });
   same('[part, no weight from any node] Network claims no backlog', ['network', `${v.network.tile} · ${v.network.tileSub} · ${v.network.backlog}`, '2501 tx · — · (none)']);

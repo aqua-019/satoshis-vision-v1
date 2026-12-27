@@ -485,11 +485,11 @@ part('§2 · what only this page loads', async (ok) => {
   // the page of FCMP++ asks for its own two parts of the facts. For all of them it asks when a reader comes near what needs the rest
   for (const [path, parts, there] of [['/', [], 'main'], ['/future/protocol?p=fcmp', ['fork', 'protocols'], 'main .p-fcmp section.b'], ['/operate/superstress', [], 'main']]) await visit({ path }, async (page, seen) => {
     const asks = (part, a) => a.endsWith(`src=upgrade&part=${part}`);
-    await page.waitForLoadState('load');
+    await page.waitForLoadState('networkidle'); // a page asks for its feeds once its script runs, and that is after `load`
     await page.locator(there).first().waitFor();
     await until(page, (all) => all.every((part) => performance.getEntriesByType('resource').some((r) => r.name.endsWith(`part=${part}`))), parts);
     const got = seen.addresses.filter((a) => [sheet, ...scripts].some((f) => a.includes(f)) || (a.includes('src=upgrade') && !parts.some((part) => asks(part, a))));
-    ok(seen.addresses.length > 5 && !got.length && parts.every((part) => seen.addresses.some((a) => asks(part, a))), `${path} loads none of it and ${parts.length ? `asks for ${parts.join(' and ')} alone` : 'does not ask for the facts'} (${got})`);
+    ok(seen.addresses.length > 5 && !got.length && parts.every((part) => seen.addresses.some((a) => asks(part, a))), `${path} loads none of it and ${parts.length ? `asks for ${parts.join(' and ')} alone` : `does not ask for the facts${path === '/' ? ' before a reader comes to its doors' : ''}`} (${got})`);
   });
 });
 
@@ -1396,7 +1396,7 @@ part('§18 · no month for the fork, on any page', async (ok) => {
     ['src/pages/monero/OutlookTab.tsx', '{ d: "Mid-2026 (tentative)", t: "FCMP++ Mainnet Deployment", c: "var(--tk-accent)",'],
     ['src/pages/monero/OutlookTab.tsx', '{ d: "2026 – 2028", t: "Seraphis & Jamtis", c: "var(--p-50)",'],
     ['src/data/timeline.ts', '{ d: "Mid-2026 (tentative)", t: "FCMP++ Mainnet Hard Fork", c: "monero",'],
-    ['src/pages/home/passages.ts', '  {\n    id: "fcmp-outlook",\n    meta: "Mid-2026 (tentative)",\n  },'],
+    ['src/landing/names.ts', '  {\n    id: "fcmp-outlook",\n    meta: "Mid-2026 (tentative)",\n  },'],
   ].map(([path, text]) => ({ path, text }));
   const missed = OLD.filter((old) => !monthsIn([old], THEN).length).map((old) => `${old.path}: ${old.text}`);
   ok(!missed.length, `each of the ${OLD.length} old texts is found (${missed})`);

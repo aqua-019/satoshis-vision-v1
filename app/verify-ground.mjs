@@ -25,16 +25,11 @@
 //
 // Run against `vite preview` on :4173 (see verify-lib.mjs BASE).
 
-import { launch, newThemedPage, freezeAmbient, makeReporter, BASE, SIM_ROUTES,
-         coldBootOffBrowser, assertColdBootBypassed } from './verify-lib.mjs';
+import { launch, newThemedPage, freezeAmbient, makeReporter, BASE, SIM_ROUTES } from './verify-lib.mjs';
 import { oldPage } from './scripts/folders.mjs';
 
 const R = makeReporter('verify-ground');
 const { browser, engine } = await launch();
-// v6.1.8: the classic-theme branch navigates to `/` to assert the ambient
-// layers are absent. A splash would occlude them and read as a pass.
-// See verify-lib.mjs's COLD BOOT block.
-await coldBootOffBrowser(browser);
 console.log('engine:', engine);
 
 const VIEWPORTS = [
@@ -274,16 +269,17 @@ for (const vp of VIEWPORTS) {
 
     // Classic has no aurora at all (§6b) — assert the layers are actually gone
     // rather than merely retinted, which is what the v5 pixel-diff requires.
-    if (theme === 'classic') {
-      await page.goto(BASE + '/', { waitUntil: 'domcontentloaded' });
-      // v6.1.8 PRECONDITION. This asserts ambient layers are ABSENT. A
-      // full-bleed splash would hide them and read as a pass.
-      await assertColdBootBypassed(page, R, '/ classic');
-      await page.waitForSelector('.page-shell, main', { timeout: 15000 });
-      const shown = await page.evaluate((sels) => sels.filter((s) => {
-        const el = document.querySelector(s);
-        return el && getComputedStyle(el).display !== 'none';
-      }), AMBIENT_SELECTORS);
+    // On the Updates page: Home hides them in every theme (landing/landing.css), and
+    // no folder of src/v7 takes this one. The other theme is the control, that they
+    // would be there.
+    await page.goto(BASE + '/future', { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('.page-shell, main', { timeout: 15000 });
+    const shown = await page.evaluate((sels) => sels.filter((s) => {
+      const el = document.querySelector(s);
+      return el && getComputedStyle(el).display !== 'none';
+    }), AMBIENT_SELECTORS);
+    if (theme !== 'classic') R.ok(shown.length === AMBIENT_SELECTORS.length, `CONTROL: ${theme} renders the ambient layers on this page (${shown.join(', ') || 'none'})`);
+    else {
       R.ok(shown.length === 0, 'classic renders no ambient layer at all',
         shown.length ? `still displayed: ${shown.join(', ')}` : '');
 

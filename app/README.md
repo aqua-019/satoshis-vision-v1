@@ -25,10 +25,11 @@ repo/
 │   │   └── DataContext.tsx     <DataProvider useFeed={…}>
 │   ├── layout/               NavTop, NetRail, Footer, AppShell, PageHeader
 │   ├── design/               primitives, ParticleField, ArtBackground, ProtoArtboard
-│   ├── pages/                Home · Mempool · Education · Dashboard · Monero · Simulate · Node · NotFound
+│   ├── pages/                Mempool · Education · Dashboard · Monero · Simulate · Node · NotFound
+│   ├── landing/              Home, with its boot in landing/boot/
 │   ├── views/                registry of the protocol simulators
 │   ├── moneromempool/        the mempool page, /live/mempool
-│   ├── mempool/              the unlock depth and the block countdown that other pages use
+│   ├── mempool/              the unlock depth that other pages use
 │   └── protocols/            ← created by `npm run port`
 ├── legacy/                   pristine copies of the five01/ JSX source
 │   ├── shared.jsx
@@ -250,22 +251,14 @@ The default build:
 - Public Monero RPC nodes generally don't serve `Access-Control-Allow-Origin`.
   Run a thin edge proxy and point your `useFeed` hook at it. See
   `DATA.md` in the source project.
-- **Partial reversal, v6.0.2**: a minimal two-knob **Design panel** (Theme:
-  classic/phosphor/indigo, classic default · Ambient: calm/busy/chaotic) now
-  ships in the app itself, reachable from a `⌘ DESIGN` control in the topbar
-  — this is user-facing, not a design-time tool. v6.1.2 added phosphor as a
-  third Theme option and flipped the default from indigo to classic; it also
-  mounted the same Theme control (`design/ThemeToggle.tsx`) directly on Main
-  Home, beside the hero CTAs, as a second first-class control. **p4·M2
-  removed that second mount.** `ThemeToggle` now renders exactly once, from
-  the `⌘ DESIGN` dropdown that rides the topbar on every route — a theme is a
-  display preference and belongs with the other display preferences rather
-  than on the site's front door. See that file's own docstring, which carries
-  the reasoning and the note that its `useId()` keys are kept anyway.
+- **Partial reversal, v6.0.2**: a reader can choose the site's **theme**
+  (classic, phosphor or indigo, with classic as the default) in the app itself.
+  The choice stands once, in the map behind "All pages" (`nav/AllPages.tsx`),
+  which opens on every page.
   The full tweaks system (Accent/Type/Glow/Density)
   is still deliberately **not** in this repo; that remains a design-time
   concern and still lives in the design hub. Don't conflate the two: the
-  in-app panel is two knobs, not the whole tweaks surface.
+  choice in the app is one knob, not the whole tweaks surface.
 
 ---
 

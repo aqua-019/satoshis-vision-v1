@@ -36,7 +36,7 @@
  *
  * ─── WHERE THE TEXT COMES FROM ──────────────────────────────────────────────
  * `#page-title` — the single <h1> D0744 guarantees on every route (nine pages
- * via PageHeader, HomePage and the education Journey inline, and an .sr-only
+ * via PageHeader, Home and the education Journey inline, and an .sr-only
  * one on the four pages that legitimately render no visible heading). Reading
  * the DOM rather than keeping a route→label table here is deliberate: this
  * repo already carries FOUR hand-maintained copies of the route list

@@ -12,6 +12,8 @@ import { existsSync, readdirSync } from 'node:fs';
 // is exactly how SIM_ROUTES silently became [] (see its comment below).
 import { R } from './scripts/routes.mjs';
 import { PAGES, wordOf } from './src/nav/ia.ts';
+// The switch by which every gate but those of the boot opens Home without it.
+import { COLDBOOT_FLAG, COLDBOOT_OFF } from './src/landing/boot/gate.ts';
 // The /api/status fixture, re-exported so all 25+ e2e gates that import it
 // keep working, but imported from verify-fixtures.mjs so that api/verify-status.mjs
 // can load it without pulling in playwright (which would break the build job's
@@ -314,65 +316,54 @@ export async function freezeAmbient(page) {
   });
 }
 
-/* ── COLD BOOT (v6.1.8) ───────────────────────────────────────────────────
+/* ── THE BOOT OF HOME ─────────────────────────────────────────────────────
  *
- * `/` gained a cold-boot splash: a seeded decrypt + HUD console that GATES on
- * the user (Enter) rather than timing out. It is once-per-session, keyed in
- * sessionStorage. Every Playwright gate opens a FRESH CONTEXT, so every gate
- * gets an empty sessionStorage and the splash covers Home for all of them.
- *
- * Measured on this tree, not assumed: TWELVE CI-reached gates navigate to `/`
- * (verify-cls, -vitals, -origins, -nav, -motion, -nojs, -degraded, -discrete,
- * -ground, -palette, -govern, -charts), plus verify-shots (npm-wired) and four
- * orphans. Left alone they would measure the splash and report about the wrong
- * page state — which is exactly the v6.1.5 defect where verify-cls measured
- * `/live/network` fully degraded and reported a number for a page nobody sees.
+ * On the first visit of `/` in a session a boot covers the page for 7.5 seconds,
+ * or until the reader does something (src/landing/boot/). Every Playwright gate
+ * opens a FRESH CONTEXT, so every gate would get it. Left alone they would
+ * measure the boot and report about the wrong page state — which is exactly the
+ * v6.1.5 defect where verify-cls measured `/live/network` fully degraded and
+ * reported a number for a page nobody sees.
  *
  * ── WHY THE CONSTANTS BELOW ARE EXPORTED, AND WHY THAT IS THE WHOLE POINT ──
  *
  * The bypass and the proof-that-the-bypass-is-real MUST reference the same
- * literals. If verify-coldboot.mjs proved `[data-coldboot]` appears using its
+ * literals. If one gate proved that `[data-coldboot]` appears using its
  * own local string while the sweep asserted absence using a different one, the
  * liveness proof would prove nothing about the sweep, and a rename would make
- * every precondition assertion in twelve gates vacuously true at once — all
- * green, all measuring nothing. That is the `R.ok(X || true, …)` failure with
- * more steps. One declaration, imported by both.
+ * every precondition assertion in the other gates vacuously true at once — all
+ * green, all measuring nothing. One declaration, imported by both; the switch
+ * itself is the one that the page reads.
  *
  * ── THE VACUITY HAZARD, STATED PLAINLY ────────────────────────────────────
  *
  * `assertColdBootBypassed()` asserts an ABSENCE. An absence assertion passes
  * for two completely different reasons: the bypass worked, or the selector is
  * dead. Those are indistinguishable from inside this helper. The ONLY thing
- * that separates them is verify-coldboot.mjs §1, which navigates WITHOUT the
- * flag and asserts the splash IS present. That assertion is load-bearing for
- * every caller of this helper. If it is ever deleted, weakened, or allowed to
- * skip, the twelve preconditions below silently become decoration.
+ * that separates them is verify-coldboot-live.mjs §1, which navigates WITHOUT
+ * the flag and asserts that the boot IS present. That assertion is load-bearing
+ * for every caller of this helper. If it is ever deleted, weakened, or allowed
+ * to skip, the preconditions in the other gates silently become decoration.
  */
-export const COLDBOOT_FLAG = '__XMR_COLDBOOT__';
-export const COLDBOOT_OFF = 'off';
+export { COLDBOOT_FLAG, COLDBOOT_OFF };
 export const COLDBOOT_ATTR = 'data-coldboot';
 export const COLDBOOT_SEL = `[${COLDBOOT_ATTR}]`;
 
-/** Stamped by ColdBoot as soon as it has EVALUATED the session flag — whichever
- *  way it went: on the splash root when it renders, on a zero-size marker node
- *  when it decides not to.
+/** Stamped on the boot's strip by landing/boot/Stage.tsx as soon as it is
+ *  decided whether Home opens with the boot, whichever way it went: "boot" or
+ *  "rest".
  *
  *  ── WHY THIS EXISTS: A NEGATIVE ASSERTION CANNOT AUTO-WAIT ───────────────
- *  `count() === 0` and `toHaveCount(0)` are both satisfied INSTANTLY by an
- *  empty DOM, so neither can distinguish "absent because correct" from
- *  "absent because early". ColdBoot is React.lazy, so after a reload the chunk
- *  has not resolved and a count returns 0 — exactly the value a
- *  gating assertion wants. "Once-per-session gating works" is a §5 criterion
- *  and it could pass while measuring an unresolved chunk.
- *
- *  Waiting on COLDBOOT_SEL itself cannot fix that: in the case that matters,
- *  the splash is legitimately absent, so the thing to wait for is the
- *  DECISION, not the splash. Every negative assertion needs a positive
- *  precondition to wait on first. */
+ *  `count() === 0` and `toHaveCount(0)` are both satisfied INSTANTLY by a page
+ *  whose script has not run yet, so neither can distinguish "absent because
+ *  correct" from "absent because early". Waiting on COLDBOOT_SEL itself cannot
+ *  fix that: in the case that matters, the boot is legitimately absent, so the
+ *  thing to wait for is the DECISION, not the boot. Every negative assertion
+ *  needs a positive precondition to wait on first. */
 export const COLDBOOT_DECIDED_SEL = '[data-coldboot-decided]';
 
 /**
- * Skip the cold-boot splash for everything this target later loads.
+ * Skip the boot of Home for everything this target later loads.
  *
  * Accepts a BrowserContext OR a Page — both expose `addInitScript`, and this
  * repo's gates are split roughly evenly between `browser.newContext()` and a
@@ -381,7 +372,7 @@ export const COLDBOOT_DECIDED_SEL = '[data-coldboot-decided]';
  *
  * MUST be awaited BEFORE `goto()`. An init script registered after navigation
  * applies to the NEXT navigation, so a late call leaves the very first page
- * load — the one that renders the splash — unprotected, and does it silently.
+ * load — the one that has the boot — unprotected, and does it silently.
  */
 export async function coldBootOff(target) {
   await target.addInitScript(
@@ -405,7 +396,7 @@ export async function coldBootOff(target) {
  * `(await browser.newContext(…)).newPage()` expressions inside loops.
  *
  * Patching each site by hand is a diff where MISSING ONE IS SILENT: the
- * missed page loads the splash, measures it, and reports a confident number.
+ * missed page loads the boot, measures it, and reports a confident number.
  * That is precisely the class of defect this sweep exists to prevent, so
  * choosing a mechanism that can reintroduce it forty times over would be
  * self-defeating. A wrapper cannot miss a site, because it does not enumerate
@@ -438,58 +429,42 @@ export async function coldBootOffBrowser(browser) {
   return browser;
 }
 
+/** Pages whose wait for the decision has already been paid. */
+const _coldBootSettled = new WeakSet();
+
+/** Wait until it is decided whether Home opens with the boot, then sample. At
+ *  `load` the page's script may not have run, and `locator().count()` does not
+ *  auto-wait: with the bypass deliberately OFF a count taken at `load` returned
+ *  0 and the assertion passed. A page without the marker costs 3 s, once. */
+async function settleColdBoot(page) {
+  if (_coldBootSettled.has(page)) return;
+  await page.waitForSelector(COLDBOOT_DECIDED_SEL, { state: 'attached', timeout: 3000 }).catch(() => {});
+  _coldBootSettled.add(page);
+}
+
 /**
  * Assert the skip actually TOOK, on a page that has already navigated.
  *
  * An assertion cannot see its own precondition: a gate that measures Home
- * while the splash covers it does not fail, it reports a confident number
+ * while the boot covers it does not fail, it reports a confident number
  * about the wrong pixels. So every gate that bypasses boot also proves the
  * bypass landed, and a helper that silently stops working reddens a counter
  * instead of quietly measuring an overlay.
  *
  * Read the DOM, never the flag we ourselves set — asserting `window.__XMR_
  * COLDBOOT__ === 'off'` would only prove this helper can write a global,
- * which is never in doubt. The splash root carrying `data-coldboot` is the
- * app's own statement about what it rendered.
+ * which is never in doubt. The boot's strip carrying `data-coldboot` is the
+ * app's own statement about what it shows.
  */
-/** Pages whose splash-settle wait has already been paid. */
-const _coldBootSettled = new WeakSet();
-
-/**
- * Wait until the cold-boot decision is OBSERVABLE, then sample.
- *
- * ── WHY A BARE COUNT AT `load` IS VACUOUS ─────────────────────────────────
- * `ColdBoot` is `React.lazy`, so at `load` its chunk has not resolved and the
- * splash is not in the DOM yet. `locator().count()` does NOT auto-wait the way
- * `expect()` does — it samples immediately and returns 0.
- *
- * MEASURED on this tree: with the bypass deliberately OFF, so the splash MUST
- * mount, a count taken at `load` returned 0 and the assertion PASSED. All
- * thirteen preconditions were therefore incapable of detecting a failed
- * bypass — the single thing they exist to detect.
- *
- * Splash mount latency after `load`, 5 runs: 348/336/271/357/363 ms (max 363).
- * The 3000 ms bound below is ~8x that worst case. It is a BOUND, not a sleep:
- * the common (absent) path pays it only once per page, and the present path
- * returns as soon as the node appears. A fixed `waitForTimeout` is rejected
- * for the reason it is always rejected here — long enough today is a flake
- * tomorrow, and it would pay the cost even on the fast path.
- */
-async function settleColdBoot(page) {
-  if (_coldBootSettled.has(page)) return;
-  await page.waitForSelector(COLDBOOT_SEL, { timeout: 3000 }).catch(() => {});
-  _coldBootSettled.add(page);
-}
-
 export async function assertColdBootBypassed(page, R, label = '/') {
   await settleColdBoot(page);
   const n = await page.locator(COLDBOOT_SEL).count();
   return R.ok(
     n === 0,
-    `${label}: cold-boot splash bypassed — no ${COLDBOOT_SEL} in the DOM`,
+    `${label}: the boot is switched off — no ${COLDBOOT_SEL} in the DOM`,
     n > 0
-      ? `${n} ${COLDBOOT_SEL} element(s) present: the splash is covering this page and every ` +
-        `measurement below describes the splash, not the route. Was coldBootOff() awaited BEFORE goto()?`
+      ? `${n} ${COLDBOOT_SEL} element(s) present: the boot is covering this page and every ` +
+        `measurement below describes the boot, not the route. Was coldBootOff() awaited BEFORE goto()?`
       : '',
   );
 }

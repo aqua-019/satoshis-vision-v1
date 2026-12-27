@@ -75,7 +75,7 @@ if (!htmlTagMatch) {
   shell = shell.replace(HTML_TAG_RE, `<html$1 data-theme="classic">`);
 }
 
-// Some pages have a stylesheet of their own: the mempool page, the Updates page, the
+// Some pages have a stylesheet of their own: Home, the mempool page, the Updates page, the
 // Tree and every page in a folder of src/v7. It comes with the page's script, which is
 // too late for the first paint of its static file: that one file links it, after the
 // site's own, and no other file does. The address is written as Vite's loader writes
@@ -83,6 +83,7 @@ if (!htmlTagMatch) {
 const LINK_RE = /<link rel="stylesheet"[^>]*>/g;
 const assets = readdirSync(join(dist, "assets"));
 const own = {
+  [R.HOME]: assets.filter((f) => /^LandingPage-.*\.css$/.test(f)),
   [R.LIVE_MEMPOOL]: assets.filter((f) => /^mm-.*\.css$/.test(f)),
   [R.FUTURE]: assets.filter((f) => /^FuturePage-.*\.css$/.test(f)),
   [R.FUTURE_TREE]: assets.filter((f) => /^TreePage-.*\.css$/.test(f)),
