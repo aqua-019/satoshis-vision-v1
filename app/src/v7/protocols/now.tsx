@@ -22,7 +22,7 @@ export function Pulse({ id, children }: { id: Id; children?: React.ReactNode }) 
   ] as const;
   return (
     <dl className="src pulse" data-pulse={repo}>
-      <div><dt>{is}</dt><dd><Links of={[`https://github.com/${repo}`]} name={repo} />{children}</dd></div>
+      <div><dt>{is}</dt><dd><Links of={[`https://github.com/${repo}`]} />{children}</dd></div>
       {rows.map(([what, value]) => <div key={what}><dt>{what}</dt><dd>{value || "—"}</dd></div>)}
     </dl>
   );

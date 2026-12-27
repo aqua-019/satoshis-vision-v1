@@ -67,10 +67,10 @@ function DayByDay({ five }: { five: Five }) {
   const to = since(five.checkedAt), older = React.useMemo(() => stillTo(to), [to]), draws = useDraws(older === to ? null : `${to}`), end = goesOn(five) && to > AT[4] && to <= MOST ? (draws ? to : older) : null;
   const days = React.useMemo<Days | null>(() => (end ? { to: end, at: AT } : null), [end]);
   const upTo = end ?? to, last = new Date(FIRST + upTo * DAY).toISOString().slice(0, 10), n = withCommas(upTo + 1);
-  /** Where a place of the picture stands in its card. */
-  const at = (x: number, y: number, side: "left" | "right" = "left") => {
+  /** Where a place of the picture stands in it: from its left or its right, and from above. */
+  const at = (x: number, y: number, side: "--l" | "--r" = "--l") => {
     const [l, t] = camMat(CAM, 1328, 580).proj(x, y, 0)!;
-    return { [side]: `${((side === "left" ? l : 1328 - l) / 13.28).toFixed(2)}%`, top: `${(t / 5.8).toFixed(2)}%` };
+    return { [side]: `${((side === "--l" ? l : 1328 - l) / 13.28).toFixed(2)}%`, "--t": `${(t / 5.8).toFixed(2)}%` };
   };
   const line = days && ribbon(days);
   return (
@@ -83,12 +83,12 @@ function DayByDay({ five }: { five: Five }) {
         </Swipe>
         <ul>
           {EVENTS.map(([key, f, text], i) => (
-            <li key={key} data-fact={key} className={STEMS[i] < 0 ? "down" : undefined} style={line ? at(line.x(AT[i]), STEMS[i]) : undefined}>
+            <li key={key} data-fact={key} className={STEMS[i] < 0 ? "down" : undefined} style={line ? css(at(line.x(AT[i]), STEMS[i])) : undefined}>
               <b><Day of={f} /></b><p>{text}</p><span className="src"><Source of={f} /></span>
             </li>
           ))}
           {(["fcmp", "jamtis"] as const).map((id, i) => (
-            <li key={id} className={i ? "end down" : "end"} style={{ ...css({ "--c": i ? HUE.jamtis : "#C9B2FF" }), ...(line ? at(line.x(days.to) - 6, line.y(line.x(days.to), i + 1) + (i ? -44 : 44), "right") : null) }}>
+            <li key={id} className={i ? "end down" : "end"} style={css({ "--c": i ? HUE.jamtis : "#C9B2FF", ...(line ? at(line.x(days.to) - 6, line.y(line.x(days.to), i + 1) + (i ? -44 : 44), "--r") : null) })}>
               <b><a href={pageOf(id)}>{NAME[id]} →</a></b>{five.of[id] ? <p>{five.of[id].state}</p> : null}
             </li>
           ))}

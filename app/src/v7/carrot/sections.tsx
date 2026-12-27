@@ -54,7 +54,7 @@ export default function Sections({ five, alone }: { five: Five; alone?: boolean 
   const p = five.of.carrot;
   return (
     <>
-      <Levels of={p} makes={["4Ahk2 8BmQ", "8Bt3v Rk6P", "86Yc1 dXw9"]} text="The same example wallet, opened with each of them." spec={(url) => (url.endsWith("/carrot.md") ? "The specification" : undefined)} />
+      <Levels of={p} makes={["4Ahk2 8BmQ", "8Bt3v Rk6P", "86Yc1 dXw9"]} text="The same example wallet, opened with each of them." spec={(url) => (/\/carrot\.md(?=[?#]|$)/.test(url) ? "The specification" : undefined)} />
       <Code five={five} />
       <OrJamtis five={five} />
       <section className="b two"><Now id="carrot" five={five} /><Figures of={p?.figures.filter((f) => f.id !== "tiers") ?? []} /></section>

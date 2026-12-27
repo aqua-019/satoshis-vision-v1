@@ -40,6 +40,7 @@
 
 .p-fcmp .ba { --a: #FFB066; }
 .p-fcmp .sh p .src { display: block; margin-top: 12px; }
+.p-fcmp [data-fact="proof"] a { white-space: normal; }
 /* what the code of it does stands below the steps, in as many columns */
 .p-fcmp .pulse { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); max-width: none; margin-top: 44px; border-top: 1px solid var(--line); }
 .p-fcmp .pulse div { display: block; border: 0; padding: 14px 22px 0 0; }

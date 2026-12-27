@@ -19,6 +19,10 @@
 @media (min-width: 901px) {
   .p-carrot .code > div { max-width: 560px; background: linear-gradient(90deg, rgba(12, 12, 14, .94) 40%, transparent); }
 }
+/* in a narrower window the leaves stand behind the words */
+@media (min-width: 901px) and (max-width: 1400px) {
+  .p-carrot .code > div { background: linear-gradient(90deg, rgba(12, 12, 14, .94) 40%, rgba(12, 12, 14, .7) calc(100% - 70px), transparent); }
+}
 
 .p-carrot .ba { --a: #8FE1FF; --a2: #BFEBFF; --b: #7CF0B4; --b2: #A9F5CD; }
 .p-carrot .sh p b { font-weight: 500; color: var(--tx); }

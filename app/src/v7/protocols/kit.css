@@ -45,6 +45,9 @@
 .p-protocols-kit .way p { color: var(--mut); font-size: 14.5px; line-height: 1.5; margin-top: 6px; }
 .p-protocols-kit .way .src { display: block; margin-top: 8px; }
 
+/* the name of a source stays on its line */
+.p-protocols-kit :is(.src:not(.pulse), small) a { white-space: nowrap; }
+
 /* words on the left, a list on the right */
 .p-protocols-kit .two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 56px; align-items: start; }
 .p-protocols-kit .now { margin: 14px 0 12px; max-width: 56ch; }
@@ -82,22 +85,14 @@
 .p-protocols-kit .tagc:not(:has(> img)) { min-height: 0; }
 .p-protocols-kit .tagc > * { grid-area: 1/1; }
 .p-protocols-kit .tagc > img { width: 100%; height: 100%; object-fit: cover; object-position: 70% 50%; }
-.p-protocols-kit .tagc > div { position: relative; padding: 40px 90px 40px 40px; max-width: 620px; align-self: stretch; display: flex; flex-direction: column; justify-content: center; background: linear-gradient(90deg, rgba(8, 9, 9, .92) 50%, transparent); }
+.p-protocols-kit .tagc > div { position: relative; padding: 40px 90px 40px 40px; max-width: 620px; align-self: stretch; display: flex; flex-direction: column; justify-content: center; background: linear-gradient(90deg, rgba(8, 9, 9, .92) 50%, rgba(8, 9, 9, .4) calc(100% - 90px), transparent); }
 .p-protocols-kit .tagc p { color: var(--mut); margin-top: 14px; }
 .p-protocols-kit .tagc p b { color: var(--tx); font-weight: 500; }
-.p-protocols-kit .tagc p.src { color: var(--low); margin-top: 20px; }
-
-/* a wide picture with a list laid over it, each entry at the place that it speaks of */
-.p-protocols-kit .sdays { overflow: hidden; }
-.p-protocols-kit .sdays ul { list-style: none; margin: 0; padding: 0; position: absolute; inset: 0; }
-.p-protocols-kit .sdays li { position: absolute; width: 212px; padding-left: 12px; transform: translateY(-100%); border-left: 1px solid color-mix(in srgb, var(--c, var(--hue)) 65%, transparent); }
-.p-protocols-kit .sdays li.down { transform: none; }
-.p-protocols-kit .sdays li b { font: 500 15px/1.2 var(--sans); color: var(--c, var(--hue2)); }
-.p-protocols-kit .sdays li p { font-size: 14px; line-height: 1.4; color: var(--mut); margin-top: 3px; }
+.p-protocols-kit .tagc p.src { margin-top: 20px; }
 
 /* the picture stands closer to the words here, so the ground under them is dark for longer */
-@media (min-width: 901px) and (max-width: 1300px) {
-  .p-protocols-kit .tagc > div { max-width: 520px; padding-right: 70px; background: linear-gradient(90deg, rgba(8, 9, 9, .93) 76%, transparent); }
+@media (min-width: 901px) and (max-width: 1400px) {
+  .p-protocols-kit .tagc > div { max-width: 520px; padding-right: 70px; background: linear-gradient(90deg, rgba(8, 9, 9, .93) 76%, rgba(8, 9, 9, .6) calc(100% - 70px), transparent); }
 }
 @media (max-width: 900px) {
   .p-protocols-kit .seg { flex-wrap: wrap; }
@@ -115,8 +110,6 @@
   .p-protocols-kit .two { grid-template-columns: minmax(0, 1fr); gap: 32px; }
   .p-protocols-kit .oth, .p-protocols-kit .oth.five { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .p-protocols-kit .tagc > div { padding: 22px 18px; background: linear-gradient(0deg, rgba(8, 9, 9, .92) 60%, transparent); align-self: end; }
-  .p-protocols-kit .sdays ul { position: static; padding: 6px 16px 18px; }
-  .p-protocols-kit .sdays li { position: static; transform: none; width: auto; margin-top: 16px; }
 }
 @media (max-width: 520px) {
   .p-protocols-kit .oth, .p-protocols-kit .oth.five { grid-template-columns: minmax(0, 1fr); }

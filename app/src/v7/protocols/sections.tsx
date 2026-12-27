@@ -33,11 +33,11 @@ const sentence = (parts: readonly string[]) => (parts.length ? ` ${capital(parts
 function Road() {
   const [ref, { value: phases, checkedAt }] = useWhole("phases", copy, phasesOf), fork = useForkAfter(checkedAt), n = phases?.length ?? 0;
   const kinds = React.useMemo(() => (phases ? kindsOf(phases) : []), [phases]), data = React.useMemo(() => (phases ? { gates: kinds } : null), [kinds]);
-  const { feet } = road(n ? kinds : [0, 1]), M = camMat(CAM, 1328, 520), after = ORDER.filter((_, i) => kinds[i] > 1), sourced = (phases ?? []).filter((p) => p.links.length);
+  const { feet } = road(n ? kinds : [0, 1]), M = camMat(CAM, 1328, 520), after = ORDER.filter((_, i) => kinds[i] > 1), sources = (phases ?? []).flatMap((p) => p.links.map((url, i) => ({ url, name: i ? undefined : p.fork })));
   if (!phases) return <section className="b" ref={ref}><Head title="The forks" em="on one road" text="The daily facts have nothing on them today." /></section>;
   return (
     <section className="b" ref={ref}>
-      <Head title={`${capital(inWords(n))} gates`} em="on one road" side={sourced.length ? <span className="src">Sources: {sourced.map((p, i) => <React.Fragment key={p.fork}>{i ? " · " : ""}<Links of={p.links} name={p.fork} /></React.Fragment>)}</span> : null}
+      <Head title={`${capital(inWords(n))} gates`} em="on one road" side={sources.length ? <span className="src">Sources: <Links of={sources.map((s) => s.url)} names={sources.map((s) => s.name)} /></span> : null}
         text={`What Monero runs on after each of them.${sentence(said(kinds, (few) => (few ? "are behind us" : "one is behind us"), "is next"))}`} />
       <div className="card gates">
         <Swipe label="The road of the forks" className="days">

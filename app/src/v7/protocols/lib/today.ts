@@ -6,6 +6,7 @@ import * as React from "react";
 import type { Lock } from "../../jamtis/lock";
 import { useCheckedAt, useStanding } from "./standing";
 import { numberIn } from "./read";
+import { tieOf } from "./ties";
 
 export type Id = "fcmp" | "seraphis" | "jamtis" | "carrot" | "cuprate";
 export type Tone = "done" | "lean" | "open";
@@ -54,11 +55,14 @@ export function useForkAfter(at: string): Fork | null {
   return Date.parse(checkedAt) > Date.parse(at) ? fork : null;
 }
 
-/** The five as they stand. Once the fork has a date, that takes the place of "no date set" in what they say of their own time. */
+/** The five as they stand. Once the fork has a date, that takes the place of "no date set" in the line of FCMP++, and of each one that is tied to the fork. */
 export function useFive(): Five {
   const value = useStanding("protocols"), checkedAt = useCheckedAt("protocols"), { fork, checkedAt: at } = useFork();
   const date = fork?.set && Date.parse(at) >= Date.parse(checkedAt) ? fork.label : "";
-  return React.useMemo(() => ({ of: Object.fromEntries(rows(value, protocol).map((p) => [p.id, date ? { ...p, when: p.when.replace(/^no date set(?= · )/i, date) } : p])), checkedAt }), [value, checkedAt, date]);
+  return React.useMemo(() => {
+    const all = rows(value, protocol), five: Five = { of: Object.fromEntries(all.map((p) => [p.id, p])), checkedAt };
+    return date ? { of: Object.fromEntries(all.map((p) => [p.id, p.id === "fcmp" || tieOf(p.id, five) ? { ...p, when: p.when.replace(/^no date set/i, date) } : p])), checkedAt } : five;
+  }, [value, checkedAt, date]);
 }
 
 /** A figure of a protocol by its id. */
@@ -77,14 +81,4 @@ export const inWords = (n: number): string => WORDS[n] ?? n.toLocaleString("en-U
 export const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 export const withCommas = (n: number): string => n.toLocaleString("en-US");
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const two = (n: number) => String(n).padStart(2, "0");
-/** "26 Dec 2026", in UTC, so that the static page and every reader's browser say the same. */
-export function dayOf(iso: string): string {
-  const d = new Date(iso);
-  return Number.isNaN(+d) ? "—" : `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
-}
-export function dayAndTime(iso: string): string {
-  const d = new Date(iso);
-  return Number.isNaN(+d) ? "—" : `${dayOf(iso)}, ${two(d.getUTCHours())}:${two(d.getUTCMinutes())} UTC`;
-}
+export { dayAndTime, dayOf } from "./dates";

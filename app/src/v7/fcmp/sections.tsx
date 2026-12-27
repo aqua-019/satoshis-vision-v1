@@ -28,7 +28,7 @@ const HOW = [
 function How() {
   return (
     <section className="b">
-      <Head title="How one spend" em="is proven" side={<span className="src" data-fact="proof">Set out in the <Source of={FACTS.proof} />, <Day of={FACTS.proof} /></span>} />
+      <Head title="How one spend" em="is proven" side={<span className="src" data-fact="proof">Background: the <Source of={FACTS.proof} />, <Day of={FACTS.proof} /></span>} />
       <ol className="how">{HOW.map(([src, what, text], i) => <li key={what}><img src={src} alt="" width={640} height={400} loading="lazy" decoding="async" /><b><i>{i + 1}</i>{what}</b><p>{text}</p></li>)}</ol>
     </section>
   );
@@ -62,9 +62,9 @@ function Weigh({ five }: { five: Five }) {
 function BeforeAfter({ five }: { five: Five }) {
   const p = five.of.fcmp, ring = figure(p, "ring"), set = figure(p, "set"), n = ringOf(five), old = figure(p, "old-coins"), length = figure(five.of.jamtis, "length");
   // "more than 150 million", without the words before the number
-  const all = manyIn(set?.note) && /\d.*/.exec(set!.note)![0], before = numberIn(length?.note);
+  const all = manyIn(set?.note) && /\d.*/.exec(set!.note)![0], before = numberIn(length?.note), moves = /\bmove\b/.test(old?.value ?? "");
   const rows: [string, Cell, Cell][] = [["Hides among", { b: ring?.value ?? "a few outputs", small: ring?.note }, { b: set?.value ?? "every output on the chain", small: set?.note }]];
-  if (n && all) rows.push(["A blind guess is right", { b: `1 time in ${n}`, small: "with nothing else to go on" }, { b: `1 time in ${all}`, small: "among as many outputs as today" }]);
+  if (n && all) rows.push(["A blind guess is right", { b: `1 time in ${n}`, small: "with nothing else to go on" }, { b: `1 time in ${all}`, small: moves ? "in a set as large as today’s. The new one starts empty" : "among as many outputs as today" }]);
   rows.push(["Decoys to pick", { b: n ? n - 1 : "some", small: <span data-fact="decoys">a choice that has leaked patterns before: <Source of={FACTS.decoys} />, <Day of={FACTS.decoys} /></span> }, { b: "none", small: "there is no ring" }]);
   for (const f of [figure(p, "fee"), figure(p, "scan")]) {
     // "Wallet scanning on the new curve": what stands after the "on" is only true of the right side

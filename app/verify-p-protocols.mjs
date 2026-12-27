@@ -16,12 +16,19 @@
 // Every answer comes from here, so the gate needs no network. Run against serve-dist, not `vite preview`:
 //   npm run build && (node scripts/serve-dist.mjs &) && npm run wait-preview && node verify-p-protocols.mjs [id …]
 //
+// Once in many runs the browser itself stands still: a page waits for its own compositor without end and answers nothing any
+// more. A run in which that happens ends, and the gate begins again, once, in a new browser.
+//
 // ci-seconds: 200
+import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import ts from 'typescript';
 import { BASE, launchChromium, makeReporter } from './verify-lib.mjs';
+import { nameOf } from './src/v7/protocols/lib/names.ts';
+import { sees } from './src/v7/protocols/lib/sees.ts';
+import { tiesOf, wayOf } from './src/v7/protocols/lib/ties.ts';
 
 const APP = dirname(fileURLToPath(import.meta.url));
 const V7 = join(APP, 'src/v7');
@@ -35,12 +42,14 @@ const later = (h) => new Date(Date.parse(FACTS.checkedAt) + h * 3_600_000).toISO
 const SMALL = { fifteen: 'nineteen', two: 'five', Two: 'Five', one: 'three', One: 'Three' };
 /** Each number is a quarter more, with as many decimals, and each text begins with a word of its own. */
 const more = (n) => { const [, d = ''] = n.split('.'), x = +n.replace(/,/g, ''), y = Math.max(x * 1.25, x + 10 ** -d.length); return y.toFixed(d.length).replace(/\B(?=(\d{3})+(?!\d))/g, n.includes(',') ? ',' : ''); };
+/** Another source at the same place: an issue and a day of the log have other numbers, and `?new` is in no address of the facts. */
+const elsewhere = (url) => url.replace(/(?<=\/(?:issues|pull|merge_requests)\/)\d+/, (n) => +n + 1000).replace(/(?<=\/\d{6})\d\d(?=#|$)/, (d) => String((+d % 28) + 1).padStart(2, '0')).replace(/(?=#|$)/, '?new');
 const other = (v, key) => {
   if (Array.isArray(v)) return v.map((x) => other(x, key));
   if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, other(x, k)]));
   if (key === 'id' || key === 'schema' || key === 'to' || v === '' || v === null || typeof v === 'boolean') return v;
   if (key === 'tone' || (key === 'state' && ['done', 'lean', 'open'].includes(v))) return { done: 'lean', lean: 'open', open: 'done' }[v];
-  if (key === 'href' || key === 'links') return v.replace('https://', 'https://new.');
+  if (key === 'href' || key === 'links') return elsewhere(v);
   if (typeof v === 'number') return +more(String(v));
   return `Now ${v.replace(/\d[\d,]*(?:\.\d+)?/g, more).replace(/\b(fifteen|two|one|Two|One)\b/g, (w) => SMALL[w])}`;
 };
@@ -49,18 +58,25 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 const of = (f, id) => f.protocols?.find((p) => p.id === id);
 const fig = (f, id, name) => of(f, id)?.figures.find((x) => x.id === name) ?? { name: '', value: '', note: '', links: [] };
-// what a quarter more does not try: one level of access more, and a view tag so short that its picture has to be another one
-for (const p of OTHER.protocols) if (p.tiers.length) p.tiers.push({ name: 'Now a guard', can: 'now see incoming payments', cannot: 'now see the balance' });
+// what a quarter more does not try: a level of access more, one whose words no picture fits, and two that say it in other words
+for (const p of OTHER.protocols) if (p.tiers.length) p.tiers.push({ name: 'Now a guard', can: 'now see incoming payments', cannot: 'now see the balance' }, { name: 'Now a clerk', can: 'now see everything, spending too', cannot: '' });
+Object.assign(of(OTHER, 'jamtis').tiers.find((t) => t.cannot === 'Now spend'), { can: 'Now see everything, every spend too', cannot: 'Now move coins' });
+Object.assign(of(OTHER, 'jamtis').tiers.find((t) => /do everything/.test(t.can)), { can: 'Now do everything' });
+// a view tag so short that its picture has to be another one, and coins that need not move
 fig(OTHER, 'jamtis', 'view-tag').value = 'Now 1 byte';
+fig(OTHER, 'fcmp', 'old-coins').value = 'Now they stay in the same set';
 // and the pull request of Carrot, whose lines are counted, is the same one a day later, but merged
 fig(OTHER, 'carrot', 'pull-request').value = 'Now #9559, merged';
 // Cuprate syncs in half as much time again, so its dial has other minutes, and its state still speaks of FCMP++
 fig(OTHER, 'cuprate', 'sync').value = 'Now about 90 minutes';
 of(OTHER, 'cuprate').state = 'Now its FCMP++ work goes on';
-// on the road one gate more, the next one is the third of them, and Carrot comes with it, where the other two do not any more
-OTHER.phases.splice(3, 0, { ...OTHER.phases[2], brings: 'Now fewer rules', state: 'Now an idea', links: ['https://new.example.org/fewer'] });
+// on the road one gate more, the next one is the third of them, Jamtis comes with it for sure, and Carrot may
+OTHER.phases.splice(3, 0, { ...OTHER.phases[2], brings: 'Now fewer rules', state: 'Now an idea', links: ['https://example.org/fewer?new'] });
 OTHER.phases.forEach((p, i) => { p.fork = ['v20', 'v21', 'v22', 'v23', 'Much later'][i]; p.next = i === 2; });
-of(OTHER, 'carrot').when = 'Now leaning for the next fork';
+// on each page a line in which two sources would be called the same
+for (const { links } of [...OTHER.protocols, OTHER.stages[0]]) links.push(`${links[0]}&two`);
+for (const i of [0, 1]) OTHER.phases[i].links.push(`https://github.com/monero-project/meta/issues/1600?new&gate=${i}`);
+for (const [id, tone, when] of [['fcmp', 'lean', 'no date set · v22'], ['jamtis', 'done', 'no date set · with FCMP++'], ['carrot', 'lean', 'no date set · leaning for the next fork']]) Object.assign(of(OTHER, id), { tone, when });
 const number = (text) => +(text.match(/\d[\d,]*(?:\.\d+)?/)?.[0] ?? 'NaN').replace(/,/g, '');
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -75,7 +91,16 @@ const WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eig
 const thousands = (n) => n.toLocaleString('en-US');
 /** A level of access in the pages' words. */
 const level = (t) => `${t.name}Can ${t.can}.${t.cannot ? `Can’t ${t.cannot}.` : ''}`;
-const levels = (tiers) => [`${cap(WORDS[tiers.length])} levels, ${WORDS[tiers.length]} views`, ...tiers.map((t, i) => `Level ${i + 1}${level(t)}`)];
+/** What the example wallet shows over them, by what it is opened with. What it hides has no words. */
+const SCREEN = Object.fromEntries(Object.entries({
+  makes: ['', '', 'Can’t spend'], finds: ['', 'Likely yoursLikely yours', 'Can’t spend'], receives: ['', 'Received+1.250Received+0.400', 'Can’t spend'],
+  sees: ['0.849 XMR', 'Received+1.250Received+0.400Sent−0.800Change+0.449', 'Can’t spend'], spends: ['0.849 XMR', 'Received+1.250Received+0.400Sent−0.800Change+0.449', 'Send'],
+}).map(([as, [balance, rows, button]]) => [as, `Balance${balance}${rows}${button}`]));
+/** The levels as the page has them. `makes`: how the addresses begin that the first one makes. Where no picture fits, its words come right after those of the level before. */
+const levels = (tiers, makes) => [`${cap(WORDS[tiers.length])} levels, ${WORDS[tiers.length]} views`, ...tiers.map((t, i) => {
+  const as = sees(t), screen = as === 'makes' ? SCREEN.makes.replace('Balance', `Balance${makes.map((a, k) => `Address ${k + 1}${a}…`).join('')}`) : as ? SCREEN[as] : i ? level(tiers[i - 1]) : '';
+  return `${screen}Level ${i + 1}${level(t)}`;
+})];
 const NAMES = { fcmp: 'FCMP++', seraphis: 'Seraphis', jamtis: 'Jamtis', carrot: 'Carrot', cuprate: 'Cuprate' };
 const cards = (f, but) => Object.entries(NAMES).filter(([id]) => id !== but).map(([id, name]) => `${of(f, id).state}${name}${of(f, id).line}`);
 const low = (s) => s.charAt(0).toLowerCase() + s.slice(1);
@@ -99,7 +124,8 @@ const PAGES = {
         `With FCMP++${cap(g('set').value)}${cap(g('set').note)}. One dot here stands for ${dot === 1000 ? 'a thousand' : `about ${thousands(+dot.toPrecision(2))}`}.`,
         shape === mine.shape ? `All three are the same kind of payment: ${shape}.` : `Today’s has ${mine.shape}, the others have ${shape}.`, `Today${kB(mine.bytes)}As it stands in block ${thousands(mine.block)}.`,
         `${g('size').note}${g('size').value}${drawn ? `The violet part, ${proof},` : `${proof} of it`} is the membership proof. Checking it takes ${g('verify').value}, ${g('verify').note}.`, `${all(g('size-next'))}.`,
-        `Ring of ${n}, today`, `Hides among${g('ring').value}${g('ring').note}${g('set').value}${g('set').note}`, `A blind guess is right1 time in ${n}with nothing else to go on1 time in ${many}among as many outputs as today`, `Decoys to pick${n - 1}a choice`,
+        `WhatRing of ${n}, todayWith FCMP++Hides among${g('ring').value}${g('ring').note}${g('set').value}${g('set').note}`,
+        `A blind guess is right1 time in ${n}with nothing else to go on1 time in ${many}${/\bmove\b/.test(g('old-coins').value) ? 'in a set as large as today’s. The new one starts empty' : 'among as many outputs as today'}`, `Decoys to pick${n - 1}a choice`,
         `${g('fee').name}1×${g('fee').value}${g('fee').note}`, `${scan}1×${g('scan').value}${on}, ${g('scan').note}`, `${g('old-coins').name}stay as they are${g('old-coins').value}${g('old-coins').note}`, `Addresses${number(j.note)} characters${j.value}new ones, with Jamtis: ${of(f, 'jamtis').state}`,
         of(f, 'fcmp').now, ...steps(f), `${a.name}: ${a.state}`, ...a.points.map((p) => p.text), ...cards(f, 'fcmp'), minute(f.checkedAt),
       ];
@@ -167,7 +193,7 @@ PAGES.jamtis = {
       `First of the rest${chars(l.shown - l.to)}${l.shown % 5 ? 'They are compared too.' : 'They fill the last group of five.'}`, `All ${l.all}, part by part`, 'That is how a wallet notices a typing mistake.', ...[head, check].flatMap((x) => [`${x.name}${chars(x.length)}`, x.text]),
       // three keys and a tag of these sizes fill the last part. Where they don't, it stands as a whole
       ...(keys === 3 ? [...['Spend key', 'Exchange key'].map((x) => `${x}${chars((number(g('keys').note) * 11) / 8)}`), `Address tag${chars((number(g('tag').value) * 11) / 8)}`, `${number(g('keys').note)} bytes, a new one for each address`, `${number(g('keys').note)} bytes, for the shared secret of a payment`, `${g('tag').value}, ${g('tag').note}`] : [`${rest.name}${chars(rest.length)}`, rest.text]),
-      ...levels(p.tiers), `One in ${thousands(tag)} looks like yoursEach output carries a short view tag, ${g('view-tag').value} long.`, `Of ${thousands(tag)} outputs that belong to others, about one`, `${drawn ? `One dot is ${dot === 1 ? 'one output' : `${thousands(dot)} outputs`} · ` : ''}${cap(g('view-tag').note)} ·`,
+      ...levels(p.tiers, ['xmr1m KCwPN', 'xmr1m 7TqLe', 'xmr1m Zu4Hd']), `One in ${thousands(tag)} looks like yoursEach output carries a short view tag, ${g('view-tag').value} long.`, `Of ${thousands(tag)} outputs that belong to others, about one`, `${drawn ? `One dot is ${dot === 1 ? 'one output' : `${thousands(dot)} outputs`} · ` : ''}${cap(g('view-tag').note)} ·`,
       p.now, ...decided(f, ABOUT_JAMTIS).map((d) => `${{ done: 'Decided', lean: 'Leaning', open: 'Open' }[d.state]}: ${d.title} ${d.text}${d.by} ·`), ...cards(f, 'jamtis'), minute(f.checkedAt),
     ];
   },
@@ -230,6 +256,14 @@ async function letters() {
     R.ok(!bad.length, `jamtis: by ${how}, a character changes where the reader picks it, the checksum with it and nothing else, and that is read out${few(bad)}`);
     await close();
   }
+  // for these readers nothing changes by itself, however long the page stands
+  {
+    const { page, wrong: errors, close } = await open('jamtis', { clock: true }), was = await look(page);
+    await page.clock.runFor(60_000);
+    const is = await look(page);
+    R.ok(was.all.length === l.all && same([is.all, is.big, is.says], [was.all, was.big, was.says]) && !errors.length, `jamtis: with reduced motion the address is the same after a minute${few([...errors, ...is.all.flatMap((ch, k) => (ch === was.all[k] ? [] : [`character ${k + 1} is ${ch}`]))])}`);
+    await close();
+  }
   // in motion: one change that is seen to run in the map, and then one by the button of the stage, when the map is out of sight
   {
     const { page, wrong: errors, close } = await open('jamtis', { calm: false }), rest = () => page.waitForFunction(() => !document.querySelector('.v7 .runs'), null, { timeout: 6000 }).catch(() => {});
@@ -287,9 +321,9 @@ PAGES.seraphis = {
 /** The days of Seraphis: the picture, its title and its words count the same ones, and the words stand clear of each other. */
 async function days() {
   const look = (page) => page.evaluate(() => {
-    const card = document.querySelector('.v7 .sdays'), r = card.getBoundingClientRect(), box = (e) => e.getBoundingClientRect(), at = [...card.querySelectorAll('li')].map(box), img = card.querySelector('img'), sec = card.closest('section');
+    const card = document.querySelector('.v7 .sdays'), r = card.getBoundingClientRect(), box = (e) => e.getBoundingClientRect(), at = [...card.querySelectorAll('li')].map(box), img = card.querySelector('img'), p = img && box(img), sec = card.closest('section');
     return {
-      title: sec.querySelector('h2').textContent, upTo: sec.querySelector('.sh time').dateTime, alt: img?.alt ?? '', drawn: !!img?.src.startsWith('data:'), events: card.querySelectorAll('li[data-fact]').length, h1: document.querySelector('h1').textContent,
+      title: sec.querySelector('h2').textContent, upTo: sec.querySelector('.sh time').dateTime, alt: img?.alt ?? '', drawn: !!img?.src.startsWith('data:'), events: card.querySelectorAll('li[data-fact]').length, on: at.map((a) => +(!!p && a.top > p.top - 13 && a.bottom < p.bottom && a.left > p.left && a.right < p.right)).join(''), h1: document.querySelector('h1').textContent,
       over: at.flatMap((a, i) => at.slice(i + 1).filter((b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom)).length, out: at.filter((a) => a.left < r.left - 1 || a.right > r.right + 1 || a.top < r.top - 1 || a.bottom > r.bottom + 1).length,
     };
   });
@@ -298,9 +332,10 @@ async function days() {
     return [it.title !== `${n} days, day by day` && it.title, !it.alt.includes(`${n} dots`) && `the picture says "${it.alt}"`, (upTo ? it.upTo !== upTo : it.upTo > FACTS.checkedAt) && `up to ${it.upTo}`, it.over && `${it.over} words lie over others`, it.out && `${it.out} stand outside`].filter(Boolean);
   };
   const on = (page, facts) => page.waitForFunction((s) => __words().includes(s), minute(facts.checkedAt));
-  for (const width of [390, 1024, 1440, 1760]) {
-    const { page, close } = await open('seraphis', { width, facts: OTHER }), now = (await on(page, OTHER), await look(page)), was = bad(now);
-    R.ok(!was.length && now.events === 5, `seraphis at ${width}: where nothing is drawn, the title and the picture go up to the day of the still, ${now.upTo}, and five events stand clear of each other${few(was)}`);
+  // the days and the two names stand at their places in the picture, where it has room for them. On a narrower one the names do, and on a phone all stand below it
+  for (const [width, where, stand] of [[390, '0000000', 'below it'], [1024, '0000011', 'below it, with the names of the two lines in it'], ...[1280, 1440, 1760].map((w) => [w, '1111111', 'in it, and so do the names of the two lines'])]) {
+    const { page, close } = await open('seraphis', { width, facts: OTHER }), now = (await on(page, OTHER), await look(page)), was = [...bad(now), ...(now.on === where ? [] : [`in the picture are ${now.on}`])];
+    R.ok(!was.length && now.events === 5, `seraphis at ${width}: where nothing is drawn, the title and the picture go up to the day of the still, ${now.upTo}, and five events stand clear of each other ${stand}${few(was)}`);
     await close();
   }
   const { page, close } = await open('seraphis', { facts: OTHER, calm: false });
@@ -319,16 +354,16 @@ async function days() {
   R.ok(then.h1 === 'One plan. Two parts came out of it.' && !then.alt && then.events === 5 && !then.over, `seraphis: with facts in which Jamtis does not go on, the title says so, the picture of its days steps back and their words stay${few(then.h1 === 'One plan. Two parts came out of it.' ? [] : [then.h1])}`);
   await two.close();
 }
-/** What Carrot's door does at a level of access, by the words of the facts: 0 the slot, 1 the keyhole, 2 the glass, 3 it opens. */
-const looks = (f) => of(f, 'carrot').tiers.map((t) => (/spending/.test(t.can) ? 3 : /everything/.test(t.can) ? 2 : /incoming/.test(t.can) ? 1 : 0));
+/** What Carrot's door does at a level of access, by the words of the facts: 0 the slot, 1 the keyhole, 2 the glass, 3 it opens, -1 nothing. */
+const looks = (f) => of(f, 'carrot').tiers.map((t) => ({ makes: 0, finds: 1, receives: 1, sees: 2, spends: 3 })[sees(t)] ?? -1);
 const WHICH = ['jamtis-instead-of-carrot'];
 PAGES.carrot = {
   shows: (f) => {
     const g = (name) => fig(f, 'carrot', name), p = of(f, 'carrot'), j = of(f, 'jamtis'), more = fig(f, 'jamtis', 'tiers'), length = fig(f, 'jamtis', 'length'), [lean] = decided(f, WHICH), [core, tests] = LINES();
     return [
-      `Carrot opens a wallet in ${WORDS[p.tiers.length]} steps.`, `${p.state}Key`, ...p.tiers.map((t) => t.name), ...levels(p.tiers),
+      `Carrot opens a wallet in ${WORDS[p.tiers.length]} steps.`, `${p.state}Key`, ...p.tiers.map((t) => t.name), ...levels(p.tiers, ['4Ahk2 8BmQ', '8Bt3v Rk6P', '86Yc1 dXw9']),
       `${thousands(core + tests)} lines, ${g('pull-request').value.split(', ')[1]}One grain is one line. The root is Carrot’s core with ${thousands(core)} lines, the leaves are its tests with ${thousands(tests)}.${g('review').name}: ${g('review').value}, ${g('review').note}.`,
-      `${lean.title}. ${lean.text}${lean.by} ·`, `${all(g('tiers'))}${more.value}${more.note}`, `${all(g('addresses'))}new ones, ${length.value}${length.note}`, 'On the new curvesits subaddresses don’t workmade for them', `${all(g('review'))}not yetno audit is booked`, `Where it stands${p.state}${j.state}`,
+      `${lean.title}. ${lean.text}${lean.by} ·`, `WhatCarrotJamtis${all(g('tiers'))}${more.value}${more.note}`, `${all(g('addresses'))}new ones, ${length.value}${length.note}`, 'On the new curvesits subaddresses don’t workmade for them', `${all(g('review'))}not yetno audit is booked`, `Where it stands${p.state}${j.state}`,
       p.now, ...['review', 'addresses', 'pull-request'].map((x) => all(g(x))), ...cards(f, 'carrot'), minute(f.checkedAt),
     ];
   },
@@ -376,7 +411,7 @@ async function keys() {
     R.ok(high.every((y) => Math.abs(y - high[0]) < 1), `carrot at 390: nothing below the card moves when another key comes${few(high.map(Math.round))}`);
     await close();
   }
-  // in motion they take turns, also one that the facts have more, and nothing is read out
+  // in motion they take turns, and nothing is read out. The last one that the facts have more fits no picture, so the door does nothing at it
   {
     const { page, wrong, close } = await open('carrot', { facts: OTHER, calm: false }), n = of(OTHER, 'carrot').tiers.length, seen = [];
     await page.waitForFunction((s) => __words().includes(s), minute(OTHER.checkedAt));
@@ -385,8 +420,8 @@ async function keys() {
     const quiet = !(await card(page)).says;
     await page.locator('.v7 .seg button').nth(n).click();
     await page.waitForFunction((s) => document.querySelector('.v7 .pin').textContent === s, at(OTHER, n - 1), { timeout: 6000 }).catch(() => {});
-    const last = await card(page);
-    R.ok(seen.length === 2 && quiet && last.pin === at(OTHER, n - 1) && last.on === of(OTHER, 'carrot').tiers[n - 1].name && !wrong.length, `carrot: in motion one key follows the other and nobody is told, and the one that the facts have more can be picked (${last.pin.slice(0, 10)})${few(wrong)}`);
+    const last = await card(page), door = looks(OTHER)[n - 1], shut = await page.waitForFunction(() => __a.length && __a.slice(56, 60).every((x) => x === 0), null, { timeout: 6000 }).then(() => true, () => false);
+    R.ok(seen.length === 2 && quiet && door === -1 && shut && last.pin === at(OTHER, n - 1) && last.on === of(OTHER, 'carrot').tiers[n - 1].name && !wrong.length, `carrot: in motion one key follows the other and nobody is told, and the one whose words fit no picture can be picked (${last.pin.slice(0, 10)}), at which the door stays shut${few([...wrong, ...(shut ? [] : [`the door has ${await page.evaluate(() => __a.slice(56, 60).join(', '))}`])])}`);
     await close();
   }
   // what the door does, at each second and for each key
@@ -426,7 +461,7 @@ PAGES.cuprate = {
     const g = (name) => fig(f, 'cuprate', name), p = of(f, 'cuprate'), [code, work] = beside(f);
     return [
       `${p.state}${p.when}monerod`, `Cuprate · Rust${g('release').value}${cap(g('release').note)}.`, `The whole chain in ${g('sync').value}${drawn ? 'One grain is 1,000 blocks, one wedge is a minute. ' : ''}The chain has — blocks now.${g('sync').name}: ${g('sync').value}, ${g('sync').note}.`,
-      `${p.when}${g('release').name}: ${g('release').value}Checks`, `FCMP++${code}`, `${work}Where it stands`, p.now, ...p.figures.map(all), ...cards(f, 'cuprate'), minute(f.checkedAt),
+      'WhatmonerodCuprateWritten inC++Rust', `${p.when}${g('release').name}: ${g('release').value}Checks`, `FCMP++${code}`, `${work}Where it stands`, p.now, ...p.figures.map(all), ...cards(f, 'cuprate'), minute(f.checkedAt),
     ];
   },
   links: (f) => [...of(f, 'cuprate').links, ...of(f, 'cuprate').figures.flatMap((x) => x.links), ...f.stages.find((s) => s.id === 'code').links],
@@ -482,18 +517,15 @@ async function dial() {
   }
 }
 const ORDER = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth'];
-/** What ties FCMP++, Jamtis and Carrot to the next fork by the words of the facts: 0 nothing, 1 the developers lean that way, 2 it is on its way. */
-const ties = (f) => ['fcmp', 'jamtis', 'carrot'].map((id) => { const p = of(f, id); return !p || p.tone === 'open' || !/\bfork\b/.test(p.when) ? 0 : /\blean/.test(p.when) ? 1 : 2; });
+const five = (f) => ({ of: Object.fromEntries(f.protocols.map((p) => [p.id, p])) }), ties = (f) => tiesOf(five(f)), keysOf = (f) => [[2, 'on its way'], [1, 'leaning that way']].filter(([t]) => ties(f).includes(t)).map(([, s]) => s);
 const nextOf = (f) => f.phases.findIndex((p) => p.next);
 const gatesOf = (f) => f.phases.map((p, i) => (i < nextOf(f) ? 0 : p.next ? 1 : /^v\d/.test(p.fork) ? 2 : 3));
-/** One is on its way, another may come along: what the page says of them, by how many of each there are. */
-const way = (sure, may) => ({ '1,1': 'One of them is on its way to the next fork, a second may join it.', '0,1': 'None of them is on its way to a fork now, but one may join the next.' })[`${sure},${may}`] ?? `no words for ${sure} and ${may}`;
 const manyAre = (n, are, is) => (n > 1 ? `${WORDS[n]} ${are}` : is);
 PAGES.protocols = {
   shows: (f) => {
-    const n = nextOf(f), sure = ties(f).filter((t) => t === 2).length, may = ties(f).filter((t) => t === 1).length;
+    const n = nextOf(f);
     return [
-      way(sure, may), ...Object.entries(NAMES).map(([id, name]) => `${name}${of(f, id).state}`), `The next fork${f.fork.label}`, ...cards(f),
+      wayOf(five(f)), ...Object.entries(NAMES).map(([id, name]) => `${name}${of(f, id).state}`), `The next fork${f.fork.label}`, ...cards(f),
       `${cap(WORDS[f.phases.length])} gates on one road`, `The first ${manyAre(n, 'are', 'one is')} behind us, the ${ORDER[n]} is next.`, ...f.phases.map((p) => `${p.state}${p.fork}${p.brings}`), ...steps(f), minute(f.checkedAt),
     ];
   },
@@ -526,8 +558,10 @@ async function overview() {
     R.ok(!(await page.locator('.v7 [role="alert"]').count()) && (await page.locator('.v7 .stage .lede').textContent()).includes('One was the plan'), `protocols: /future/protocol${ask} asks for nothing, and is told nothing`);
     await close();
   }
-  // the lines and what is said of them
-  for (const [calm, facts, keys, old] of [[true, null, ['on its way', 'leaning that way'], false], [true, OTHER, [], true], [false, OTHER, ['leaning that way'], false]]) {
+  // the lines and what is said of them: those of the build, those of an earlier day, and with two on their way and a third that stays out
+  const sure = structuredClone(OTHER);
+  of(sure, 'carrot').when = 'no date set · not in the next fork';
+  for (const [calm, facts, keys, old] of [[true, null, keysOf(FACTS), false], [true, OTHER, [], true], [false, sure, ['on its way'], false]]) {
     const { page, close } = await open('protocols', { calm, facts });
     if (facts) await has(page, minute(facts.checkedAt));
     if (!calm) await page.waitForFunction(() => !document.querySelector('.v7 .dock')?.textContent.includes('earlier day'), null, { timeout: 8000 }).catch(() => {});
@@ -585,7 +619,7 @@ async function overview() {
   // the longest words that the facts may have, and the most gates
   {
     const f = structuredClone(OTHER), fill = (n) => 'Waiting for an answer from reviewers and from everybody who has asked'.slice(0, n).trim();
-    f.phases = ['v20', 'v21', 'v22', 'v23', 'v24', 'Later'].map((fork, i) => ({ fork, brings: fill(60), state: fill(30), next: i === 2, links: ['https://new.example.org/'] }));
+    f.phases = ['v20', 'v21', 'v22', 'v23', 'v24', 'Later'].map((fork, i) => ({ fork, brings: fill(60), state: fill(30), next: i === 2, links: ['https://example.org/?new'] }));
     for (const p of f.protocols) p.state = fill(40);
     f.fork.label = fill(40);
     for (const width of [390, 1440, 1760]) {
@@ -613,17 +647,35 @@ async function overview() {
     await close();
   }
   // a date that is set stands wherever "no date set" stood of the next fork, also when only the newest part has it yet
-  const LABEL = '12 Mar 2031', dated = structuredClone(OTHER);
+  const LABEL = '12 Mar 2031', dated = structuredClone(OTHER), next = FACTS.phases[nextOf(FACTS)].fork, line = (f, id) => of(f, id).when.replace(/^no date set/, LABEL);
   dated.fork = { ...dated.fork, set: true, date: '2031-03-12', height: 4_999_999, label: LABEL, text: 'Now it is in a release.' };
-  const all = structuredClone(dated);
-  all.phases[2].state = all.stages[4].state = LABEL; all.stages[4].text = 'Now it is in a release.'; of(all, 'fcmp').when = `${LABEL} · fork v22`; of(all, 'jamtis').when = 'no date set · leaning for the next fork';
-  const part = { ...FACTS, checkedAt: dated.checkedAt, fork: dated.fork };
-  for (const id of ['protocols', 'fcmp']) for (const [what, how] of [['in all of them', { facts: all }], ['in the part of the fork alone', { chain: (path, q) => (q.get('part') === 'fork' ? answer(part, 'fork') : null) }]]) {
-    const { page, wrong, close } = await open(id, how), want = id === 'protocols' ? [`The next fork${LABEL}`, `${LABEL}${what === 'in all of them' ? 'v22' : 'v17'}`, `Fork${LABEL}Now it is in a release.`] : [`${LABEL} · fork v${what === 'in all of them' ? 22 : 17}`, `Fork${LABEL}Now it is in a release.`];
+  const all = structuredClone(dated), part = { ...FACTS, checkedAt: dated.checkedAt, fork: dated.fork }, out = 'no date set · not in the next fork';
+  all.phases[2].state = all.stages[4].state = LABEL; all.stages[4].text = 'Now it is in a release.';
+  for (const [id, when] of [['fcmp', `${LABEL}, at block 4,999,999`], ['jamtis', 'no date set · leaning for the next fork'], ['carrot', out]]) of(all, id).when = when;
+  for (const id of ['protocols', 'fcmp', 'jamtis']) for (const [what, how, f] of [['in all of them', { facts: all }, all], ['in the part of the fork alone', { chain: (path, q) => (q.get('part') === 'fork' ? answer(part, 'fork') : null) }, FACTS]]) {
+    const { page, wrong, close } = await open(id, how), stage = `Fork${LABEL}Now it is in a release.`, want = { protocols: [`The next fork${LABEL}`, `${LABEL}${f === all ? 'v22' : next}`, stage], fcmp: [line(f, 'fcmp'), stage], jamtis: [`${of(f, 'jamtis').state}${line(f, 'jamtis')}`] }[id];
     await has(page, LABEL); await down(page); await has(page, want.at(-1));
-    // v18 and what stands alone as "no date set" have none of their own: that stays true
+    // the fork after it and what stands alone as "no date set" have no date of their own: that stays true
     const it = await read(page), left = [...it.text.matchAll(/no date set(?: · [^A-Z]{0,30})?/gi)].map((m) => m[0]).filter((s) => / · /.test(s) || /^No/.test(s)), miss = lacking(it.text, want);
     R.ok(!miss.length && !left.length && !wrong.length, `${id}: a date that is set ${what} stands in place of "no date set"${few([...miss, ...left, ...wrong])}`);
+    await close();
+  }
+  {
+    const f = structuredClone(all);
+    of(f, 'jamtis').when = out;
+    const { page, close } = await open('jamtis', { facts: f });
+    R.ok(await has(page, `${of(f, 'jamtis').state}${out}`), 'jamtis: one that is not in the next fork does not get its date');
+    await close();
+  }
+  // what is said of them over the picture: when the facts have it in other words, when they settle nothing or lack one, and with a date
+  const loose = structuredClone(OTHER), gone = structuredClone(OTHER), PLAN = 'One was the plan that FCMP++ and Jamtis came from.';
+  of(loose, 'jamtis').when = 'no date set · if the audit passes';
+  gone.protocols = gone.protocols.filter((p) => p.id !== 'fcmp');
+  for (const [what, facts, says] of [['other lines', OTHER, `Two of them are on their way to the next fork, a third may join them. ${PLAN}`], ['a line that settles nothing', loose, PLAN], ['no word on FCMP++', gone, PLAN], ['a date', all, 'One of them is on its way to the next fork, a second may join it. One was the plan they came from.']]) {
+    const { page, close } = await open('protocols', { facts });
+    await has(page, minute(facts.checkedAt));
+    const [lede] = await text(page, '.v7 .stage .lede');
+    R.ok(lede === says, `protocols: with ${what} the page says of them "${says}"${few(lede === says ? [] : [lede])}`);
     await close();
   }
   // facts that come before the sections have been taken over: their words stand as the static page has them, and then they are the new ones
@@ -654,11 +706,18 @@ async function overview() {
     }
     const wide = await bare.evaluate(() => [...document.querySelectorAll('.v7 .whole *')].filter((e) => e.getBoundingClientRect().right > innerWidth + 1 && !e.closest('.swipe')).map((e) => `${e.tagName}.${e.className}`).slice(0, 4));
     R.ok(!lost.length && !wide.length, `protocols at ${width}, with scripts blocked: all ${n} lines of the five pages stand in rows that open${few([...lost, ...wide])}`);
+    const linked = await lined(bare), alike = misnamed(linked, FACTS);
+    R.ok(!alike.length && linked.length > 60, `protocols at ${width}, with scripts blocked: in none of the ${linked.length} lines with links are two called the same${few(alike)}`);
     await close();
   }
 }
 const IDS = only.length ? only : Object.keys(PAGES), unknown = only.filter((id) => !Object.hasOwn(PAGES, id));
 if (unknown.length) { console.error(`verify-p-protocols: no page is called ${unknown.join(' or ')}. There are ${Object.keys(PAGES).join(', ')}.`); process.exit(2); }
+const STILL = 75;
+if (!process.env.VERIFY_RUN) for (const run of [1, 2]) {
+  const { status } = spawnSync(process.execPath, process.argv.slice(1), { stdio: 'inherit', env: { ...process.env, VERIFY_RUN: run } });
+  if (status !== STILL || run === 2) process.exit(status ?? 1);
+}
 const address = (id) => (id === 'protocols' ? '/future/protocol' : `/future/protocol?p=${id}`);
 
 /* ── what was built ────────────────────────────────────────────────────────────────────────────────────────────────────── */
@@ -688,11 +747,19 @@ function onStill(id, place, { w, h }, z) {
 /* ── the browser ───────────────────────────────────────────────────────────────────────────────────────────────────────── */
 
 const { browser } = await launchChromium({ gl: true });
+/** Every open page is asked for a sign of life. One that gives none for 15 seconds ends this run, before a wait of the gate does it as a fault of the page. */
+const waiting = new Map();
+setInterval(() => {
+  for (const page of browser.contexts().flatMap((c) => c.pages())) {
+    if (!waiting.has(page)) { waiting.set(page, Date.now()); page.evaluate(() => 0).catch(() => 0).then(() => waiting.delete(page)); }
+    else if (Date.now() - waiting.get(page) > 15_000) { console.log(`\n⏳ ${page.url()} gives no sign of life any more: the browser stands still, and this run ends here.\n`); process.exit(STILL); }
+  }
+}, 2000).unref();
 const answer = (facts, part) => ({ source: 'upgrade', status: 'live', facts: part ? { schema: facts.schema, checkedAt: facts.checkedAt, [part]: facts[part] ?? null } : facts, file: null });
 const PULSE = (repo) => ({ source: 'ghrepo', fetchedAt: new Date().toISOString(), repo, stars: 4242, pushed: new Date(Date.now() - 200 * 86_400_000).toISOString(), issues: 1717, issueAt: null });
 
 /** A page of its own, with an answer for the parts, one for the whole feed, one for the repositories, and one for the chain. No answer is a 503. */
-async function open(id, { facts = null, whole = facts, pulse = null, chain = () => null, calm = true, refuse = false /* the browser knows WebGL2 and gives none */, width = 1440, height = 900, touch = false, path = address(id), script = true, late = null /* what comes only after release(): a file, or an answer */ } = {}) {
+async function open(id, { facts = null, whole = facts, pulse = null, chain = () => null, calm = true, refuse = false /* the browser knows WebGL2 and gives none */, width = 1440, height = 900, touch = false, path = address(id), script = true, clock = false /* page.clock turns it on */, late = null /* what comes only after release(): a file, or an answer */ } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height }, reducedMotion: calm ? 'reduce' : 'no-preference', hasTouch: touch, javaScriptEnabled: script });
   let release;
   const held = new Promise((r) => { release = r; });
@@ -715,6 +782,7 @@ async function open(id, { facts = null, whole = facts, pulse = null, chain = () 
     window.__see = async (png) => { const i = Object.assign(new Image(), { src: `data:image/png;base64,${png}` }); await i.decode(); const c = Object.assign(document.createElement('canvas'), { width: i.width, height: i.height }), x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(i, 0, 0); return (...at) => x.getImageData(...(at.length ? at : [0, 0, i.width, i.height])).data; };
   }, refuse);
   const page = await ctx.newPage(), asked = [], wrong = [], files = [], away = [];
+  if (clock) await page.clock.install();
   page.on('pageerror', (e) => wrong.push(e.message));
   // what the page's own policy stops is never sent, so the console has to tell of it
   page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) wrong.push(m.text()); if (/Content Security Policy/.test(m.text())) away.push(m.text()); });
@@ -734,12 +802,30 @@ async function open(id, { facts = null, whole = facts, pulse = null, chain = () 
 const down = (page) => page.evaluate(async () => { for (const s of document.querySelectorAll('.v7 section.b')) { s.scrollIntoView(); await __frame(); await __frame(); } });
 /** Nothing is asked for any more, and the last answer is in the page. What has not happened by now does not happen by itself. */
 const settled = async (page) => { await page.waitForFunction(() => !window.__open); await page.evaluate(async () => { for (const _ of [1, 2]) { await __frame(); await new Promise((r) => requestIdleCallback(r, { timeout: 2000 })); } }); };
-/** What a reader finds: words, links, pictures. `loose` has each piece of text by itself, without the fixed facts, the pulse, the wallet and the address of the examples, and the numbers of a list. */
+/** The links of each line, with what they are called and where they lead. Their line is the nearest box that is not itself a part of a text. */
+const lined = (page) => page.evaluate(() => {
+  const lines = new Map();
+  for (const a of document.querySelectorAll('.v7 a[href]')) {
+    let box = a.parentElement;
+    while (getComputedStyle(box).display.startsWith('inline')) box = box.parentElement;
+    lines.set(box, [...(lines.get(box) ?? []), [a.textContent.replace('↗', '').replace(/\s+/g, ' ').trim(), a.getAttribute('href')]]);
+  }
+  return [...lines.values()];
+});
+/** What is wrong with their names: two in one line that are called the same, and a source that is called neither by its address nor by the name that the page has for just this one. */
+const misnamed = (lines, f) => {
+  const plain = (name) => name.replace(/ \(\d+\)$/, ''), names = (to) => [nameOf(to), ...f.phases.filter((p) => p.links[0] === to).map((p) => p.fork), ...(/\/carrot\.md\b/.test(to) ? ['The specification'] : []), ...Object.values(FIXED).flatMap((all) => Object.values(all)).filter((x) => x.href === to).map((x) => x.name)];
+  return lines.flatMap((l) => l.flatMap(([name, to], i) => {
+    const n = l.slice(0, i).filter(([x]) => plain(x) === plain(name)).length + 1;
+    return l.findIndex(([x]) => x === name) < i ? [`two are called ${name}`] : to.startsWith('/') || (names(to).includes(plain(name)) && name === (n > 1 ? `${plain(name)} (${n})` : plain(name))) ? [] : [`${name} leads to ${to}`];
+  }));
+};
+/** What a reader finds: words, links, pictures. `loose` has each piece of text by itself, without the fixed facts, the names of the sources, the pulse, the wallet and the address of the examples, and the numbers of a list. */
 const read = (page) => page.evaluate(() => {
   const v = document.querySelector('.v7'), flat = (s) => s.replace(/\s+/g, ' ').trim(), words = (e) => flat(e.textContent), loose = [];
   for (const walk = document.createTreeWalker(v, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT); walk.nextNode();) {
     const n = walk.currentNode, text = n.nodeType === 3;
-    if (!(text ? n.parentElement : n).closest('[data-fact], noscript, script, style, .pulse, .scr, [data-c], .reads, .pane .m, .how i')) loose.push(...(text ? [n.nodeValue] : ['alt', 'aria-label', 'title'].map((a) => n.getAttribute(a) ?? '')).map(flat).filter((s) => /[a-z\d]/i.test(s)));
+    if (!(text ? n.parentElement : n).closest('[data-fact], a[href^="http"], noscript, script, style, .pulse, .scr, [data-c], .reads, .pane .m, .how i')) loose.push(...(text ? [n.nodeValue] : ['alt', 'aria-label', 'title'].map((a) => n.getAttribute(a) ?? '')).map(flat).filter((s) => /[a-z\d]/i.test(s)));
   }
   return {
     text: __words(), loose, h1: [...document.querySelectorAll('h1')].map((h) => [h.id, words(h)]), links: [...v.querySelectorAll('a[href^="http"]')].map((a) => ({ to: a.getAttribute('href'), own: !!a.closest('[data-fact], .pulse') })),
@@ -750,23 +836,23 @@ const read = (page) => page.evaluate(() => {
 });
 /** How bright a part of the screen is. */
 const light = async (page, clip) => page.evaluate(async (png) => { const d = (await __see(png))(); let sum = 0; for (let i = 0; i < d.length; i += 4) sum += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]; return sum / d.length; }, (await page.screenshot({ clip })).toString('base64'));
-/** The words in some boxes that stand out least against what is behind them on the screen, and by how much. The ground is read without the words, a letter's width at a time, and see-through ink is mixed with it as a browser does it. */
-async function faintest(page, boxes) {
+/** The words in some boxes that stand out least against what is behind them on the screen, and by how much. The ground is read without the words, a letter's width at a time, and see-through ink is mixed with it as a browser does it. `along`: each line as if it were as long as its column, because on another day it can be. */
+async function faintest(page, boxes, along = false) {
   const found = [];
   for (const box of await page.locator(`.v7 ${boxes}`).all()) {
     await box.evaluate(async (e) => { e.scrollIntoView({ block: 'center' }); await Promise.all([...document.querySelectorAll('.v7 img')].filter((i) => { const r = i.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight; }).map((i) => i.decode())); });
-    const lines = await box.evaluate((v) => {
-      const all = [];
+    const lines = await box.evaluate((v, along) => {
+      const all = [], { left, width } = v.getBoundingClientRect(), pad = getComputedStyle(v), [l, r] = [pad.paddingLeft, pad.paddingRight].map(parseFloat), column = along && { x: left + l, w: width - l - r };
       for (const walk = document.createTreeWalker(v, NodeFilter.SHOW_TEXT); walk.nextNode();) {
         const n = walk.currentNode, e = n.parentElement, cs = getComputedStyle(e), size = parseFloat(cs.fontSize), range = document.createRange();
         if (!n.nodeValue.trim() || e.closest('.sr-only')) continue;
         let shown = 1;
         for (let q = e; q; q = q.parentElement) shown *= +getComputedStyle(q).opacity;
         range.selectNodeContents(n);
-        for (const r of range.getClientRects()) if (r.width > 1) all.push({ says: n.nodeValue.trim().slice(0, 40), x: r.x, y: r.y + (r.height - size) / 2, w: r.width, size, ink: cs.color.match(/[\d.]+/g).map(Number), shown });
+        for (const r of range.getClientRects()) if (r.width > 1) all.push({ says: n.nodeValue.trim().slice(0, 40), x: r.x, y: r.y + (r.height - size) / 2, w: r.width, ...column, size, ink: cs.color.match(/[\d.]+/g).map(Number), shown });
       }
       return all;
-    });
+    }, along);
     const off = await page.addStyleTag({ content: '.v7 * { -webkit-text-fill-color: transparent !important; transition: none !important; }' }), png = (await page.screenshot()).toString('base64');
     await off.evaluate((s) => s.remove());
     found.push(...await page.evaluate(async ([png, lines]) => {
@@ -810,20 +896,47 @@ R.group('§1 what is typed');
 }
 {
   // figures are words in the facts, and what is built on one needs its number
-  const say = await import('./src/v7/protocols/lib/read.ts'), { sees } = await import('./src/v7/protocols/lib/sees.ts'), NUMBERS = {
+  const say = await import('./src/v7/protocols/lib/read.ts'), NUMBERS = {
     numberIn: [['16 outputs', 16], ['against 95 today', 95], ['#9559, not merged', null], ['', null]], bytesIn: [['7.6 kB', 7600], ['about 14.1 kB', 14_100], ['7,600 bytes', 7600], ['1 byte', 1], ['7 to 8 kB', null], ['37 ms', null]],
     manyIn: [['more than 150 million', 150_000_000], ['2 billion', 2_000_000_000], ['since 2014, more than 150 million', null]], minutesIn: [['about an hour', 60], ['90 minutes', 90], ['1.5 hours', 90], ['an hour and a half', null], ['less than a day', null]],
   };
   const off = Object.entries(NUMBERS).flatMap(([by, list]) => list.filter(([s, n]) => say[by](s) !== n).map(([s]) => `${by} takes "${s}" for ${say[by](s)}`));
   R.ok(!off.length, `a text of the facts gives a number only when it is nothing but that number and what it counts${few(off)}`);
-  const LEVELS = [['see everything, but not spend', '', 'sees'], ['do everything but spend', '', 'sees'], ['do everything, spending too', '', 'spends'], ['see everything but the balance', '', null], ['see everything', 'see the outgoing payments', null], ['see incoming payments', 'see the balance', 'receives'], ['make addresses', 'see any payment', 'makes'], ['watch the news', '', null]];
+  const CALLED = [
+    ['https://github.com/monero-project/monero/pull/11440', '#11440'], ['https://github.com/monero-project/meta/issues/1511#issuecomment-7985624176', '#1511'], ['https://repo.getmonero.org/monero-project/ccs-proposals/-/merge_requests/715', '#715'],
+    ['https://github.com/jeffro256/carrot', 'jeffro256/carrot'], ['https://github.com/monero-project/monero/releases/tag/v0.18.5.5', 'v0.18.5.5'], ['https://github.com/apple/apple-root-program/commit/cd39a393402bfaab4c14a982fffab7a03e223b62', 'cd39a39'],
+    ['https://libera.monerologs.net/monero-dev/20261222#c741177', 'channel log, 22 Dec'], ['https://libera.monerologs.net/no-wallet-left-behind/20270101', 'channel log, 1 Jan'], ['https://libera.monerologs.net/', 'channel log'],
+    ['https://gist.github.com/tevador/779adf19044683ab610393fd0c06cc5a?permalink_comment_id=6532820#gistcomment-6532820', 'gist'], ['https://mrelay.p2pool.observer/e/19j26coLNHhqRU1s', 'relayed message'], ['https://arxiv.org/abs/2612.13694', 'paper'], ['https://hexagonmath.org/pdf/2612.03048v1', 'paper'],
+    ['https://www.getmonero.org/2024/04/27/fcmps.html', 'getmonero.org'], ['https://github.com/jeffro256/carrot/blob/master/carrot.md', 'github.com'], ['https://github.com/seraphis-migration/monero/releases', 'github.com'],
+  ];
+  const strange = CALLED.filter(([url, name]) => nameOf(url) !== name).map(([url, name]) => `${name} is called ${nameOf(url)}`);
+  R.ok(!strange.length, `a source is called by what its address says, in ${CALLED.length} addresses of every kind${few(strange)}`);
+  const LEVELS = [
+    ['do everything, spending too', '', 'spends'], ['do everything', '', 'spends'], ['see everything and spend', '', 'spends'], ['do everything', 'see the balance', null], ['see everything, spending too', '', null], ['spend', '', null],
+    ['see everything, but not spend', '', 'sees'], ['do everything but spend', '', 'sees'], ['see everything, every spend too', '', 'sees'], ['see everything, every spend too', 'move coins', 'sees'], ['see the balance and every spend', 'send', 'sees'], ['see everything but the balance', '', null], ['see everything', 'see the outgoing payments', null],
+    ['see incoming payments', 'see the balance', 'receives'], ['pick out payments that are likely yours', 'see amounts', 'finds'], ['make addresses', 'see any payment', 'makes'], ['watch the news', '', null],
+  ];
   const much = LEVELS.filter(([can, cannot, as]) => sees({ name: '', can, cannot }) !== as).map(([can, cannot]) => `can ${can}, can’t ${cannot}: ${sees({ name: '', can, cannot })}`);
-  R.ok(!much.length, `no level of access is shown doing more than its words say${few(much)}`);
+  R.ok(!much.length, `no level of access is shown doing more than its words say, and none less, in ${LEVELS.length} wordings${few(much)}`);
+  // the lines that the facts have for the time of FCMP++, Jamtis and Carrot, with a "?" before one that is open, and what is said of the three
+  const [F, J, C] = ['no date set · fork v17', 'no date set · leaning for the next fork', '?no date set'], FIRST = 'One of them is on its way to the next fork', WAYS = [
+    [F, J, C, `${FIRST}, a second may join it.`], ['no date set', J, C, `${FIRST}, a second may join it.`], ['no date set · v17', J, C, `${FIRST}, a second may join it.`], ['15 Nov 2031, at block 4,999,999', J, C, `${FIRST}, a second may join it.`],
+    ['no date set · live on the test network', J, J, `${FIRST}, two more may join it.`], [F, 'no date set · not in the next fork', C, `${FIRST}.`], [F, 'no date set · fork v18', C, `${FIRST}.`], [F, 'no date set · leaning against the next fork', C, `${FIRST}.`],
+    ['15 Nov 2031 · fork v17', '15 Nov 2031', J, 'Two of them are on their way to the next fork, a third may join them.'], [F, F, 'no date set · with FCMP++', 'Three of them are on their way to the next fork.'],
+    ['live since 15 Nov 2031', J, C, 'None of them is on its way to a fork now, but one may join the next.'], ['15 Nov 2031 · live', C, C, 'None of them is on its way to a fork now.'],
+    [F, 'no date set · undecided for the next fork', C, ''], [F, 'no date set', C, ''], [`?${F}`, J, C, ''], [null, J, C, ''], [F, J, null, ''],
+  ];
+  const told = (lines) => wayOf({ of: Object.fromEntries(['fcmp', 'jamtis', 'carrot'].flatMap((id, i) => (lines[i] === null ? [] : [[id, { when: lines[i].replace(/^\?/, ''), tone: lines[i][0] === '?' ? 'open' : 'lean' }]]))) });
+  const wrong = WAYS.filter((w) => told(w) !== w[3]).map((w) => `${w.slice(0, 3).join(' | ')}: ${told(w) || 'nothing'}`);
+  R.ok(!wrong.length, `what ties a protocol to the next fork is told only from a line that settles it, in ${WAYS.length} cases${few(wrong)}`);
 }
+// of all six, whichever were asked for: the overview's static page has the words of the other five as well
 const FIXED = {}, OWN = {};
-for (const id of IDS) {
+for (const id of Object.keys(PAGES)) {
   const file = join(V7, id, 'facts.ts');
   ({ FACTS: FIXED[id] = {}, ...OWN[id] } = existsSync(file) ? await import(pathToFileURL(file).href) : {});
+}
+for (const id of IDS) {
   const facts = Object.entries(FIXED[id]);
   const loose = facts.filter(([, f]) => !/^\d{4}(-\d\d){0,2}$/.test(f.day) || !/^(https:\/\/|\/)\S+$/.test(f.href)).map(([k]) => k);
   R.ok(!loose.length, `${id}: each of its ${facts.length} fixed facts has a day and a link${few(loose)}`);
@@ -843,6 +956,8 @@ for (const id of IDS) {
   R.ok(!gone.length, `${id}: it says all ${new Set(p.shows(FACTS)).size} things that the facts have for it${few(gone)}`);
   const links = p.links(FACTS).filter((l) => !it.links.some((a) => a.to === l));
   R.ok(!links.length && !it.out, `${id}: their ${new Set(p.links(FACTS)).size} sources are linked, and each link out opens a tab of its own${few(links)}`);
+  const lines = await lined(page), alike = misnamed(lines, FACTS);
+  R.ok(!alike.length, `${id}: no two links in one line are called the same, in ${lines.filter((l) => l.length > 1).length} lines with more than one, and each source by its address${few(alike)}`);
   R.ok(!BAD.test(it.text) && !it.empty.length && !wrong.length, `${id}: no hole in the words, no empty card, no error${few([...(it.text.match(BAD) ?? []), ...it.empty, ...wrong])}`);
   const others = Object.keys(NAMES).filter((x) => x !== id), astray = [...others.filter((x) => !it.ways.some(([to]) => to === x)).map((x) => `no way to ${x}`), ...it.ways.filter(([to, words]) => !others.includes(to) || !words.includes(NAMES[to])).map(([to, words]) => `"${words}" leads to ${to}`)];
   R.ok(!astray.length, `${id}: ${it.ways.length} ways lead to the other ${WORDS[others.length]}, each by its name${few(astray)}`);
@@ -886,9 +1001,11 @@ for (const id of IDS) {
       await close();
       continue;
     }
-    const gone = lacking(it.text, says), lost = p.links(OTHER).filter((l) => !it.links.some((a) => a.to === l)), strange = it.links.filter((a) => !a.own && !a.to.startsWith('https://new.') && !Object.values(OWN[id]).includes(a.to)).map((a) => a.to);
+    const gone = lacking(it.text, says), lost = p.links(OTHER).filter((l) => !it.links.some((a) => a.to === l)), strange = it.links.filter((a) => !a.own && !a.to.includes('?new') && !Object.values(OWN[id]).includes(a.to)).map((a) => a.to);
     R.ok(!gone.length, `${id}, ${how}: all ${new Set(says).size} things are the others${few(gone)}`);
     R.ok(!lost.length && !strange.length, `${id}, ${how}: and so are their sources, and no link leads anywhere else${few([...lost, ...strange])}`);
+    const lines = await lined(page), alike = misnamed(lines, OTHER), second = lines.flat().filter(([name]) => name.endsWith(' (2)')).map(([name]) => name);
+    R.ok(!alike.length && second.length, `${id}, ${how}: where two in one line would be called the same, the second one has a number (${second.join(', ')})${few(alike)}`);
     const want = pictures.filter((s) => drawn || s.keeps).map((s) => s.photo), loose = pictures.flatMap((s) => (s.explains ?? []).filter((x) => it.text.includes(x) !== stand.includes(s.photo)));
     if (pictures.length) R.ok(same([...stand].sort(), want.sort()) && !loose.length, `${id}, ${how}: ${drawn ? 'its pictures stand' : 'where nothing is drawn, a picture of other figures steps back'}, and words that explain a picture stand only with it (${stand.join(', ') || 'none'})${few(loose)}`);
     if (drawn && REPOS[id]) { const beats = it.pulse.slice(1, 4).map(([, x]) => x); R.ok(same(beats, ['200d ago, quiet', '1,717', '4,242']), `${id}: the pulse of its code is the repository's${few(same(beats, ['200d ago, quiet', '1,717', '4,242']) ? [] : beats)}`); }
@@ -1036,8 +1153,8 @@ for (const id of IDS) {
     const { page, close } = await open(id, { width });
     // a card in the stage steps back when the moving picture has left what it speaks of
     await page.evaluate((sel) => document.querySelectorAll(`.v7 ${sel}`).forEach((e) => e.classList.contains('pin') && e.setAttribute('data-off', '')), boxes);
-    const least = await faintest(page, boxes);
-    R.ok(least?.ratio >= 4.5, `${id} at ${width}: words over a picture stand out against it, the faintest of them by ${least?.ratio.toFixed(2)} to 1 ("${least?.says}")`);
+    const least = await faintest(page, boxes, /tagc/.test(boxes));
+    R.ok(least?.ratio >= 4.5, `${id} at ${width}: words over a picture stand out against it, however long a line is, the faintest of them by ${least?.ratio.toFixed(2)} to 1 ("${least?.says}")`);
     await close();
   }
 }

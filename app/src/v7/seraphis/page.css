@@ -17,14 +17,27 @@
 .p-seraphis .smap .to i { font-style: normal; color: var(--c); }
 .p-seraphis .smap .to strong { display: block; font: italic 500 27px/1.15 var(--voice); margin-top: 4px; }
 
+/* a wide picture, and each day laid over it at its place: --l or --r, and --t */
+.p-seraphis .sdays { overflow: hidden; }
 .p-seraphis .sdays .photo { display: block; width: 100%; height: auto; aspect-ratio: 1328/580; }
+.p-seraphis .sdays ul { position: absolute; inset: 0; list-style: none; margin: 0; padding: 0; }
+.p-seraphis .sdays li { position: absolute; top: var(--t); left: var(--l, auto); right: var(--r, auto); width: 212px; padding-left: 12px; border-left: 1px solid color-mix(in srgb, var(--c, var(--hue)) 65%, transparent); transform: translateY(-100%); }
+.p-seraphis .sdays li.down { transform: none; }
+.p-seraphis .sdays li b { font: 500 15px/1.2 var(--sans); color: var(--c, var(--hue2)); }
+.p-seraphis .sdays li p { margin-top: 3px; font-size: 14px; line-height: 1.4; color: var(--mut); }
 .p-seraphis .sdays li.end { width: auto; padding: 0; border: 0; text-align: right; }
 .p-seraphis .sdays li.end b { font: italic 500 26px/1 var(--voice); }
 .p-seraphis .sdays li.end a { text-decoration: none; }
-/* where there is no room for them in the picture, the days stand below it, in columns */
-@media (min-width: 901px) and (max-width: 1400px) {
+/* a lower picture has to leave some room above for the first of them, as dark as itself */
+@media (min-width: 1261px) and (max-width: 1370px) {
+  .p-seraphis .sdays { padding-top: 12px; background: #040404; }
+  .p-seraphis .sdays ul { top: 12px; }
+}
+/* and where they would stand on each other, they stand below it, in columns. The two names stay on it: a share of its width is one of its height, too */
+@media (min-width: 901px) and (max-width: 1260px) {
   .p-seraphis .sdays ul { position: static; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 24px; padding: 24px; }
-  .p-seraphis .sdays li, .p-seraphis .sdays li.end { position: static; transform: none; padding: 0 0 0 12px; text-align: left; }
+  .p-seraphis .sdays li:not(.end) { position: static; transform: none; width: auto; }
+  .p-seraphis .sdays li.end { top: 0; margin-top: calc(var(--t) * 580 / 1328); }
 }
 /* and without its picture they stand alone */
 .p-seraphis .sdays:not(:has(.photo)) ul { position: static; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 24px; padding: 24px; }
@@ -33,6 +46,7 @@
 @media (max-width: 900px) {
   .p-seraphis .smap li { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   .p-seraphis .sdays .photo { width: 220%; max-width: none; }
-  .p-seraphis .sdays li.end { padding: 0 0 0 12px; text-align: left; }
+  .p-seraphis .sdays ul { position: static; padding: 6px 16px 18px; }
+  .p-seraphis .sdays li, .p-seraphis .sdays li.end { position: static; transform: none; width: auto; margin-top: 16px; padding: 0 0 0 12px; text-align: left; }
 }
 }

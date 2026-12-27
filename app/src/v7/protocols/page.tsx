@@ -11,8 +11,9 @@ import { stillOf } from "@/stage/stills";
 import type { Place, View } from "@/stage/types";
 import { R } from "../../../scripts/routes.mjs";
 import { Below, Checked, HUE, IDS, Kit, NAME, css, pageOf, spotOf, useDraws } from "./kit";
+import { tiesOf } from "./lib/ties";
 import { lockOf, useFive, useFork, type Id } from "./lib/today";
-import { tiesOf, words } from "./words";
+import { words } from "./words";
 
 import.meta.glob("./stills/index.ts", { eager: true });
 

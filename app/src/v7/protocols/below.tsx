@@ -6,6 +6,7 @@ import * as React from "react";
 import { Photo } from "@/stage";
 import { markOf, stillOf } from "@/stage/stills";
 import { HUE, IDS, NAME, css, pageOf, useDraws } from "./kit";
+import { namesOf } from "./lib/names";
 import { dayOf, type Figure, type Five, type Id, type Tone } from "./lib/today";
 import type { Decision } from "./lib/whole";
 import carrot from "./cards/carrot.webp";
@@ -14,13 +15,9 @@ import fcmp from "./cards/fcmp.webp";
 import jamtis from "./cards/jamtis.webp";
 import seraphis from "./cards/seraphis.webp";
 
-/** A source is called by its site. The logs of the channels stand on a server of their own. */
-const host = (url: string) => {
-  const h = new URL(url).hostname.replace(/^www\./, "");
-  return h === "libera.monerologs.net" ? "channel log" : h;
-};
-export function Links({ of, name }: { of: readonly string[]; name?: string }) {
-  return <>{of.map((url, i) => <React.Fragment key={url}>{i ? " · " : ""}<a href={url} target="_blank" rel="noopener noreferrer">{(!i && name) || host(url)} ↗</a></React.Fragment>)}</>;
+/** The sources of one line. `names` are for those that are not called by their address. */
+export function Links({ of, names = [] }: { of: readonly string[]; names?: readonly (string | undefined)[] }) {
+  return <>{namesOf(of, names).map((name, i) => <React.Fragment key={i}>{i ? " · " : ""}<a href={of[i]} target="_blank" rel="noopener noreferrer">{name} ↗</a></React.Fragment>)}</>;
 }
 
 /** A fixed fact: a date, a figure, or what somebody did. It has a day and a link, and the page shows both beside `data-fact`. */
@@ -28,7 +25,7 @@ export interface Fixed { readonly day: string; readonly href: string; readonly n
 /** "2014-04" is only a month, and "2021" only a year. */
 export const Day = ({ of: { day } }: { of: Fixed }) => <time dateTime={day}>{day.length < 5 ? day : day.length < 8 ? dayOf(day).slice(2) : dayOf(day)}</time>;
 /** Its source. One of the site's own pages opens here. */
-export const Source = ({ of: f }: { of: Fixed }) => (f.href.startsWith("/") ? <a href={f.href}>{f.name}</a> : <Links of={[f.href]} name={f.name} />);
+export const Source = ({ of: f }: { of: Fixed }) => (f.href.startsWith("/") ? <a href={f.href}>{f.name}</a> : <Links of={[f.href]} names={[f.name]} />);
 
 export function Head({ title, em, text, side }: { title: React.ReactNode; em: React.ReactNode; text?: React.ReactNode; side?: React.ReactNode }) {
   return <div className="sh"><div><h2 className="t">{title} <em>{em}</em></h2>{text ? <p>{text}</p> : null}</div>{side}</div>;

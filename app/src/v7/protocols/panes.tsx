@@ -32,7 +32,7 @@ export function Levels({ of: p, text, makes, spec }: { of?: Protocol; text: stri
   if (!n) return null;
   return (
     <section className="b">
-      <Head title={<>{capital(inWords(n))} level{s},</>} em={`${inWords(n)} view${s}`} text={text} side={<span className="src"><Links of={from} name={from.length ? spec?.(from[0]) : undefined} /></span>} />
+      <Head title={<>{capital(inWords(n))} level{s},</>} em={`${inWords(n)} view${s}`} text={text} side={<span className="src"><Links of={from} names={from.map((url) => spec?.(url))} /></span>} />
       <Swipe label="What each level of access sees" className="levels"><ol className="panes" style={css({ "--n": n })}>
         {tiers.map((t, i) => {
           const as = sees(t);
