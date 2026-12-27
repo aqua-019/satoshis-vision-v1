@@ -63,10 +63,14 @@ export function useSteady(main: React.RefObject<HTMLElement>) {
     let was = tops();
     let high = el.offsetHeight;
     let y = scrolled();
+    /** What the last correction was off by, because the page scrolls by whole pixels: the next one makes up for it. */
+    let off = 0;
     let clicked = -OWN_MS;
     const onScroll = () => {
       // not once the page has another height that is not dealt with yet: by then it can have gone back by itself
-      if (el.offsetHeight === high) y = scrolled();
+      if (el.offsetHeight !== high || scrolled() === y) return;
+      y = scrolled();
+      off = 0;
     };
     const onClick = () => {
       // from when it is drawn: that alone can take longer
@@ -84,10 +88,17 @@ export function useSteady(main: React.RefObject<HTMLElement>) {
       const back = Math.min(0, scrolled() - y);
       const middle = window.innerHeight / 2 - top(el) - back;
       const i = was.filter((t) => t <= middle).length - 1;
-      const by = i < 0 ? 0 : now[i] - was[i];
+      const moved = i < 0 ? 0 : now[i] - was[i];
       was = now;
       high = el.offsetHeight;
-      if (by && y > 0 && !held() && performance.now() - clicked > OWN_MS) scrollPage(page, by < 0 ? Math.min(0, by - back) : by);
+      if (moved && y > 0 && !held() && performance.now() - clicked > OWN_MS) {
+        const by = moved < 0 ? Math.min(0, moved + off - back) : moved + off;
+        const from = scrolled();
+        scrollPage(page, by);
+        off = by - (scrolled() - from);
+        // more than that is the end of the page
+        if (Math.abs(off) >= 1) off = 0;
+      }
       y = scrolled();
     });
     for (const row of [el, ...el.children]) ro.observe(row);
@@ -101,15 +112,19 @@ export function useSteady(main: React.RefObject<HTMLElement>) {
   }, [main]);
 }
 
-/** Scrolls the page until `el` is well in view, or until it is in the middle. On a phone the site's tab bar covers the last 60 px. */
+/** Where in the window the page begins to show: at its own top, or under the site's header when it has scrolled past that. */
+export const topOf = (page: Element): number =>
+  Math.max(page.getBoundingClientRect().top, document.querySelector(".n-head")!.getBoundingClientRect().bottom);
+
+/** Scrolls the page until `el` is well in view, or until it is in the middle. On a phone the bar covers the last 60 px. */
 export function bring(el: HTMLElement, middle = false) {
   const page = el.closest<HTMLElement>("[data-mm-root]");
   if (!page) return;
   const p = page.getBoundingClientRect();
   const r = el.getBoundingClientRect();
-  const above = r.top - Math.max(p.top, 0);
+  const above = r.top - topOf(page);
   const below = r.bottom - Math.min(p.bottom, window.innerHeight);
-  scrollPage(page, middle ? (above + below) / 2 : Math.min(above - 64, 0) || Math.max(below + 64, 0));
+  scrollPage(page, middle ? (above + below) / 2 : Math.min(above - 20, 0) || Math.max(below + 64, 0));
 }
 
 /** The same for what may stand in the ribbon, which scrolls sideways. */

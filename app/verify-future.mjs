@@ -32,6 +32,7 @@ import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import { BASE, coldBootOff, launchChromium, makeReporter, mockStatus } from './verify-lib.mjs';
 import { oldPage } from './scripts/folders.mjs';
+import { PAGES } from './src/nav/ia.ts';
 
 const APP = dirname(fileURLToPath(import.meta.url));
 const R = makeReporter('verify-future');
@@ -925,19 +926,22 @@ for (const width of [1180, 1440]) part(`§9 · the strip while the site's own ba
   const LINKS = '.u-strip nav a', top = [await free('#page-title'), await free(LINKS)];
   await page.keyboard.press('Tab');
   await page.locator(LINKS).first().focus();
+  // it glides, and so does the site's own row
+  const out = () => until(page, () => Math.abs(document.querySelector('.u-strip').getBoundingClientRect().top - document.querySelector('.degraded-banner').getBoundingClientRect().bottom) < 1);
+  await out();
   const keyed = await free(LINKS);
   ok(same(top, [true, false]) && keyed, `at the very top the strip leaves the headline free, and comes out when the keyboard is in it (${top}, ${keyed})`);
   const got = [];
   for (const n of [5, 4, 2, STRIP.length, 3, 6]) {
     if (!got.length) await page.evaluate(() => { document.activeElement.blur(); document.querySelector('main.main').scrollTop = 120; });
-    await until(page, () => document.querySelector('.u-strip').getBoundingClientRect().top > 100);
-    const link = page.locator(`${LINKS}:nth-child(${n})`), out = await free(LINKS), to = await link.getAttribute('href');
-    await link.click({ timeout: 3000 }).catch(() => {}); // what covers it is told by `out`
+    await out();
+    const link = page.locator(`${LINKS}:nth-child(${n})`), bare = await free(LINKS), to = await link.getAttribute('href');
+    await link.click({ timeout: 3000 }).catch(() => {}); // what covers it is told by `bare`
     const y = await rest(page, to);
     await until(page, (h) => document.querySelector('.u-strip [aria-current]')?.getAttribute('href') === h, to);
-    got.push([to, out, y, await page.evaluate(() => document.querySelector('.u-strip [aria-current]')?.getAttribute('href'))]);
+    got.push([to, bare, y, await page.evaluate(() => document.querySelector('.u-strip [aria-current]')?.getAttribute('href'))]);
   }
-  ok(got.every(([to, out, y, marked]) => out && Math.abs(y - 16) <= 2 && marked === to), `once the page has moved each link of the strip is free, leads to its section, 16 px below the strip, and is marked there (${got.map((g) => g.join(' ')).join(', ')})`);
+  ok(got.every(([to, bare, y, marked]) => bare && Math.abs(y - 16) <= 2 && marked === to), `once the page has moved each link of the strip is free, leads to its section, 16 px below the strip, and is marked there (${got.map((g) => g.join(' ')).join(', ')})`);
 }));
 
 part('§9 · an address that names something around the page, or nothing', async (ok) => {
@@ -1238,7 +1242,7 @@ for (const width of [390, 1440]) part(`§16 · what the keyboard reaches, at ${w
   await laidOut(page);
   const got = await page.evaluate(() => {
     const page = document.querySelector('.upd'), phone = innerWidth <= 768, scroller = phone ? document.scrollingElement : document.querySelector('main'), under = [];
-    const [head, foot] = phone ? [0, innerHeight] : [scroller.getBoundingClientRect().top, scroller.getBoundingClientRect().bottom], bar = phone ? document.querySelector('.tabbar-anchor').getBoundingClientRect().top : foot;
+    const [head, foot] = phone ? [0, innerHeight] : [scroller.getBoundingClientRect().top, scroller.getBoundingClientRect().bottom], bar = phone ? document.querySelector('.n-bar').getBoundingClientRect().top : foot;
     for (const fold of page.querySelectorAll('details')) fold.open = true;
     const all = [...page.querySelectorAll('a[href], button, summary, input, [tabindex]')].filter((el) => el.checkVisibility() && !el.closest('.u-strip') && el.offsetHeight < 300), box = (el) => el.getBoundingClientRect();
     // Each is put at the very edge of the window, where the strip or the site's bar covers it, and has to come out when the focus gets there.
@@ -1263,7 +1267,8 @@ part('§17 · what stands under the sections', async (ok) => {
       outlook: document.querySelector('#outlook').textContent, titles: document.querySelectorAll('#page-title').length,
       coming: [...document.querySelector('#outlook .u-when').parentElement.parentElement.parentElement.parentElement.children].map((entry) => entry.firstElementChild.children[1].textContent),
     }));
-    ok(same(got.links, ['FCMP++ /future/protocol?p=fcmp', 'Seraphis /future/protocol?p=seraphis', 'Jamtis /future/protocol?p=jamtis', 'Carrot /future/protocol?p=carrot', 'Cuprate /future/protocol?p=cuprate', 'Superstress hub /operate/superstress']), `links to the five protocol pages and the Superstress hub (${got.links.join(', ')})`);
+    const due = PAGES.filter((x) => /^\/future\/protocol\?p=|^\/operate\/superstress$/.test(x.p)).map((x) => `${x.l} ${x.p}`);
+    ok(due.length === 6 && same(got.links, due), `links to the five protocol pages and the Superstress hub, by the names of the site's one list and in its order (${got.links.join(', ')})`);
     ok(/Privacy demand is structural/.test(got.outlook) && /The final accounting/.test(got.outlook) && got.titles === 1, 'and the Outlook, whole and without a title of its own');
     ok(got.order.every((y, i) => !i || y > got.order[i - 1]), 'in that order, below the sections');
     ok(same(got.coming, ['EU AMLR Full Enforcement', 'FCMP++', 'Fifth Bitcoin Halving', 'Seraphis', 'Jamtis']), `what the Outlook says is coming, in its order (${got.coming.join(', ')})`);
@@ -1285,7 +1290,7 @@ part('§17 · what stands under the sections', async (ok) => {
   const left = [...SRC, ...built].flatMap((f) => OLD.filter((name) => f.text.includes(name)).map((name) => `${name} in ${f.path}`));
   ok(built.length > 60 && !left.length, `nothing is left of the old cards in ${SRC.length} files of app/src and ${built.length} of the build (${left.slice(0, 4).join(', ')})`);
   const tabs = new Set(read(join(APP, 'dist/monero/index.html')).match(/href="\/monero\/[a-z]+"/g)), future = built.filter((f) => f.path.endsWith('.html') && f.text.includes('href="/monero/future"')).map((f) => f.path);
-  if (oldPage('/monero', '§17: its tabs have an address of their own', R)) ok(tabs.size > 5, `the Monero page has ${tabs.size} tabs with an address of their own`);
+  ok(tabs.size > 5, `the Monero page leads to ${tabs.size} others that have their address under its own`);
   ok(!future.length, `and nothing leads to the Future tab of old (${future})`);
 });
 
@@ -1587,8 +1592,8 @@ for (const width of [390, 768, 1180, 1440, 1760]) part(`§20 · where the wire s
 }));
 
 part('§20 · the wire beside the sections without a script', (ok) => visit({ script: false, path: '/future#work' }, async (page) => {
-  const box = await page.evaluateHandle(() => { const [w, m] = [document.querySelector('#wire'), document.querySelector('main')].map((el) => el.getBoundingClientRect()); return { top: w.top, foot: m.bottom - w.bottom, held: w.top - m.top < 100 }; }), { foot, held } = await box.jsonValue();
-  ok(held && foot >= 0, `it ends above the foot of the window, under the list of the site's pages too (${Math.round(foot)} px above it)`);
+  const box = await page.evaluateHandle(() => { const [w, m] = [document.querySelector('#wire'), document.querySelector('main')].map((el) => el.getBoundingClientRect()); return { foot: m.bottom - w.bottom, under: w.top - document.querySelector('.n-row').getBoundingClientRect().bottom }; }), { foot, under } = await box.jsonValue();
+  ok(under >= 0 && under < 100 && foot >= 0, `it stands under the site's header (${Math.round(under)} px), and ends above the foot of the window (${Math.round(foot)} px)`);
 }));
 part('§20 · a replay, and newer facts during it', (ok) => { const { answer, call } = onCall(LATER); return visit({ time: AT, answer }, async (page, seen) => {
   const button = page.locator('.u-replay'), was = await listed(page), counts = [], first = [];
@@ -1669,8 +1674,9 @@ part('§21 · what happens next, by the clock of who reads', async (ok) => {
     }
     if (from === AT) {
       await page.evaluate(() => document.querySelector('#ahead').scrollIntoView());
-      await until(page, () => document.querySelector('#ahead').getBoundingClientRect().top < 176 && !document.querySelector('.u-strip [aria-current]'));
-      ok(await page.evaluate(() => document.querySelector('#ahead').getBoundingClientRect().top < 176 && !document.querySelector('.u-strip [aria-current]')), 'while this is read, the strip, which does not name it, marks no other section');
+      const reads = () => { const e = document.querySelector('#ahead').getBoundingClientRect().top - document.querySelector('.u-strip').getBoundingClientRect().bottom; return e >= 0 && e < 30 && !document.querySelector('.u-strip [aria-current]'); };
+      await until(page, reads);
+      ok(await page.evaluate(reads), 'while this is read, the strip, which does not name it, marks no other section');
     } else if (!steps.at(-1)[1]) {
       const says = (await page.locator('#ahead > p').allTextContents()).at(-1);
       ok(says === 'No date on the list is still ahead.', `when nothing is left it says so (${says})`);

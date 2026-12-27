@@ -3,16 +3,16 @@
  * verify-shell.mjs — D0721 persistent layout route gate.
  *
  * Verifies that SiteLayout mounts the site chrome (ArtBackground, skip link,
- * NavTop, ChromeStatus, NetRail, `<main id="main">`, Footer) ONCE and keeps
- * those exact DOM nodes mounted across client navigation while swapping only
- * `#main`'s content:
+ * NavTop with the header and the phone's bar, ChromeStatus, NetRail and
+ * `<main id="main">`) ONCE and keeps those exact DOM nodes mounted across
+ * client navigation while swapping only `#main`'s content. The door and the
+ * foot are the end of that content:
  *
  *   §0  Static prerender audit over all 29 dist/<route>/index.html files (+ 3 controls)
  *   §1  Chrome persistence across ≥6 real nav-link hops at 1440 & 390 (+ reload control)
  *   §2  Route-table parity after CLIENT navigation (rail, fluid, tier, intensity)
  *   §3  Lazy route loading INSIDE persistent chrome with 2,000 ms delay (+ double-chrome control)
  *   §4  Scroll restore + focus with 2,000 ms delayed chunk (+ >12-frame delay proof)
- *   §5  #pill CSSTransition on transform under normal motion, instant under reduce (+ same-node control)
  *   §6  ColdBoot handoff style cleanup on persistent #main (interrupted mid-handoff + normal)
  *   §7  REDIRECTS stay outside the layout route (no chrome painted on redirect source)
  *
@@ -21,16 +21,19 @@
 
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import {
   BASE,
   launchChromium,
   makeReporter,
+  goByNav,
   coldBootOffBrowser,
   assertColdBootBypassed,
 } from './verify-lib.mjs';
 import { R as Routes, REDIRECTS } from './scripts/routes.mjs';
 import { folderAt } from './scripts/folders.mjs';
+import { IA, PAGES, wordOf } from './src/nav/ia.ts';
+import { SITE_VERSION } from './src/data/siteVersion.ts';
 
 const APP_DIR = dirname(fileURLToPath(import.meta.url));
 const DIST_DIR = join(APP_DIR, 'dist');
@@ -69,8 +72,10 @@ function auditPrerenderHtml(route, html) {
   const bodyEnd = html.indexOf('</body>');
   const rootHtml = rootStart >= 0 && bodyEnd > rootStart ? html.slice(rootStart, bodyEnd) : html;
   const mains = (html.match(/<main\b[^>]*\bid="main"/g) || []).length;
-  const topbars = (html.match(/<div\b[^>]*\bclass="[^"]*\btopbar\b/g) || []).length;
-  const footers = (html.match(/<div\b[^>]*\bclass="[^"]*\bfooter-tele\b/g) || []).length;
+  const heads = (html.match(/<header\b[^>]*\bclass="[^"]*\bn-head\b/g) || []).length;
+  const bars = (html.match(/<nav\b[^>]*\bclass="[^"]*\bn-bar\b/g) || []).length;
+  const doors = (html.match(/<nav\b[^>]*\bclass="[^"]*\bn-door\b/g) || []).length;
+  const footers = (html.match(/<footer\b[^>]*\bclass="[^"]*\bn-foot\b/g) || []).length;
   const rails = (html.match(/<aside\b[^>]*\bclass="[^"]*\brail\b/g) || []).length;
   const fluid = /<main\b[^>]*\bclass="[^"]*\bmain--fluid\b/.test(html);
   const intensity = (html.match(/<div\b[^>]*\bclass="[^"]*\bart\b[^"]*"[^>]*\bdata-intensity="([^"]+)"/) || [])[1] ?? null;
@@ -81,17 +86,20 @@ function auditPrerenderHtml(route, html) {
   const wantRail = RAIL_ROUTES.has(route) ? 1 : 0;
   const wantFluid = FLUID_ROUTES.has(route);
   const wantIntensity = BUSY_ROUTES.has(route) ? 'busy' : 'calm';
+  const wantDoors = [Routes.HOME, '/404'].includes(route) ? 0 : 1;
 
   const reasons = [];
   if (mains !== 1) reasons.push(`main#main=${mains} (want 1)`);
-  if (topbars !== 1) reasons.push(`.topbar=${topbars} (want 1)`);
-  if (footers !== 1) reasons.push(`.footer-tele=${footers} (want 1)`);
+  if (heads !== 1) reasons.push(`.n-head=${heads} (want 1)`);
+  if (bars !== 1) reasons.push(`.n-bar=${bars} (want 1)`);
+  if (doors !== wantDoors) reasons.push(`.n-door=${doors} (want ${wantDoors})`);
+  if (footers !== 1) reasons.push(`.n-foot=${footers} (want 1)`);
   if (rails !== wantRail) reasons.push(`.rail=${rails} (want ${wantRail})`);
   if (fluid !== wantFluid) reasons.push(`main--fluid=${fluid} (want ${wantFluid})`);
   if (intensity !== wantIntensity) reasons.push(`data-intensity=${intensity} (want ${wantIntensity})`);
   if (suspended) reasons.push('SUSPENDED_RE matched');
   if (folder !== wantFolder) reasons.push(`data-v7-page=${folder || 'none'} (want ${wantFolder || 'none'})`);
-  return { ok: reasons.length === 0, reasons, mains, topbars, footers, rails, fluid, intensity, suspended };
+  return { ok: reasons.length === 0, reasons, mains, rails, suspended };
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -114,7 +122,7 @@ R.group('§0 · prerendered HTML chrome parity (static, 27 routes + 404.html)');
     if (!res.ok) bad.push(`${route}: ${res.reasons.join(', ')}`);
   }
   R.ok(bad.length === 0,
-    `0b · all ${files.length} prerendered routes have 1 main#main, 1 .topbar, 1 .footer-tele, exact rail/fluid/intensity, and 0 suspended text`,
+    `0b · all ${files.length} prerendered routes have one main#main, header, bar and foot, a door unless it is Home, exact rail/fluid/intensity, and 0 suspended text`,
     bad.slice(0, 6).join(' | '));
 
   // X8: audit prerendered dist/404.html (must have chrome, data-route-404, 0 suspended, NO data-prerender)
@@ -162,88 +170,36 @@ R.info(`base:   ${BASE}`);
 
 const soft = (p) => p.catch(() => null);
 
-const SECTION_FOR_HREF = (href) => {
-  if (href === Routes.LIVE_MEMPOOL) return 'Mempool';
-  if (href === Routes.MARKETS_THESIS) return 'Learn';
-  if (href.startsWith('/live/')) return 'Live';
-  if (href.startsWith('/monero') || href.startsWith('/learn')) return 'Learn';
-  if (href === Routes.FUTURE || href.startsWith('/future/protocol')) return 'Updates';
-  if (href.startsWith('/operate/')) return 'Operate';
-  if (href.startsWith('/about/')) return 'Footer';
-  return null;
-};
-
-async function clickNavLink(page, width, href) {
-  if (href === Routes.HOME) {
-    await page.click('a.brand');
-    return;
-  }
-  const section = SECTION_FOR_HREF(href);
-  if (!section) {
-    // NotFound or non-IA path: click a real in-app anchor so NavTransitions
-    // performs a genuine client-side React Router navigation.
-    await page.evaluate((to) => {
-      const a = document.createElement('a');
-      a.id = '__shell-test-link';
-      a.href = to;
-      a.textContent = to;
-      a.style.cssText = 'position:fixed;top:0;left:0;z-index:99999;padding:4px;';
-      document.body.appendChild(a);
-    }, href);
-    await page.click('#__shell-test-link');
-    await page.evaluate(() => document.getElementById('__shell-test-link')?.remove());
-    return;
-  }
-  if (section === 'Footer') {
-    // About pages live in the persistent .footer-tele strip; focus with
-    // preventScroll + Enter so Playwright never scrolls document.scrollingElement
-    // at 390px before navigation (preserving parked scroll positions in §4).
+/** Goes to a page by the header, one of the site's own by the foot, and to any other address by a link that is put there. */
+async function clickNavLink(page, href) {
+  const word = wordOf(PAGES.find((x) => x.p === href));
+  if (href === Routes.HOME || (word && word.nav !== 'footer')) return goByNav(page, href);
+  if (word) {
+    // The foot is the end of the page. Focus with preventScroll + Enter so
+    // Playwright never scrolls the page there before navigation (preserving
+    // parked scroll positions in §4).
     const focused = await page.evaluate((to) => {
-      const a = document.querySelector(`.footer-tele a[href="${to}"]`);
+      const a = document.querySelector(`.n-foot > a[href="${to}"]`);
       if (!a) return false;
       a.focus({ preventScroll: true });
       return document.activeElement === a;
     }, href);
-    if (!focused) throw new Error(`clickNavLink: missing .footer-tele link for ${href}`);
+    if (!focused) throw new Error(`clickNavLink: missing link for ${href} in the foot`);
     await page.keyboard.press('Enter');
     return;
   }
-  if (section === 'Mempool') {
-    if (width > 720) {
-      await page.locator(`nav.nav-main a.navitem[href="${href}"]`).first().click();
-    } else {
-      await page.locator(`a.tabbar-item[href="${href}"]`).first().click();
-    }
-    return;
-  }
-
-  if (width > 720) {
-    const sel = `#nav-dd-panel.on a[href="${href}"]`;
-    const isVis = () => page.locator(sel).first().waitFor({ state: 'visible', timeout: 800 }).then(() => true, () => false);
-    if (!(await isVis())) {
-      const btn = page.locator('nav.nav-main button.navitem', { hasText: new RegExp(`^${section}`, 'i') }).first();
-      await btn.focus();
-      await page.keyboard.press('ArrowDown');
-      if (!(await isVis())) {
-        // Fallback: scan all navitems
-        const items = page.locator('nav.nav-main button.navitem');
-        const n = await items.count();
-        for (let i = 0; i < n; i++) {
-          await items.nth(i).focus();
-          await page.keyboard.press('ArrowDown');
-          if (await isVis()) break;
-          await page.keyboard.press('Escape');
-        }
-      }
-    }
-    await page.locator(sel).first().click();
-  } else {
-    const tab = page.locator('a.tabbar-item', { hasText: new RegExp(`^${section}$`, 'i') }).first();
-    await tab.click();
-    const link = page.locator(`[role="dialog"] a[href="${href}"]`).first();
-    await link.waitFor({ state: 'visible', timeout: 8000 });
-    await link.click();
-  }
+  // NotFound or a simulator: click a real in-app anchor so NavTransitions
+  // performs a genuine client-side React Router navigation.
+  await page.evaluate((to) => {
+    const a = document.createElement('a');
+    a.id = '__shell-test-link';
+    a.href = to;
+    a.textContent = to;
+    a.style.cssText = 'position:fixed;top:0;left:0;z-index:99999;padding:4px;';
+    document.body.appendChild(a);
+  }, href);
+  await page.click('#__shell-test-link');
+  await page.evaluate(() => document.getElementById('__shell-test-link')?.remove());
 }
 
 async function waitRouteReady(page, targetPath, timeout = 15000) {
@@ -271,8 +227,8 @@ const HOPS = [
   return folder ? { path: h.path, rail: false, fluid: false, tier: 'stage', intensity: 'calm', folder: folder.id } : h;
 });
 
-/** What the bottom bar says after the feed's state. The mempool page has HEIGHT, HASH and MEMPOOL in its own strip, and it alone. */
-const BAR = (path) => (path.startsWith(Routes.LIVE_MEMPOOL) ? 'TXS RING FORK UTC ABOUT SOURCES TERMS ©2026' : 'HEIGHT HASH TXS MEMPOOL RING FORK UTC ABOUT SOURCES TERMS ©2026');
+/** What the foot says after the time and the state of the feeds, on every page. */
+const FOOT = [SITE_VERSION, ...IA.find((s) => s.nav === 'footer').cols.flatMap((c) => c.items).map((x) => x.l), '© 2026 xmr.irish'].join(' | ');
 
 const VIEWPORTS = [
   { width: 1440, height: 900, tag: '1440' },
@@ -294,8 +250,8 @@ for (const vp of VIEWPORTS) {
   // Tag the 4 chrome roots on window
   const tagged = await page.evaluate(() => {
     const nodes = {
-      topbar: document.querySelector('.topbar'),
-      footer: document.querySelector('.footer-tele'),
+      head: document.querySelector('.n-head'),
+      bar: document.querySelector('.n-bar'),
       art: document.querySelector('.art'),
       main: document.getElementById('main'),
     };
@@ -311,26 +267,27 @@ for (const vp of VIEWPORTS) {
       tier: document.querySelector('.page-shell')?.getAttribute('data-w') ?? null,
     };
   });
-  R.ok(tagged.found, `1a [${vp.tag}] · tagged all 4 chrome roots (.topbar, .footer-tele, .art, #main) on /`);
+  R.ok(tagged.found, `1a [${vp.tag}] · tagged all 4 chrome roots (.n-head, .n-bar, .art, #main) on /`);
   R.ok(!tagged.rail && !tagged.fluid && tagged.tier === 'wide' && tagged.intensity === 'busy',
     `2a [${vp.tag}] · / initial chrome matches table (rail=${tagged.rail}, fluid=${tagged.fluid}, tier=${tagged.tier}, intensity=${tagged.intensity})`);
 
   for (const hop of HOPS) {
-    await clickNavLink(page, vp.width, hop.path);
+    await clickNavLink(page, hop.path);
     await waitRouteReady(page, hop.path);
 
     const state = await page.evaluate(() => {
       const ref = window.__SHELL_NODES__ || {};
-      const topbar = document.querySelector('.topbar');
-      const footer = document.querySelector('.footer-tele');
+      const head = document.querySelector('.n-head');
+      const bar = document.querySelector('.n-bar');
+      const foot = document.querySelector('.n-foot');
       const art = document.querySelector('.art');
       const main = document.getElementById('main');
       const shell = document.querySelector('.shell');
       const shells = document.querySelectorAll('.page-shell');
       return {
         path: location.pathname,
-        sameTopbar: topbar === ref.topbar && topbar?.__shellTag === 'tagged-topbar',
-        sameFooter: footer === ref.footer && footer?.__shellTag === 'tagged-footer',
+        sameHead: head === ref.head && head?.__shellTag === 'tagged-head',
+        sameBar: bar === ref.bar && bar?.__shellTag === 'tagged-bar',
         sameArt: art === ref.art && art?.__shellTag === 'tagged-art',
         sameMain: main === ref.main && main?.__shellTag === 'tagged-main',
         railCount: document.querySelectorAll('.shell > .rail').length,
@@ -339,20 +296,24 @@ for (const vp of VIEWPORTS) {
         psCount: shells.length,
         psTier: shells.length === 1 ? shells[0].getAttribute('data-w') : null,
         intensity: art?.getAttribute('data-intensity') ?? null,
+        // the end of what scrolls: the door, and after it the foot
+        end: foot && [[main, document.querySelector('[data-mm-root]')].includes(foot.parentElement) && foot === foot.parentElement.lastElementChild, !!foot.previousElementSibling?.matches('.n-door')].join(),
+        foot: [...(foot?.children ?? [])].filter((e) => e.localName !== 'noscript').map((e) => e.textContent),
         folder: [...document.querySelectorAll('[data-v7-page]')].map((e) => e.dataset.v7Page).join(),
         behind: document.querySelectorAll('.art-canvas, #bg-plates, #bg-fx, #bg-grain').length,
         wide: Math.abs((main?.getBoundingClientRect().width ?? 0) - (shell?.getBoundingClientRect().width ?? -9)) <= 1,
-        bar: [...(footer?.children ?? [])].slice(1).map((e) => e.textContent.split(' ')[0]).join(' '),
+        // its picture goes from the words of the header down to the foot of the window, and the row lies over it
+        fills: (() => { const p = document.querySelector('.v7 .live')?.getBoundingClientRect(); return !p || [p.top - document.querySelector('.n-top').getBoundingClientRect().bottom, p.bottom - innerHeight].every((d) => Math.abs(d) <= 1); })(),
       };
     });
 
-    const allSame = state.sameTopbar && state.sameFooter && state.sameArt && state.sameMain;
+    const allSame = state.sameHead && state.sameBar && state.sameArt && state.sameMain;
     R.ok(state.path === hop.path && allSame,
-      `1b [${vp.tag} → ${hop.path}] · all 4 chrome nodes persisted (topbar=${state.sameTopbar}, footer=${state.sameFooter}, art=${state.sameArt}, main=${state.sameMain})`);
+      `1b [${vp.tag} → ${hop.path}] · all 4 chrome nodes persisted (header=${state.sameHead}, bar=${state.sameBar}, art=${state.sameArt}, main=${state.sameMain})`);
 
     const wantRailCount = hop.rail ? 1 : 0;
     const wantGtc = hop.rail ? '' : '1fr';
-    const tierOk = hop.folder ? state.psCount === 0 && state.folder === hop.folder && state.behind === 0 && state.wide
+    const tierOk = hop.folder ? state.psCount === 0 && state.folder === hop.folder && state.behind === 0 && state.wide && state.fills
       : state.folder === '' && state.behind > 0 && (hop.tier === 'fluid' ? state.psCount === 0 : (state.psCount === 1 && state.psTier === hop.tier));
     R.ok(
       state.railCount === wantRailCount &&
@@ -360,9 +321,11 @@ for (const vp of VIEWPORTS) {
       state.fluid === hop.fluid &&
       tierOk &&
       state.intensity === hop.intensity,
-      `2b [${vp.tag} → ${hop.path}] · client parity matches table (rail=${state.railCount}, gtc=${JSON.stringify(state.shellGtcInline)}, fluid=${state.fluid}, ps=${state.psCount}/${state.psTier}, intensity=${state.intensity}, folder=${state.folder || 'none'}, layers of the old background=${state.behind})`,
+      `2b [${vp.tag} → ${hop.path}] · client parity matches table (rail=${state.railCount}, gtc=${JSON.stringify(state.shellGtcInline)}, fluid=${state.fluid}, ps=${state.psCount}/${state.psTier}, intensity=${state.intensity}, folder=${state.folder || 'none'}${hop.folder ? `, its picture fills the window under the header=${state.fills}` : ''}, layers of the old background=${state.behind})`,
     );
-    R.ok(state.bar === BAR(hop.path), `2c [${vp.tag} → ${hop.path}] · the bottom bar has, after the feed's state: ${state.bar}`, `want ${BAR(hop.path)}`);
+    const [time, , ...rest] = state.foot;
+    R.ok(state.end === `true,${hop.path !== '/__nope__'}` && /^UTC \d\d:\d\d$/.test(time) && rest.join(' | ') === FOOT,
+      `2c [${vp.tag} → ${hop.path}] · the page ends with ${hop.path === '/__nope__' ? 'the foot' : 'the door and the foot'}, which has the time, the state of the feeds, the release and the pages about the site`, `${state.end}; ${state.foot.join(' | ')}; want ${FOOT}`);
   }
 
   // Planted control: full page.goto produces brand new nodes (tags absent)
@@ -371,8 +334,8 @@ for (const vp of VIEWPORTS) {
   const ctrl = await page.evaluate(() => {
     const ref = window.__SHELL_NODES__;
     const els = [
-      document.querySelector('.topbar'),
-      document.querySelector('.footer-tele'),
+      document.querySelector('.n-head'),
+      document.querySelector('.n-bar'),
       document.querySelector('.art'),
       document.getElementById('main'),
     ];
@@ -393,16 +356,17 @@ for (const vp of VIEWPORTS) {
 R.group('§3 · lazy route loads inside persistent chrome (2,000 ms delay)');
 const readChromeCounts = () => {
   const ref = window.__SHELL_NODES__ || {};
-  const topbars = document.querySelectorAll('.topbar');
-  const footers = document.querySelectorAll('.footer-tele');
+  const heads = document.querySelectorAll('.n-head');
+  const bars = document.querySelectorAll('.n-bar');
   const mains = document.querySelectorAll('main#main');
   const art = document.querySelector('.art');
   return {
-    topbars: topbars.length,
-    footers: footers.length,
+    heads: heads.length,
+    bars: bars.length,
     mains: mains.length,
-    sameTopbar: topbars[0] === ref.topbar,
-    sameFooter: footers[0] === ref.footer,
+    ends: [...document.querySelectorAll('.n-door, .n-foot')].filter((e) => e.checkVisibility()).length,
+    sameHead: heads[0] === ref.head,
+    sameBar: bars[0] === ref.bar,
     sameArt: art === ref.art,
     sameMain: mains[0] === ref.main,
     mainText: (mains[0]?.textContent || '').trim(),
@@ -429,14 +393,14 @@ for (const vp of VIEWPORTS) {
   await waitRouteReady(page, Routes.HOME);
   await page.evaluate(() => {
     window.__SHELL_NODES__ = {
-      topbar: document.querySelector('.topbar'),
-      footer: document.querySelector('.footer-tele'),
+      head: document.querySelector('.n-head'),
+      bar: document.querySelector('.n-bar'),
       art: document.querySelector('.art'),
       main: document.getElementById('main'),
     };
   });
 
-  await clickNavLink(page, vp.width, Routes.ABOUT_SITE);
+  await clickNavLink(page, Routes.ABOUT_SITE);
   // Wait for the loading fallback to appear inside #main during the 2,000 ms delay
   await soft(page.waitForFunction(
     () => (document.querySelector('main#main')?.textContent || '').includes('loading…'),
@@ -446,9 +410,9 @@ for (const vp of VIEWPORTS) {
 
   const mid = await page.evaluate(readChromeCounts);
   R.ok(
-    mid.topbars === 1 && mid.footers === 1 && mid.mains === 1 &&
-    mid.sameTopbar && mid.sameFooter && mid.sameArt && mid.sameMain,
-    `3a [${vp.tag}] · during 2,000 ms lazy load: 1 nav/footer/main and all 4 chrome nodes unchanged (hits=${delayedHits}, counts=${mid.topbars}/${mid.footers}/${mid.mains})`,
+    mid.heads === 1 && mid.bars === 1 && mid.mains === 1 && mid.ends === 0 &&
+    mid.sameHead && mid.sameBar && mid.sameArt && mid.sameMain,
+    `3a [${vp.tag}] · during 2,000 ms lazy load: 1 header/bar/main, all 4 chrome nodes unchanged, and neither door nor foot (hits=${delayedHits}, counts=${mid.heads}/${mid.bars}/${mid.mains}/${mid.ends})`,
   );
   R.ok(mid.mainText.includes('loading…'),
     `3b [${vp.tag}] · during lazy load: #main shows "loading…" fallback (got ${JSON.stringify(mid.mainText.slice(0, 40))})`);
@@ -456,19 +420,19 @@ for (const vp of VIEWPORTS) {
   // Wait for the delayed chunk to commit
   await waitRouteReady(page, Routes.ABOUT_SITE, 15000);
   const done = await page.evaluate(readChromeCounts);
-  R.ok(done.titles === 1 && !done.mainText.includes('loading…') && done.sameMain && done.sameTopbar,
-    `3c [${vp.tag}] · after chunk resolves: #page-title present (${done.titles}), fallback gone, chrome unchanged`);
+  R.ok(done.titles === 1 && !done.mainText.includes('loading…') && done.ends === 2 && done.sameMain && done.sameHead,
+    `3c [${vp.tag}] · after chunk resolves: #page-title present (${done.titles}), fallback gone, door and foot there (${done.ends}), chrome unchanged`);
 
-  // Planted control: injecting a cloned .topbar trips the exact same reader
+  // Planted control: injecting a cloned header trips the exact same reader
   await page.evaluate(() => {
-    const clone = document.querySelector('.topbar').cloneNode(true);
-    clone.id = '__shell-ctrl-topbar';
+    const clone = document.querySelector('.n-head').cloneNode(true);
+    clone.id = '__shell-ctrl-head';
     document.body.appendChild(clone);
   });
   const ctrl = await page.evaluate(readChromeCounts);
-  await page.evaluate(() => document.getElementById('__shell-ctrl-topbar')?.remove());
-  R.ok(ctrl.topbars === 2,
-    `3d CONTROL [${vp.tag}] · double-chrome clone goes RED through the same reader (topbars=${ctrl.topbars})`);
+  await page.evaluate(() => document.getElementById('__shell-ctrl-head')?.remove());
+  R.ok(ctrl.heads === 2,
+    `3d CONTROL [${vp.tag}] · double-chrome clone goes RED through the same reader (headers=${ctrl.heads})`);
 
   await ctx.close();
 }
@@ -522,7 +486,7 @@ for (const vp of VIEWPORTS) {
     requestAnimationFrame(step);
   });
 
-  await clickNavLink(page, vp.width, Routes.ABOUT_TERMS);
+  await clickNavLink(page, Routes.ABOUT_TERMS);
   await page.waitForTimeout(350);
 
   // While suspended, RouteChrome inside <Suspense> must NOT have committed for /about/terms yet
@@ -576,69 +540,10 @@ for (const vp of VIEWPORTS) {
   await ctx.close();
 }
 
-/* ═══════════════════════════════════════════════════════════════════════════
- * §5 · #pill sliding transition (1440: normal motion vs reduced motion)
- * ═══════════════════════════════════════════════════════════════════════════ */
-R.group('§5 · #pill slides via CSSTransition on persistent NavTop');
-for (const reducedMotion of ['no-preference', 'reduce']) {
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion });
-  const page = await ctx.newPage();
-  await page.goto(BASE + Routes.LIVE_MEMPOOL, { waitUntil: 'domcontentloaded' });
-  await waitRouteReady(page, Routes.LIVE_MEMPOOL);
-  await page.waitForTimeout(450);
-
-  const before = await page.evaluate(() => {
-    const pill = document.getElementById('pill');
-    window.__PILL_NODE__ = pill;
-    return pill ? { left: pill.getBoundingClientRect().left, width: pill.getBoundingClientRect().width } : null;
-  });
-  R.ok(before !== null && before.width > 20, `5a [${reducedMotion}] · #pill initialised on Mempool (width=${before?.width?.toFixed(1)}px)`);
-
-  // Click top-level "Learn" nav button directly (navigates to /learn via NavTop)
-  await page.locator('nav.nav-main button.navitem', { hasText: /^Learn/i }).first().click();
-
-  // Sample #pill animations immediately on the next frame (during the 300ms --d-3 transition)
-  const midAnim = await page.evaluate(() => new Promise((resolve) => {
-    requestAnimationFrame(() => {
-      const pill = document.getElementById('pill');
-      const anims = pill ? pill.getAnimations() : [];
-      resolve({
-        sameNode: pill === window.__PILL_NODE__,
-        runningTransform: anims.some((a) => a.transitionProperty === 'transform' && a.playState === 'running'),
-        runningCount: anims.filter((a) => a.playState === 'running').length,
-      });
-    });
-  }));
-
-  if (reducedMotion === 'no-preference') {
-    R.ok(midAnim.runningTransform, `5b [no-preference] · #pill has a running CSSTransition on transform mid-flight (running=${midAnim.runningCount})`);
-  } else {
-    R.ok(midAnim.runningCount === 0, `5b [reduce] · #pill has 0 running animations under reduced motion (got ${midAnim.runningCount})`);
-  }
-
-  await page.waitForTimeout(550);
-  const after = await page.evaluate(() => {
-    const pill = document.getElementById('pill');
-    const active = document.querySelector('nav.nav-main .navitem[aria-current="page"]');
-    const pr = pill?.getBoundingClientRect();
-    const ar = active?.getBoundingClientRect();
-    return {
-      sameNode: pill === window.__PILL_NODE__,
-      pillLeft: pr?.left ?? null,
-      pillWidth: pr?.width ?? null,
-      activeLeft: ar?.left ?? null,
-      activeWidth: ar?.width ?? null,
-    };
-  });
-  R.ok(after.sameNode && midAnim.sameNode,
-    `5c CONTROL [${reducedMotion}] · #pill is the SAME DOM node before, during, and after navigation`);
-  const leftDiff = after.pillLeft !== null && after.activeLeft !== null ? Math.abs(after.pillLeft - after.activeLeft) : 999;
-  const widthDiff = after.pillWidth !== null && after.activeWidth !== null ? Math.abs(after.pillWidth - after.activeWidth) : 999;
-  R.ok(leftDiff <= 1 && widthDiff <= 1,
-    `5d [${reducedMotion}] · #pill landed within 1px of active navitem (Δleft=${leftDiff.toFixed(2)}px, Δwidth=${widthDiff.toFixed(2)}px)`);
-
-  await ctx.close();
-}
+/* §5 · RETIRED with the pill (XMRIRISH-20261226-55): ten assertions on the mark
+ * that slid from one menu to the next. The line under the open word is a part
+ * of that word and does not slide. That the header is the same node on every
+ * page is 1b, and that the right word is marked is verify-nav §17. */
 
 /* ═══════════════════════════════════════════════════════════════════════════
  * §6 · ColdBoot handoff cleanup on persistent #main (rawNewContext, splash ON)
@@ -749,7 +654,7 @@ R.group('§7 · REDIRECTS never paint chrome on the redirect source route');
       window.__REACT_CHROME_PATHS__ = [];
       const hasChrome = (n) => {
         if (!(n instanceof Element)) return false;
-        return n.matches('.topbar, .footer-tele, main#main') || !!n.querySelector('.topbar, .footer-tele, main#main');
+        return n.matches('.n-head, .n-foot, main#main') || !!n.querySelector('.n-head, .n-foot, main#main');
       };
       // Observe from first paint; record React-mounted chrome (data-boot="ok"
       // is stamped right before createRoot().render() in main.tsx, separating
@@ -777,16 +682,16 @@ R.group('§7 · REDIRECTS never paint chrome on the redirect source route');
 
     const res = await page.evaluate((srcPath) => ({
       finalPath: location.pathname,
-      topbars: document.querySelectorAll('.topbar').length,
-      footers: document.querySelectorAll('.footer-tele').length,
+      heads: document.querySelectorAll('.n-head').length,
+      footers: document.querySelectorAll('.n-foot').length,
       mains: document.querySelectorAll('main#main').length,
       chromePaths: window.__REACT_CHROME_PATHS__ || [],
       onSource: (window.__REACT_CHROME_PATHS__ || []).filter((p) => p === srcPath).length,
     }), pair.from);
 
     R.ok(
-      res.finalPath === pair.to && res.topbars === 1 && res.footers === 1 && res.mains === 1,
-      `7a [${vp.tag}] · ${pair.from} redirected to ${res.finalPath} with 1 nav/footer/main`,
+      res.finalPath === pair.to && res.heads === 1 && res.footers === 1 && res.mains === 1,
+      `7a [${vp.tag}] · ${pair.from} redirected to ${res.finalPath} with 1 header/foot/main`,
     );
     R.ok(res.chromePaths.length >= 1,
       `7b [${vp.tag}] · MutationObserver floor: observed ${res.chromePaths.length} React chrome mount(s) (non-vacuous)`);
@@ -796,47 +701,9 @@ R.group('§7 · REDIRECTS never paint chrome on the redirect source route');
   }
 }
 
-/* ═══════════════════════════════════════════════════════════════════════════
- * §8 · phoneBar switch contract (-10 §3.4: all current routes default "site")
- * ═══════════════════════════════════════════════════════════════════════════ */
-R.group('§8 · phoneBar switch contract (all current routes are "site")');
-{
-  const shellMod = await import(pathToFileURL(join(APP_DIR, 'src', 'routes', 'shell.ts')).href);
-  const { DEFAULT_SHELL, shellFor } = shellMod;
-  R.ok(DEFAULT_SHELL?.phoneBar === 'site',
-    `8a · DEFAULT_SHELL.phoneBar defaults to "site" (got ${JSON.stringify(DEFAULT_SHELL?.phoneBar)})`);
-
-  const allRoutes = [
-    ...(existsSync(DIST_DIR) ? walkIndexHtml(DIST_DIR).map(routeFromHtmlPath).sort() : []),
-    '/live/mempool/tx/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
-    '/__nope__',
-  ];
-  const auditPhoneBars = (list, lookup) => {
-    const bad = [];
-    for (const r of list) {
-      const pb = lookup(r)?.phoneBar;
-      if (pb !== 'site') bad.push(`${r}=${pb}`);
-    }
-    return { ok: bad.length === 0, bad };
-  };
-  const liveAudit = auditPhoneBars(allRoutes, shellFor);
-  R.ok(liveAudit.ok && allRoutes.length === 29,
-    `8b · all 27 prerendered routes + tx + NotFound resolve phoneBar="site" (${allRoutes.length} checked)`,
-    liveAudit.bad.join(', '));
-
-  // Planted fail-side control: switching one route to "page" trips the exact same auditor
-  const ctrl = auditPhoneBars(allRoutes, (r) => (r === Routes.LIVE_MEMPOOL ? { ...shellFor(r), phoneBar: 'page' } : shellFor(r)));
-  R.ok(!ctrl.ok && ctrl.bad.includes(`${Routes.LIVE_MEMPOOL}=page`),
-    `8c CONTROL · a "page" phoneBar route trips the auditor RED (${ctrl.bad.join(', ')})`);
-
-  const shellSrc = readFileSync(join(APP_DIR, 'src', 'routes', 'shell.ts'), 'utf8');
-  R.ok(/phoneBar:\s*PhoneBarKind|"site"\s*\|\s*"page"/.test(shellSrc) && /"page"[\s\S]{0,200}Home/i.test(shellSrc),
-    '8d · routes/shell.ts documents the "page" phoneBar contract (must render its own bottom bar with a visible Home control)');
-
-  const layoutSrc = readFileSync(join(APP_DIR, 'src', 'layout', 'SiteLayout.tsx'), 'utf8');
-  R.ok(/phoneBar\s*!==\s*["']page["'][\s\S]{0,40}<BottomTabBar/.test(layoutSrc),
-    '8e · SiteLayout hides <BottomTabBar /> only for phoneBar === "page"');
-}
+/* §8 · RETIRED with the switch it looked at (XMRIRISH-20261226-55). `phoneBar`
+ * in routes/shell.ts let a page keep the site's bar away and draw one of its
+ * own. No page ever did. The bar is the header's now, on every page (0b, 1b). */
 
 await browser.close();
 process.exit(R.finish());

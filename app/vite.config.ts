@@ -3,6 +3,7 @@ import react from "@vitejs/plugin-react";
 import { fileURLToPath } from "node:url";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
+import { HOME, PAGES } from "./src/nav/ia";
 import { PLACES } from "./scripts/folders.mjs";
 
 /**
@@ -88,6 +89,12 @@ function bundleGraph(): Plugin {
   };
 }
 
+/** The links on index.html's fallback screen. HTML cannot import the list of pages, so the build writes them in. */
+function fallbackPages(): Plugin {
+  const links = [HOME, ...PAGES].map(({ l, p }) => `<li><a class="shell__a" href="${p}">${l}</a></li>`).join("");
+  return { name: "xmri-fallback-pages", transformIndexHtml: (html) => html.replace("<!-- pages -->", links) };
+}
+
 // Static-export friendly Vite config.
 // Goals:
 //  - Tor / I2P-safe (no third-party CDNs at runtime; CoinGecko is optional)
@@ -96,7 +103,7 @@ function bundleGraph(): Plugin {
 //
 // Override `base` to a sub-path if you embed the build under /v5/ etc.
 export default defineConfig({
-  plugins: [react(), bundleGraph()],
+  plugins: [react(), bundleGraph(), fallbackPages()],
   // which page in a folder stands at which address, for src/v7/folders.ts
   define: { __V7_AT__: JSON.stringify(PLACES) },
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },

@@ -14,7 +14,7 @@
  * chunks per MODULE, not per export, so the fix is always to move the symbol
  * to a module whose importers have the reachability you want.
  *
- * KEEP THIS LEAF TINY. `NavTop` is eager, so anything added to this file is
+ * KEEP THIS LEAF TINY. The foot, which shows it, is eager, so anything added to this file is
  * paid for by every route on first paint. Release-note PROSE goes in
  * `releases.ts`, which is lazy (its only importer is `SourcesPage`).
  *
@@ -103,7 +103,7 @@ export const SITE_PR = 286;
  *  bumps this constant to `1`, and retires `SITE_PR`. */
 export const SITE_REL = 0;
 
-/** The rendered version label (`NavTop.tsx`, linking to
+/** The rendered version label (`Footer.tsx`, linking to
  *  `/about/sources#release-notes`, and `ColdBootConsole.tsx`).
  *
  *  DERIVED, never typed twice: the label and the number cannot disagree,

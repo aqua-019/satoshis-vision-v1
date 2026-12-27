@@ -194,7 +194,7 @@ const ROUTES = Object.keys(BUDGETS);
 
 
 /** Interactions per route. Must NOT navigate — a navigation resets every
- *  observer. A missing selector is R.skip with the selector named, never a
+ *  observer. A missing selector fails with the selector named, and is never a
  *  silently recorded zero. */
 const INTERACTIONS = {
   /* SELF-PAIRING IS NOT THE RULE — "stays clickable while active" is.
@@ -211,10 +211,11 @@ const INTERACTIONS = {
    * way with the drawer's Open/Close buttons — two DIFFERENT elements.
    *
    * v6.1.6 deleted that drawer, so `button[aria-label="Open menu"]` matched
-   * nothing and this probe SKIPPED. Repointing it at the ⌘K trigger while
-   * KEEPING the pair shape then failed differently: V6Modal mounts
-   * `.v6-modal-veil` across the viewport, so the second click on `.nav-kbd`
-   * lost its actionability check and skipped again.
+   * nothing and this probe SKIPPED. Repointing it at the button that opens the
+   * dialog of ⌘K while KEEPING the pair shape then failed differently: V6Modal
+   * mounts `.v6-modal-veil` across the viewport, so the second click on that
+   * button lost its actionability check and skipped again. A selector that
+   * matches nothing has been a failure since XMRIRISH-20261226-55.
    *
    * So: a self-paired selector is valid only for a toggle that stays clickable
    * while active, and breaks for anything that mounts an overlay. The map
@@ -225,19 +226,17 @@ const INTERACTIONS = {
    * fires only on a click landing directly on the veil, and Playwright clicks
    * an element's CENTRE, where `.v6-modal` sits. The click would pass
    * actionability and simply not close anything: a SILENT failure leaving the
-   * palette open for whatever ran next, which is worse than the loud skip.
-   * There is no close button; the footer says "Esc", and Escape reaches
-   * V6Modal's own document listener by design.
+   * map open for whatever ran next, which is worse than the loud skip.
    *
    * ONE selector, therefore — the runner iterates whatever length it is given
    * and '/live/markets' is already a one-element list. The open is also the
-   * interaction worth measuring: the first ⌘K triggers the lazy chunk fetch
-   * plus first render, comfortably the heaviest interaction on this route,
+   * interaction worth measuring: the first press fetches the map's chunk and
+   * renders its thirty pages, comfortably the heaviest interaction on this route,
    * while closing a modal is cheap and measuring it adds nothing.
    *
    * MEANING CHANGE, stated rather than slipped in: `/`'s interaction number is
    * now ONE interaction, not two. It is not comparable to a pre-v6.1.6 figure. */
-  [RT.HOME]: ['.nav-kbd'],
+  [RT.HOME]: ['button.n-all'],
   [RT.LIVE_MEMPOOL]: ['.mm-find input', '.mm-find button[type="submit"]'],
   [RT.LIVE_MARKETS]: ['.p-markets .seg button[aria-pressed]'],
   [RT.FUTURE]: ['.u-ctl > button'], // the model's Pause
@@ -246,8 +245,8 @@ const INTERACTIONS = {
 const R = makeReporter('verify-vitals');
 
 /* ── KEY-LEVEL GUARDS, because `ROUTES = Object.keys(BUDGETS)` cannot fail ──
- * This gate already defends the SELECTOR level — "a missing selector is
- * R.skip with the selector named, never a silently recorded zero" — and left
+ * This gate already defends the SELECTOR level — a missing selector fails
+ * with the selector named, never a silently recorded zero — and left
  * the KEY level undefended. Two ways that bit:
  *
  *  1. `} else if (INTERACTIONS[route])` further down has no trailing else.
@@ -679,7 +678,7 @@ for (const route of ROUTES) {
    * routes declined, so THREE interaction assertions were silently never made. */
   const missing = runs.find((r) => r.missing);
   if (missing) {
-    R.skip(`${route} · interaction`, `selector not found or not clickable: ${missing.missing}`);
+    R.ok(false, `${route} · the scripted interaction was made`, `selector not found or not clickable: ${missing.missing}`);
   } else if (INTERACTIONS[route]) {
     // A 0 ms worst-interaction derived from zero samples is exactly the vacuous
     // green makeReporter exists to prevent.

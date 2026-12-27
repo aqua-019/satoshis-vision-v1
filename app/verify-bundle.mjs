@@ -259,7 +259,7 @@ const BUDGETS = {
   // checks its slack. The evidence for 96,000 is the ~10% rule applied to a
   // measurement, plus the irreducibility check above. That is all it needs.
   eagerJsGz: 96_000,
-  // One render-blocking stylesheet. All five sheets are imported from
+  // One render-blocking stylesheet. All sheets of the site are imported from
   // main.tsx:26-30 (254,399 bytes of SOURCE) and Vite minifies them to one
   // file: measured 85,218 raw / 17,168 gzip. Budgeted because it blocks the
   // first paint and nothing has ever measured it.
@@ -2339,8 +2339,22 @@ const UPD_JS = new Set(updJsOk ? [updJsFile, ...cutFrom(updJsFile)] : []);
 const UPD_FACTS = new Set(updFactsOk ? [updFactsFile] : []);
 const UPD_CSS = new Set(updCssOk ? updCssFiles : []);
 
+/* ── XMRIRISH-20261226-55 · AND THE STYLESHEET OF THE MAP BEHIND "ALL PAGES" ──
+ * What comes with the first press on its button may weigh 9,000 bytes gzip, without its pictures:
+ * the map's script and stylesheet, and the dialog it stands in. No page loads any of it by itself,
+ * and on that condition the stylesheet is taken out of the site's row. */
+const MAP_FACADE = 'src/nav/AllPages.tsx';
+const MAP_GZ = 9_000;
+const mapChunks = graph.chunks.filter((c) => c.facadeModuleId?.replace(/\\/g, '/').endsWith(MAP_FACADE));
+const mapFile = mapChunks.length === 1 && mapChunks[0].isDynamicEntry ? mapChunks[0].fileName : null;
+const mapFiles = mapFile === null ? [] : [...staticClosure(mapFile)].filter((f) => !EAGER.has(f))
+  .concat(cssFiles.filter((f) => /^assets\/AllPages-[A-Za-z0-9_-]+\.css$/.test(f)));
+const mapOk = mapFiles.some((f) => f.endsWith('.css')) && !EAGER.has(mapFile) && pathsWith(mapFile).length === 0
+  && documentsWith(mapFiles.filter((f) => f === mapFile || f.endsWith('.css'))).length === 0;
+const MAP_CSS = new Set(mapOk ? mapFiles.filter((f) => f.endsWith('.css')) : []);
+
 const siteJs = minus(jsFiles, MM_JS, UPD_JS, UPD_FACTS, V7_JS);
-const siteCss = minus(cssFiles, MM_CSS, UPD_CSS, V7_CSS);
+const siteCss = minus(cssFiles, MM_CSS, UPD_CSS, MAP_CSS, V7_CSS);
 
 BUDGETS.eagerJsGz += room('gz', EAGER);
 BUDGETS.eagerJsRaw += room('raw', EAGER);
@@ -2377,6 +2391,7 @@ const mmCssGz = sum([...MM_CSS], 'gz') + INFLATE;
 const updJsRaw = sum([...UPD_JS], 'raw') + INFLATE;
 const updFactsRaw = sum([...UPD_FACTS], 'raw') + INFLATE;
 const updCssGz = sum([...UPD_CSS], 'gz') + INFLATE;
+const mapGz = sum(mapFiles, 'gz') + INFLATE;
 /* `+ INFLATE` on all of these readings, deliberately. Each is an independent
  * measurement, so the hook must be able to redden each one on its own — a new
  * budget the break-test hook cannot reach is a budget nobody can prove goes
@@ -2396,6 +2411,8 @@ R.info(`  the Updates page, carved out as well: ${[...UPD_JS, ...UPD_FACTS, ...U
 R.info(`updJsRaw       ${kb(updJsRaw)}    ${kb(UPD_BUDGET.jsRaw)}   ${pct(updJsRaw, UPD_BUDGET.jsRaw)}`);
 R.info(`updFactsRaw    ${kb(updFactsRaw)}    ${kb(UPD_BUDGET.factsRaw)}   ${pct(updFactsRaw, UPD_BUDGET.factsRaw)}`);
 R.info(`updCssGz       ${kb(updCssGz)}    ${kb(UPD_BUDGET.cssGz)}   ${pct(updCssGz, UPD_BUDGET.cssGz)}`);
+R.info(`  the map behind "All pages": ${mapFiles.join(', ') || 'none'}`);
+R.info(`mapGz          ${kb(mapGz)}    ${kb(MAP_GZ)}   ${pct(mapGz, MAP_GZ)}`);
 // 254,399 = `wc -c` over the five sheets main.tsx:26-30 imports. The old
 // literal here said 203,896 and was ~50 kB stale — the worst placement such a
 // figure can have, since this line PRINTS two measured numbers beside one
@@ -2536,6 +2553,11 @@ R.ok(engineFiles.size === 1 && engineJs.some(draws) && engineGz <= ENGINE_GZ, `t
   `it is ${ENGINE}, in one lazy chunk, and it has the heads of its shaders`);
 R.ok(early.length === 0, 'the engine is in no page\'s first load', `it is in that of ${early.join(', ')}`);
 R.ok(foldersRaw <= FOLDERS_RAW, `all folders together, with the engine, ${foldersRaw} B raw ≤ ${FOLDERS_RAW}`, 'the sum that holds V7\'s pages, whoever adds the next one');
+
+R.group('3e · XMRIRISH-20261226-55 · the map behind "All pages", which comes with the first press');
+R.ok(mapOk, `one lazy script and one stylesheet, and no page loads either by itself (${mapFiles.join(', ') || 'none'})`,
+  `scripts: ${mapChunks.map((c) => c.fileName).join(', ') || 'none'} · first loads with it: ${pathsWith(mapFile).join(', ') || 'none'}`);
+R.ok(mapOk && mapGz <= MAP_GZ, `with the dialog it stands in ${mapGz} B gzip ≤ ${MAP_GZ}, without its pictures`);
 
 const biggest = jsFiles.map((f) => [f, size.get(f).raw]).sort((a, b) => b[1] - a[1])[0];
 R.ok(biggest[1] + INFLATE <= BUDGETS.maxChunkRaw,

@@ -98,12 +98,16 @@ const stylesPath = "src/styles.css";
 // they match on the document root and read like they belong at top level, so
 // an unlayered rule there would outrank every layered rule in the app.
 const motionPath = "src/styles-motion.css";
+const navPath = "src/styles-nav.css";
+const mapPath = "src/nav/all-pages.css";
 
 const legSrc = read(legPath);
 const themeSrc = read(themePath);
 const ambSrc = read(ambPath);
 const stylesSrc = read(stylesPath);
 const motionSrc = read(motionPath);
+const navSrc = read(navPath);
+const mapSrc = read(mapPath);
 
 let failed = false;
 const checks = [];
@@ -389,7 +393,7 @@ for (const [label, src, path] of [
         // after the :root scope is a COMPONENT OVERRIDE and must live in
         // `components` — because layer order beats specificity, and `theme` is
         // declared BEFORE `components`. A component override left in `theme`
-        // loses to styles.css's base `.topbar`/`.panel`/`.mblock` rules however
+        // loses to styles.css's base `.panel`/`.mblock` rules however
         // specific it is, and does nothing at all. That regressed once during
         // the v6.1.2 layer retrofit and no other assertion in this repo noticed:
         // they all check selector SHAPE, none check which declaration won.
@@ -586,6 +590,8 @@ for (const [label, src, path] of [
     [themePath, themeSrc],
     [ambPath, ambSrc],
     [motionPath, motionSrc],
+    [navPath, navSrc],
+    [mapPath, mapSrc],
   ];
 
   const occurrences = [];

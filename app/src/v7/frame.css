@@ -22,7 +22,7 @@
 
 @layer frame {
 /* the whole width, a ground of its own, and nothing that moves behind it */
-.main--page { padding: 0; gap: 0; background: #050506; }
+.main--page { --in-x: 0px; --in-y: 0px; padding: 0; gap: 0; background: #050506; }
 body:has(.main--page)::before { animation: none; }
 
 .v7 {
@@ -115,12 +115,10 @@ body:has(.main--page)::before { animation: none; }
 @media (prefers-reduced-motion: reduce) {
   .v7 *, .v7 *::before, .v7 *::after { animation: none !important; transition: none !important; }
 }
-/* on a phone the header scrolls away with the page, and the bar at the foot stands at the page's end */
+/* on a phone the whole page scrolls, under the words of the header, and the site's foot keeps the room for the bar */
 @media (max-width: 768px) {
-  .v7 { --stage: max(620px, calc(100svh - var(--head, 91px))); }
-}
-@media (max-width: 720px) {
-  .main--page { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+  .v7 { --stage: max(620px, calc(100svh - var(--head, 54px))); }
+  .v7 .run > .stage { top: var(--head, 54px); }
 }
 @media (max-width: 900px) {
   .v7 .stage { height: auto; }

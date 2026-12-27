@@ -15,53 +15,8 @@
 // Run from app/: `npm run build && (node scripts/serve-dist.mjs &) && node verify-motion.mjs`
 
 import { readFileSync } from 'node:fs';
-import { launch, makeReporter, BASE, coldBootOffBrowser, assertColdBootBypassed } from './verify-lib.mjs';
+import { launch, makeReporter, goByNav, openMap, BASE, coldBootOffBrowser, assertColdBootBypassed } from './verify-lib.mjs';
 
-
-/** Click a real in-app link through the v6.1.6 nav.
- *
- *  The flat `nav.topnav` link row is gone: six <button class="navitem">
- *  section triggers, with the page links inside `#nav-dd-panel`, which only
- *  renders while a section is open. So a `nav.topnav a[href=...]` click now
- *  waits 30s and throws — this gate died there, uncaught, before §1's first
- *  assertion. Updating the HREF alone was not enough; the SELECTOR moved too.
- *
- *  Opens the owning section with focus + ArrowDown rather than clicking the
- *  trigger: a trigger click NAVIGATES (to cols[0].items[0].p), which would be a
- *  side effect in the middle of a navigation test.
- *
- *  `.nav-noscript` carries the same hrefs but ships display:none, so it is
- *  deliberately not a click target here. */
-async function clickNavLink(page, href) {
-  if (href === '/') { await page.click('a.brand'); return; }
-  const direct = page.locator(`nav.nav-main a.navitem[href="${href}"]`);
-  if ((await direct.count()) > 0) { await direct.first().click(); return; }
-  // `.on` is required with persistent NavTop (D0721): a closing `.dd` already
-  // carries `pointer-events: none` (styles.css:595) so it cannot swallow real
-  // clicks, but stays `visibility: visible` during its 140 ms opacity fade-out,
-  // which would otherwise satisfy Playwright's bare `state: 'visible'`.
-  const sel = `#nav-dd-panel.on a[href="${href}"]`;
-  // Visibility, NOT count(). The panel keeps rendering the LAST opened
-  // section's content while it fades out (NavTop keeps `renderedKey` after
-  // close, so the closing transition doesn't play over an empty box), so the
-  // link is in the DOM for the wrong section too. A count() check breaks on
-  // the first trigger and then clicks a hidden node for 30s.
-  const visible = async () =>
-    page.locator(sel).first().waitFor({ state: 'visible', timeout: 800 }).then(() => true, () => false);
-
-  if (!(await visible())) {
-    const items = page.locator('button.navitem');
-    const n = await items.count();
-    if (n === 0) throw new Error('clickNavLink: no button.navitem — nav markup changed again');
-    for (let i = 0; i < n; i++) {
-      await items.nth(i).focus();
-      await page.keyboard.press('ArrowDown');
-      if (await visible()) break;
-      await page.keyboard.press('Escape');
-    }
-  }
-  await page.locator(sel).first().click();
-}
 
 /**
  * The app's OWN definition of "this DOM is still showing a Suspense fallback",
@@ -97,7 +52,7 @@ const SUSPENDED_RE = (() => {
 const R = makeReporter('verify-motion');
 const { browser, engine } = await launch();
 // v6.1.8: this gate navigates to `/` three times and also reaches it by
-// clicking a.brand. See verify-lib.mjs's COLD BOOT block.
+// pressing the mark. See verify-lib.mjs's COLD BOOT block.
 await coldBootOffBrowser(browser);
 console.log('engine:', engine);
 
@@ -158,8 +113,14 @@ async function newProbePage(browser, { width, height }, { theme = 'classic', red
         return ret;
       };
       const transition = real(wrapped);
-      window.__vt.last = transition;
       rec.transition = transition;
+      // what moves is written down when it begins: whoever asks from outside may come when it is over
+      transition.ready.then(() => {
+        rec.anims = document.getAnimations().map((a) => ({
+          name: a.animationName || null,
+          pseudo: typeof a.effect?.pseudoElement === 'string' ? a.effect.pseudoElement : null,
+        }));
+      }, () => { rec.anims = 'the transition was skipped'; });
       return transition;
     };
   }, { remove: removeApi, suspendedSource: SUSPENDED_RE.source, suspendedFlags: SUSPENDED_RE.flags });
@@ -179,20 +140,20 @@ const callCount = (page) => page.evaluate(() => window.__vt.calls.length);
   await page.waitForSelector('main.main');
 
   await resetCalls(page);
-  await clickNavLink(page, '/live/mempool');
+  await goByNav(page, '/live/mempool');
   await page.waitForSelector('[data-mm-root]', { timeout: 15000 });
   const firstVisitCalls = await callCount(page);
   R.ok(firstVisitCalls === 0, `1 · first visit to /live/mempool calls startViewTransition 0 times (got ${firstVisitCalls})`,
     'a transition on an unresolved chunk would morph into the Suspense fallback');
 
   await resetCalls(page);
-  await clickNavLink(page, '/');
+  await goByNav(page, '/');
   await page.waitForFunction(() => location.pathname === '/');
   await page.waitForSelector('main.main');
   const homeCalls = await callCount(page);
 
   await resetCalls(page);
-  await clickNavLink(page, '/live/mempool');
+  await goByNav(page, '/live/mempool');
   await page.waitForSelector('[data-mm-root]', { timeout: 15000 });
   const secondVisitCalls = await callCount(page);
   R.ok(secondVisitCalls === 1, `1 · second visit to /live/mempool calls startViewTransition exactly once (got ${secondVisitCalls})`);
@@ -214,28 +175,20 @@ const callCount = (page) => page.evaluate(() => window.__vt.calls.length);
     await page.goto(BASE + '/', { waitUntil: 'domcontentloaded' });
   await assertColdBootBypassed(page, R, '/');
     await page.waitForSelector('main.main');
-    await clickNavLink(page, '/live/mempool'); // resolve the chunk (no transition expected)
+    await goByNav(page, '/live/mempool'); // resolve the chunk (no transition expected)
     await page.waitForSelector('[data-mm-root]', { timeout: 15000 });
-    await clickNavLink(page, '/');
+    await goByNav(page, '/');
     await page.waitForFunction(() => location.pathname === '/');
     await page.waitForSelector('main.main');
 
     await resetCalls(page);
-    await clickNavLink(page, '/live/mempool'); // second visit — transitions
+    await goByNav(page, '/live/mempool'); // second visit — transitions
     await page.waitForSelector('[data-mm-root]', { timeout: 15000 });
 
-    const anims = await page.evaluate(async () => {
-      const t = window.__vt.last;
-      if (!t) return null;
-      await t.ready;
-      return document.getAnimations().map((a) => ({
-        name: a.animationName || null,
-        pseudo: (a.effect && typeof a.effect.pseudoElement === 'string') ? a.effect.pseudoElement : null,
-      }));
-    });
+    const anims = await page.waitForFunction(() => window.__vt.calls.at(-1)?.anims, undefined, { timeout: 5000 }).then((h) => h.jsonValue(), () => null);
 
-    R.ok(Array.isArray(anims), `3 · [${reducedMotion}] document.getAnimations() readable after transition.ready`);
-    const vtAnims = (anims || []).filter((a) => a.pseudo && a.pseudo.startsWith('::view-transition-'));
+    R.ok(Array.isArray(anims), `3 · [${reducedMotion}] document.getAnimations() readable at transition.ready`, String(anims));
+    const vtAnims = (Array.isArray(anims) ? anims : []).filter((a) => a.pseudo && a.pseudo.startsWith('::view-transition-'));
     const slideAnims = vtAnims.filter((a) => a.name && a.name.startsWith('vt-slide'));
     R.info(`[${reducedMotion}] ${vtAnims.length} ::view-transition-* animation(s), ${slideAnims.length} named vt-slide-*`);
 
@@ -261,12 +214,11 @@ const callCount = (page) => page.evaluate(() => window.__vt.calls.length);
   R.ok(before === 'classic', `4 · starts on classic (got ${before})`);
 
   await resetCalls(page);
-  const trigger = await page.$('[data-testid="design-panel-trigger"]');
-  if (!trigger) {
-    R.ok(false, '4 · the ⌘ DESIGN trigger is reachable');
+  const map = await openMap(page).catch(() => null);
+  if (!map) {
+    R.ok(false, '4 · the map with the site\'s colours opens');
   } else {
-    await trigger.click();
-    await page.getByTestId('theme-toggle').getByText(/indigo/i).click({ timeout: 5000 });
+    await map.getByText('Indigo', { exact: true }).click({ timeout: 5000 });
     // Same settle idiom verify-contrast.mjs uses for a theme flip.
     await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 
@@ -295,7 +247,7 @@ const callCount = (page) => page.evaluate(() => window.__vt.calls.length);
   const hasApi = await page.evaluate(() => typeof document.startViewTransition === 'function');
   R.ok(hasApi === false, '6 · startViewTransition is genuinely absent in this context');
 
-  await clickNavLink(page, '/live/mempool');
+  await goByNav(page, '/live/mempool');
   await page.waitForSelector('[data-mm-root]', { timeout: 15000 });
   const url = new URL(page.url());
   R.ok(url.pathname === '/live/mempool', `6 · navigation still lands on the right route (got ${url.pathname})`);

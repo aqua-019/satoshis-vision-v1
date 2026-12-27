@@ -162,9 +162,8 @@ function publishGovernor(): void {
  *      `data-gov` raises and only an off switch answers.
  *
  *  Deliberately one-directional: it can only DISABLE shedding. There is no
- *  `?gov=0.5` — a forced-low dial would be a fourth way to make the app look
- *  broken on purpose, and the two we have (`?tier=`, the Ambient knob) are
- *  enough. */
+ *  `?gov=0.5` — a forced-low dial would be one more way to make the app look
+ *  broken on purpose, and the one we have (`?tier=`) is enough. */
 const govDisabled =
   typeof window !== "undefined" &&
   new URLSearchParams(window.location.search).get("gov") === "off";

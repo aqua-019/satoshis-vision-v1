@@ -11,7 +11,7 @@
  * The obvious home would be `data/xmrirish-feed.ts` with a fifth `FeedKey`.
  * It is the wrong home, measured rather than assumed: `xmrirish-feed.ts` is
  * EAGER — `App.tsx` imports `data/DataContext`, which imports it, and the
- * topbar's live chrome (`NavTop`, `Footer`, `NetRail`) consumes it too. The
+ * site's live chrome (`ChromeStatus`, `Footer`, `NetRail`) consumes it too. The
  * built entry chunk carries all three of the feed's endpoint literals. A new
  * FeedKey would additionally touch eager `feed-status.ts` (STALE_AFTER,
  * BOOT_OBS, deriveAll). This route is lazy and this series is read on exactly

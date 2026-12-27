@@ -40,15 +40,15 @@
  * have read that it was on its way. The hook gates **the indicator only** —
  * what the panel holds already stays on screen throughout.
  *
- * NOT ADOPTED, on purpose — the CONNECTING pills at `src/layout/NavTop.tsx:86`,
- * `src/layout/Footer.tsx:15`, `src/pages/NetworkPage.tsx:152` and
+ * NOT ADOPTED, on purpose — the word CONNECTING in `src/layout/Footer.tsx`,
+ * `src/pages/NetworkPage.tsx:152` and
  * `src/pages/HomePage.tsx:54`. They share one feed, so on a warm localStorage
  * cache they flash together — visually the most tempting target on the site.
  * But CONNECTING is a **first-load** state, not a per-operation one: a surface
  * showing it for two seconds during a cold node cascade is being honest, and
  * this hook exists for the warm path. Suppressing it would make a genuinely
  * slow boot look like a fast one. Left alone.
- *   src/layout/NavTop.tsx:86 · src/layout/Footer.tsx:15 ·
+ *   src/layout/Footer.tsx ·
  *   src/pages/NetworkPage.tsx:152 · src/pages/HomePage.tsx:54 — the CONNECTING
  *     pills. These share one feed, so they flash TOGETHER on a warm
  *     localStorage cache (data/feedcache), which is the most visible instance

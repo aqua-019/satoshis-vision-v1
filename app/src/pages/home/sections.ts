@@ -33,16 +33,15 @@
  */
 
 import { IA } from "@/nav/ia";
+import { PROTOCOL_FUTURE_META, PROTOCOL_METAPHORS_META, PROTOCOL_PRIMITIVES_META } from "@/views/protocol-meta";
 import { R } from "../../../scripts/routes.mjs";
 
 const ALL_IA_COLS = IA.flatMap((s) => s.cols);
 
-/** Every Learn col whose header starts "Simulators" is a simulator group. */
-const LEARN_SIMULATORS = ALL_IA_COLS
-  .filter((c) => c.h.startsWith("Simulators"))
-  .reduce((n, c) => n + c.items.length, 0);
+/** A simulator is no page of `IA`'s list, so they are counted where they are registered. */
+const LEARN_SIMULATORS = [PROTOCOL_PRIMITIVES_META, PROTOCOL_FUTURE_META, PROTOCOL_METAPHORS_META].flat().length;
 
-/** One Monero chapter leaf per tab in the Chapters column (excluding Market thesis). */
+/** One Monero chapter leaf per tab in the Chapters column (excluding Market). */
 const MONERO_CHAPTERS = (ALL_IA_COLS.find((c) => c.h === "Chapters")?.items ?? [])
   .filter((i) => i.p === R.MONERO || i.p.startsWith(`${R.MONERO}/`))
   .length;

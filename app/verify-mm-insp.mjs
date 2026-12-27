@@ -6,7 +6,7 @@
    Sections:
      §1  what opens it — everything that does, by mouse, by touch and by keyboard, at four widths
      §2  it stays put — what comes in moves neither its scroll position nor the focus
-     §3  the frame — a column, a panel over the edge, a sheet above the tab bar; what it may hide, and what may not hide it
+     §3  the frame — a column, a panel over the edge, a sheet above the bar with the words; what it may hide, and what may not hide it
      §4  who mined it — a mark and words for each kind of evidence; a claim never looks like a proof
      §5  a proof to check — one read, once it is opened, and no key that is not public
      §6  a mined block — what nobody recorded is an em-dash; it is read once
@@ -254,8 +254,8 @@ section('§3 · the frame — a column from 1,700 px, a panel from 700, a sheet 
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
       const box = (s) => { const r = document.querySelector(s)?.getBoundingClientRect(); return r?.width ? { l: Math.round(r.left), t: Math.round(r.top), r: Math.round(r.right), b: Math.round(r.bottom), w: Math.round(r.width), h: r.height } : null; };
       const mm = document.querySelector('.mm'), body = document.querySelector('[data-mm-body]');
-      return { insp: box('[data-mm-insp]'), mm: box('.mm'), main: box('.mm-main'), bar: box('.tabbar'), x: box('[data-mm-close]'), kind: document.querySelector('[data-mm-insp]')?.dataset.mmInsp ?? null,
-        side: Math.max(document.documentElement.scrollWidth - innerWidth, mm.scrollWidth - mm.clientWidth, body ? body.scrollWidth - body.clientWidth : 0) };
+      return { insp: box('[data-mm-insp]'), mm: box('.mm'), main: box('.mm-main'), head: window.__clear()[0], bar: box('.n-bar'), x: box('[data-mm-close]'), kind: document.querySelector('[data-mm-insp]')?.dataset.mmInsp ?? null,
+        side: Math.max(document.documentElement.scrollWidth - innerWidth, getComputedStyle(mm).overflowX === 'visible' ? 0 : mm.scrollWidth - mm.clientWidth, body ? body.scrollWidth - body.clientWidth : 0) };
     });
   };
   const bad = [];
@@ -267,24 +267,37 @@ section('§3 · the frame — a column from 1,700 px, a panel from 700, a sheet 
     for (let i = 0; i < 30 && !(fits(f) && f.side <= 0); i++) { await page.waitForTimeout(50); f = await frame(width); }
     if (!fits(f) || f.side > 0) bad.push(`${width} ${name}: ${JSON.stringify(f)}`);
   };
-  for (const width of [1700, 1760, 2560]) await is(width, 'at rest', (f) => f.kind === 'rest' && f.insp.w === 480 && f.insp.r === f.mm.r && near(f.insp.t, f.mm.t) && near(f.insp.b, f.mm.b) && f.main.r <= f.insp.l && !f.x);
+  for (const width of [1700, 1760, 2560]) await is(width, 'at rest', (f) => f.kind === 'rest' && f.insp.w === 480 && f.insp.r === f.mm.r && near(f.insp.t, f.head) && near(f.insp.b, f.mm.b) && f.main.r <= f.insp.l && !f.x);
   const rest = await text(page, '[data-mm-insp] [data-mm-heading]');
   for (const width of [1699, 1000, 390]) await is(width, 'closed', (f) => f.kind === null);
   await frame(1760);
   await press(page, slab(H - 1));
   for (const width of [2560, 1760, 1700]) await is(width, 'open', (f) => f.kind === 'block' && f.insp.w === 480 && f.main.r <= f.insp.l && f.x.w >= 24 && f.x.h >= 24);
-  for (const width of [1699, 1440, 1000, 769]) await is(width, 'open', (f) => f.insp.w === 460 && f.insp.r === f.mm.r && near(f.insp.t, f.mm.t) && near(f.insp.b, f.mm.b) && f.main.r === f.mm.r && f.x.h >= 24);
-  for (const width of [768, 700]) await is(width, 'open', (f) => f.insp.w === 460 && f.insp.r === f.mm.r && near(f.insp.t, Math.max(0, f.mm.t)) && near(f.insp.b, f.bar ? f.bar.t : height));
+  for (const width of [1699, 1440, 1000, 769]) await is(width, 'open', (f) => f.insp.w === 460 && f.insp.r === f.mm.r && near(f.insp.t, f.head) && near(f.insp.b, f.mm.b) && f.insp.b <= (f.bar ? f.bar.t : height) && f.main.r === f.mm.r && f.x.h >= 24);
+  for (const width of [768, 700]) await is(width, 'open', (f) => f.insp.w === 460 && f.insp.r === f.mm.r && near(f.insp.t, Math.max(f.head, f.mm.t)) && near(f.insp.b, f.bar.t));
   for (const width of [699, 390, 320]) await is(width, 'open', (f) => f.insp.l === 0 && f.insp.r === width && near(f.insp.b, f.bar.t) && f.insp.h <= height * 0.76 + 0.5 && f.x.w >= 44 && f.x.h >= 44);
-  R.ok(bad.length === 0, `window ${height} px high: 480 px beside the page's cells from 1,700 px, at rest and open; 460 px over its right edge from 700, as high as the page shows; below that as wide as the window, at most 76 % of its height, above the tab bar, with a × of 44 px. Nothing scrolls sideways`, bad.slice(0, 3).join(' | '));
+  R.ok(bad.length === 0, `window ${height} px high: 480 px beside the page's cells from 1,700 px, at rest and open; 460 px over its right edge from 700, under the header, as high as the page shows and never over the bar with the words; below that as wide as the window, at most 76 % of its height, above that bar, with a × of 44 px. Nothing scrolls sideways`, bad.slice(0, 3).join(' | '));
   await frame(1760);
   await escape(page);
   same([rest, await told(page, '[data-mm-insp="rest"] [data-mm-heading]', NEXT)], [NEXT, NEXT], `window ${height} px high: the column shows the next block at rest, and again after closing something`);
   // on a phone the window scrolls under it, and it stays where it is
   await frame(390);
   await press(page, slab(H - 1));
-  const spots = await page.evaluate(async () => { const out = []; for (const y of [0, 300, 900, 1e6]) { scrollTo(0, y); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); const r = document.querySelector('[data-mm-insp]').getBoundingClientRect(); out.push(`${Math.round(r.top)} ${Math.round(r.bottom)}`); } return new Set(out).size; });
-  R.ok(spots === 1, `window ${height} px high: the sheet stays where it is while the page is scrolled under it`, String(spots));
+  const spots = await page.evaluate(async () => {
+    const sheet = document.querySelector('[data-mm-insp]'), at = new Set(), up = new Set();
+    for (const y of [0, 300, 600, 900, 1e6]) {
+      const was = scrollY;
+      scrollTo(0, y);
+      // on a busy machine the browser tells of it frames later, and of several steps in one: the header knows it when this does
+      if (scrollY !== was) await new Promise((r) => document.addEventListener('scroll', (e) => { if (e.target === document) r(); }, { capture: true }));
+      up.add(document.documentElement.hasAttribute('data-up'));
+      await Promise.all(sheet.getAnimations().map((x) => x.finished));
+      const r = sheet.getBoundingClientRect();
+      at.add(`${Math.round(r.top)} to ${Math.round(r.bottom)}`);
+    }
+    return { at: [...at], up: up.size };
+  });
+  R.ok(spots.at.length === 1 && spots.up === 2, `window ${height} px high: the sheet stays where it is while the page is scrolled under it, with the row of the header there and rolled up`, JSON.stringify(spots));
   await ctx.close();
 }));
 section(null, ...[[1760, 900], [1440, 900], [390, 844], [360, 740], [320, 640]].map(([width, height]) => async () => {
@@ -1274,6 +1287,8 @@ section(null,
     const w = world({ tip: H, mined: { [H + 1]: [id(201)] }, known: { [`block/${H + 1}/weights`]: weightsOf(H + 1, [[20_000, 30_000]]) } });
     const { ctx, page } = await open(w);
     await ready(page); await cellReady(page); await settled(page);
+    // a list that came before the first block did would take that one for a new one
+    await answers(page, w, 1);
     await press(page, `${row(201)} [data-mm-act]`);
     await press(page, row(201));
     await shows(page, 'Pending tracked 1');
@@ -1579,17 +1594,17 @@ const naming = async (page, log, ...ids) => {
   const all = [...await page.evaluate(() => [JSON.stringify(history.state), document.title, window.name, document.cookie, JSON.stringify({ ...localStorage }), JSON.stringify({ ...sessionStorage })]), ...(await steps(page)).map(String), ...log.console.map((c) => c.text), ...log.reqs];
   return all.filter((s) => ids.some((x) => s.toLowerCase().includes(x.slice(0, 16)))).map((s) => s.replace(ORIGIN, ''));
 };
-/** The first row that `⌘K` has for these words, which is then taken with the Enter key. The site listens for its keys once its clock goes. As long as the dialog of the time before fades out it does not listen. The field is ready when it has the focus and is empty: as it opens it still holds the old words. */
+/** What the map behind `⌘K` puts first in the line under its field for these words, which is then opened with the Enter key. The site listens for its keys once its clock goes, but not as long as the dialog of the time before fades out. */
 const cmdk = async (page, words) => {
-  await page.waitForFunction(() => /UTC \d/.test(document.querySelector('.footer-tele').textContent) && !document.querySelector('[role="dialog"]'));
+  await page.waitForFunction(() => /UTC \d/.test(document.querySelector('.n-foot')?.textContent) && !document.querySelector('[role="dialog"]'));
   await page.keyboard.press('Control+k');
-  await page.waitForFunction(() => document.activeElement.matches('[role="dialog"] input') && document.activeElement.value === '');
-  await page.locator('[role="dialog"] input').fill(words);
-  const row = await page.waitForFunction(() => { const e = document.querySelector('.cmdk-row.is-sel'); return /^Inspect/.test(e?.querySelector('.cmdk-lb').textContent) && [e.localName, ...e.getAttributeNames().filter((k) => k !== 'class').map((k) => `${k}=${e.getAttribute(k)}`), e.querySelector('.cmdk-lb').textContent]; }, null, { timeout: 8000 }).then((r) => r.jsonValue(), () => null);
+  await page.waitForFunction(() => document.activeElement.matches('.ap-ask input'));
+  await page.locator('.ap-ask input').fill(words);
+  const row = await page.waitForFunction(() => { const e = document.querySelector('[role="dialog"] .ap-more .is-first'); return e && [e.localName, ...e.getAttributeNames().filter((k) => k !== 'class').map((k) => `${k}=${e.getAttribute(k)}`), e.textContent]; }, null, { timeout: 8000 }).then((r) => r.jsonValue(), () => null);
   await page.keyboard.press('Enter');
   return row;
 };
-const BLOCK_ROW = (h) => ['a', 'data-cmdk-kind=leaf', `data-cmdk-path=${AT}?block=${h}`, `href=${AT}?block=${h}`, `Inspect block #${fI(h)}`], ID_ROW = (x) => ['button', 'data-cmdk-kind=leaf', `data-cmdk-path=${AT}`, 'type=button', `Inspect transaction or block ${x.slice(0, 10)}…${x.slice(-6)}`];
+const BLOCK_ROW = (h) => ['a', `href=${AT}?block=${h}`, `Block ${fI(h)} opens in the Mempool`], ID_ROW = (x) => ['button', 'type=button', `Payment or block ${x.slice(0, 8)}… opens in the Mempool, and stays out of the address`];
 /** Where the reader is in the history, and the addresses in it. */
 const walked = (page) => page.evaluate((n) => [navigation.currentEntry.index, ...navigation.entries().map((e) => e.url.slice(n))], ORIGIN.length);
 const LOOKUP = /^\/api\/xmr\/(tx|decoys)\/[0-9a-f]{64}$/;

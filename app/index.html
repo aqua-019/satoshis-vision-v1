@@ -34,14 +34,17 @@
          unicode-range and `font-display: swap` (see src/styles.css's @font-face
          block), but a swap-ed font is still discovered late: the browser has to
          parse the CSS bundle, match a rule, and only then fetch. Preloading the
-         two faces that every page paints immediately — Geist 400 for body copy,
-         JetBrains Mono 400 for the ticker and every numeral — removes that
-         round-trip from LCP. Newsreader is display-only (headings below the
-         fold on most routes) and is deliberately NOT preloaded; preloading
-         everything is the same as preloading nothing.
+         faces that every page paints immediately — Geist 400 for body copy,
+         Geist 500 for the names in the header, JetBrains Mono 400 for every
+         numeral — removes that round-trip from LCP, and the header's words do
+         not stand in another face first and then move. Newsreader is
+         display-only (headings below the fold on most routes) and is
+         deliberately NOT preloaded; preloading everything is the same as
+         preloading nothing.
          `crossorigin` is required even same-origin: fonts are fetched in CORS
          mode, and without it the preload is discarded and re-fetched. -->
     <link rel="preload" href="/fonts/geist-400.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/geist-500.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/fonts/jetbrains-mono-400.woff2" as="font" type="font/woff2" crossorigin />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="referrer" content="no-referrer" />
@@ -251,18 +254,17 @@
          genuinely missing without JS — the live figures, which render as "—"
          because the app never invents a number it did not receive. -->
     <noscript>
-      <!-- Scripting off: reveal the full route list. It ships display:none so
-           a scripted visitor never pays a layout shift for it; this is the
-           only path that shows it without waiting for the boot watchdog. -->
-      <style>.nav-noscript { display: flex !important; }</style>
+      <!-- Scripting off: the button that opens the map of all pages makes way
+           for a link to the list of them in the foot. Both stand in the page
+           in a <noscript> of their own (layout/NavTop.tsx, layout/Footer.tsx). -->
+      <style>button.n-all { display: none; }</style>
       <!-- p3·16 · Scripting off: open every collapsed disclosure panel.
            design/Disclosure.tsx renders its panel ALWAYS and hides it with
            the `hidden` attribute, so the text is in the prerendered document
            either way — but with no JS there is nothing to click, and a
            permanently-shut panel would make the hub's per-app detail
            unreachable for exactly the Tor-at-Safest reader prerendering
-           exists to serve. Same mechanism, same block, same reasoning as the
-           route list above; the class is applied by the component, so this
+           exists to serve. The class is applied by the component, so this
            rule needs no per-page maintenance. -->
       <style>.nojs-reveal[hidden] { display: block !important; }</style>
       <style>
@@ -329,29 +331,8 @@
           blocker, a strict privacy setting, or a dropped connection stopped it — the site itself is
           read-only and non-custodial, so nothing was at risk. Reloading often resolves it; allowing
           scripts for this one origin will too. Every page below is a plain link and still works.</div>
-        <!-- Plain HTML cannot import — kept hand-in-sync with the 19 real
-             route paths declared once in scripts/routes.mjs's `R`. Order
-             matches nav/ia.ts's IA sections: Live → Monero → Learn → Future
-             → Operate → About. -->
-        <ul class="shell__nav">
-          <li><a class="shell__a" href="/">Home</a></li>
-          <li><a class="shell__a" href="/live/mempool">Mempool</a></li>
-          <li><a class="shell__a" href="/live/markets">Markets</a></li>
-          <li><a class="shell__a" href="/live/markets/thesis">Market thesis</a></li>
-          <li><a class="shell__a" href="/live/network">Network</a></li>
-          <li><a class="shell__a" href="/monero">Monero</a></li>
-          <li><a class="shell__a" href="/learn">Learn</a></li>
-          <li><a class="shell__a" href="/learn/sim">Simulators</a></li>
-          <li><a class="shell__a" href="/future">Future</a></li>
-          <li><a class="shell__a" href="/future/protocol">Protocols</a></li>
-          <li><a class="shell__a" href="/operate/node">Run a node</a></li>
-          <li><a class="shell__a" href="/operate/mine">Mine Monero</a></li>
-          <li><a class="shell__a" href="/operate/superstress">Superstress hub</a></li>
-          <li><a class="shell__a" href="/operate/peers">Peers</a></li>
-          <li><a class="shell__a" href="/about/sources">Sources</a></li>
-          <li><a class="shell__a" href="/about/site">Mission &amp; ethos</a></li>
-          <li><a class="shell__a" href="/about/terms">Terms of service</a></li>
-        </ul>
+        <!-- The build writes the links: vite.config.ts takes them from nav/ia.ts. -->
+        <ul class="shell__nav"><!-- pages --></ul>
         <a class="shell__a" href="https://getmonero.org" rel="noopener noreferrer">Learn about Monero → getmonero.org</a>
       </div></div>
     <div id="root"></div>
@@ -362,8 +343,8 @@
          site's primary audience gets zero benefit from this block — the exact
          asymmetry design/viewTransition.ts already documents for View
          Transitions ("the fallback is the MAIN path"). src/nav/usePrefetch.ts
-         is that fallback: a JS same-origin fetch() triggered on D1542 hover
-         intent, reaching every engine this block cannot.
+         is that fallback: it fetches the script of a page ahead when its link
+         is pointed at, in every engine.
 
          ROUTE-AGNOSTIC BY CONSTRUCTION, and it has to be: scripts/prerender.mjs
          clones this exact built shell — byte for byte, this block included —
@@ -384,11 +365,9 @@
          Eagerness "conservative" — the more cautious of the two eagerness
          levels the brief allows, deliberately chosen over "moderate": it
          fires only on pointerdown/touchstart, i.e. the moment a click is
-         already underway, rather than on a bare ~200ms hover. That keeps this
-         native hint from doing the same job twice as usePrefetch.ts's D1542
-         hover-timer fetch() (which already covers the earlier, speculative
-         part of a hover on every engine) — this block only has to catch the
-         last few dozen milliseconds before a real navigation, on the one
+         already underway, rather than on a bare ~200ms hover. The hover is
+         usePrefetch.ts's part, on every engine — this block only has to catch
+         the last few dozen milliseconds before a real navigation, on the one
          engine that can act on it that fast.
 
          href_matches "/*" is same-origin by construction — URLPattern resolves

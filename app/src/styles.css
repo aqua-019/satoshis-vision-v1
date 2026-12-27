@@ -25,6 +25,9 @@
 @font-face { font-family:"Geist"; font-style:normal; font-weight:500; font-display:swap; src:url(/fonts/geist-500.woff2) format("woff2"); unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+2074,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
 @font-face { font-family:"Geist"; font-style:normal; font-weight:600; font-display:swap; src:url(/fonts/geist-600.woff2) format("woff2"); unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+2074,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
 @font-face { font-family:"Geist"; font-style:normal; font-weight:700; font-display:swap; src:url(/fonts/geist-700.woff2) format("woff2"); unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+2074,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
+/* The voice of the navigation (styles-nav.css). It has a name of its own so that no page that asks for this weight gets another
+   face, or another file, than before. */
+@font-face { font-family:"Newsreader Voice"; font-style:italic; font-weight:500; font-display:swap; src:url(/fonts/newsreader-italic-500.woff2) format("woff2"); unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+2074,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
 
 /* ─── v6.1.2 · role-token @property registrations ─────────────────────
    UNLAYERED — @property is not subject to @layer at all, so this block
@@ -474,178 +477,10 @@ header > div > h1.serif {
 .art-canvas { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
 .art-stage { position: relative; z-index: 2; height: 100%; display: flex; flex-direction: column; }
 
-/* ── top bar ─────────────────────────────────────────────────────── */
-
-/* D1207 container root. NOT `.topbar` itself: `@container` measures a
-   container's CONTENT box, and `.topbar`'s own 24px/16px horizontal padding
-   would then shrink every threshold below by that much (900/780/720 would
-   silently mean ~852/732/~688, and the amount changes again at 768px where
-   the padding itself does) — a padding-free wrapper keeps 900/780/720
-   meaning what they say. Zero other styling: a plain block div contributes
-   no height/margin of its own, so `.art-stage`'s flex column is unaffected
-   and `.topbar`'s box is unchanged. */
-.nav-shell { container-type: inline-size; container-name: navshell; }
-
-.topbar {
-  display: grid;
-  grid-template-columns: 220px 1fr auto;
-  align-items: center;
-  gap: 24px;
-  padding: 12px 24px;
-  border-bottom: 1px solid var(--rule);
-  background: linear-gradient(to bottom, rgba(255,122,26,0.04), rgba(0,0,0,0));
-  position: relative;
-}
-.topbar::after {
-  content: ""; position: absolute; inset: auto 0 -1px 0; height: 1px;
-  background: linear-gradient(to right, transparent, var(--tk-accent), transparent);
-  opacity: 0.45;
-}
-
-.brand { display: flex; align-items: center; gap: 10px; font-family: var(--f-mono); font-size: 14px; letter-spacing: 0.05em; }
-.brand-mark {
-  width: 22px; height: 22px; position: relative;
-  border: 1px solid var(--tk-accent); border-radius: 4px;
-  display: grid; place-items: center;
-  box-shadow: var(--glow-1);
-}
-.brand-mark::before { content: "☘"; color: var(--tk-accent); font-size: 14px; line-height: 1; filter: drop-shadow(0 0 4px var(--tk-accent)); }
-.brand b { color: var(--tk-accent); text-shadow: var(--glow-1); font-weight: 500; }
-
-/* ── D2/P5 nav: 6-section IA, hover-intent dropdown, morphing pill ──── */
-.nav-main { position: relative; display: flex; align-items: center; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
-.nav-main::-webkit-scrollbar { display: none; }
-
-/* JS-off navigation. Renders ONLY inside <noscript>, so it costs a scripted
-   visitor nothing and cannot interact with the container queries below. Six
-   <button> triggers plus a dropdown that is absent while closed left 6 of the
-   13 prerendered routes with no anchor anywhere when scripting is disabled;
-   this is what reaches them. See NavTop.tsx's <noscript> block. */
-.nav-noscript { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 8px 16px; border-top: 1px solid var(--line-d); font-family: var(--f-mono); font-size: 12px; }
-.nav-noscript a { color: var(--ink-60); text-decoration: none; }
-.nav-noscript a:hover { color: var(--ui-accent-text); }
-/* DEFAULT HIDDEN, revealed only on a proven-degraded boot.
-   It was the other way round for one commit and that cost 0.1769 CLS on every
-   route: the block paints in the prerendered HTML, then main.tsx hides it and
-   everything below jumps up (measured Δy-161, "node removed"). A fallback that
-   degrades the healthy path is not a fallback.
-   Presence in the DOM is what verify-degraded §B1 asserts — it reads
-   querySelectorAll('#root a'), which returns display:none anchors — so hiding
-   by default costs nothing there. Two things reveal it: <noscript> in
-   index.html for scripting-off, and the boot watchdog for a dead module. */
-.nav-noscript { display: none; }
-html[data-boot="dead"] .nav-noscript { display: flex; }
-.navitem {
-  position: relative; flex: none;
-  font-family: var(--f-mono); font-size: 12px; letter-spacing: 0.11em; text-transform: uppercase;
-  color: var(--ink-60); background: none; border: 1px solid transparent; border-radius: 2px;
-  padding: 9px 13px; cursor: pointer; white-space: nowrap; text-decoration: none; line-height: normal;
-  transition: color var(--d-2) var(--e-standard), border-color var(--d-2) var(--e-standard);
-}
-.navitem:hover, .navitem[aria-expanded="true"] { color: var(--ui-accent-text); border-color: var(--line); }
-.navitem[aria-current] { color: var(--ui-accent-text); text-shadow: var(--glow-v-soft); }
-.navitem .cnt { color: var(--ink-40); margin-left: 6px; letter-spacing: 0; }
-/* D0235 morphing pill — the active marker slides instead of jumping. Width
-   goes to 0 (see NavTop.tsx recomputePill) when its button is missing or
-   `display: none`, so it never strands at a stale offset under a container
-   query that hides `.navitem`. */
-#pill {
-  position: absolute; left: 0; bottom: -1px; height: 2px; width: 0;
-  background: var(--ui-accent); border-radius: 2px; box-shadow: var(--glow-v);
-  pointer-events: none;
-  transition: transform var(--d-3) var(--e-expressive), width var(--d-3) var(--e-expressive);
-}
-
-/* ── dropdown panel (D1542 hover intent, mechanics in NavTop.tsx) ──── */
-.dd {
-  position: absolute; top: 100%; z-index: 55;
-  min-width: 290px; max-width: min(720px, 92cqi);
-  max-height: min(78vh, 560px); overflow-y: auto; overscroll-behavior: contain;
-  background: var(--surface-ground);
-  border: 1px solid var(--line); border-top-color: transparent;
-  border-radius: 0 0 4px 4px;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7);
-  padding: 12px;
-  opacity: 0; visibility: hidden; transform: translateY(-6px); pointer-events: none;
-  transition: opacity var(--d-2) var(--e-standard), transform var(--d-2) var(--e-decel), visibility var(--d-2);
-}
-.dd.on { opacity: 1; visibility: visible; transform: none; pointer-events: auto; }
-.dd-grid { display: grid; gap: 12px; }
-.dd-col h4 {
-  margin: 0 0 7px; font: 12px var(--f-mono); letter-spacing: 0.2em; text-transform: uppercase;
-  color: var(--ink-40); font-weight: 400; border-bottom: 1px solid var(--ink-10); padding-bottom: 5px;
-}
-.dd a {
-  display: flex; align-items: baseline; gap: 8px; padding: 5px 7px; border-radius: 2px;
-  text-decoration: none; color: var(--ink-60); font-size: 13px;
-  transition: background var(--d-1) var(--e-standard), color var(--d-1) var(--e-standard);
-}
-.dd a:hover, .dd a:focus-visible, .dd a[aria-current="page"] { background: color-mix(in srgb, var(--ui-accent) 10%, transparent); color: var(--ui-accent-text); }
-.dd a small { margin-left: auto; font: 12px var(--f-mono); color: var(--ink-40); }
-.dd-foot {
-  margin-top: 10px; padding-top: 9px; border-top: 1px solid var(--ink-10);
-  font: 12px/1.5 var(--f-mono); color: var(--ink-40);
-  /* display:flex is new (was a single plain-text child) — added so the
-     restored "⌘K to type instead" hint can sit at the end of the row via
-     margin-left:auto on .dd-foot-kbd below. A flex row with one child (every
-     render before this addition) is visually identical to a block, so this
-     is backward compatible with the rule's only prior consumer. */
-  display: flex; gap: 10px; flex-wrap: wrap;
-}
-.dd-foot-kbd { margin-left: auto; white-space: nowrap; flex: none; }
-
-/* ── ⌘K trigger chip · layout/NavTop.tsx ─────────────────────────────
-   A plain `.nav-main` child, deliberately NOT `.navitem` — the D1207
-   container query below (`@container navshell (max-width: 720px)`) hides
-   `.navitem`/`#pill`/`.dd` and shows `.tabbar` instead, but names none of
-   THIS class, so the trigger stays reachable at every container width with
-   no rule of its own needed here. */
-.nav-kbd {
-  flex: none;
-  display: inline-flex; align-items: center; gap: 4px;
-  margin-left: 10px;
-  font-family: var(--f-mono); font-size: var(--fs-label);
-  letter-spacing: 0.04em;
-  color: var(--ink-40);
-  background: none;
-  border: 1px solid var(--line-d);
-  border-radius: 3px;
-  padding: 5px 8px;
-  cursor: pointer;
-  transition: color var(--d-2) var(--e-standard), border-color var(--d-2) var(--e-standard);
-}
-.nav-kbd:hover { color: var(--ui-accent-text); border-color: var(--line); }
-/* p4·02 — the chip's two presentations. Desktop prints the shortcut; at
-   D1207's threshold, where the tab bar takes over and there is no ⌘ key to
-   press, it prints the word instead and grows to a real touch target. Same
-   button, same handler, same accessible name. */
-.nav-kbd__touch { display: none; }
-@container navshell (max-width: 720px) {
-  .nav-kbd__key { display: none; }
-  .nav-kbd__touch { display: inline; }
-  .nav-kbd { padding: 9px 12px; letter-spacing: 0.08em; }
-}
-
-.ticker-strip { display: flex; gap: 18px; align-items: center; font-family: var(--f-mono); font-size: 12px; }
-.ticker-strip .tk { display: flex; gap: 6px; align-items: baseline; }
-.ticker-strip .tk b { color: var(--ink-100); font-weight: 500; }
-.ticker-strip .tk em { color: var(--g-50); font-style: normal; }
-.ticker-strip .tk em.dn { color: var(--r-50); }
-
 /* ── left telemetry rail ──────────────────────────────────────── */
 
+/* under the header (layout/NavTop.tsx). What the site says of a feed that is down lies at its top edge */
 .shell {
-  /* D0888: containing block for the degraded/offline banner. One line, and it
-     is what lets that banner anchor to the topbar's bottom edge without ever
-     naming the topbar's height — which varies three ways (desktop grid,
-     <=768px flex + env(safe-area-inset-top), and the narrow two-row wrap) and
-     is about to change again in prompt 07. The mempool view switcher (removed
-     in V7-02) used to carry exactly this coupling done the brittle way — a hardcoded `top: 61px`
-     guess at the topbar's height, already caught drifting once (from 60px)
-     before this pass — until the switcher's positioning was deleted outright
-     and its trigger moved into normal flow instead. Nothing below is left to
-     compare against; this comment stays as the warning for the next thing
-     tempted to hardcode a `top:` against a height that isn't its own. */
   position: relative;
   flex: 1; min-height: 0;
   display: grid;
@@ -693,17 +528,21 @@ html[data-boot="dead"] .nav-noscript { display: flex; }
 
 /* ── main column ─────────────────────────────────────────────── */
 
-.main { padding: 18px var(--pad-main); display: flex; flex-direction: column; gap: 16px; min-height: 0; overflow-y: auto; overflow-x: hidden; }
-/* full-bleed main (AppShell `fluid` prop) — was an inline style; classed so a
-   media query can win on mobile. Reproduces the old inline values exactly. */
-.main--fluid { padding: 0; overflow: hidden; }
-/* D0721 — Suspense fallback inside persistent #main. Desktop's .art is
-   height: 100dvh with .main scrolling internally, so Footer is already
-   pinned; phones (<=768px) flow naturally, so the <=768px layer below
-   reserves 100vh/100dvh to keep Footer below the fold while a lazy chunk
-   loads (main.tsx uses createRoot, so cold loads mount chrome before the
-   lazy route resolves). */
-.route-loading { padding: 40px; }
+.main {
+  /* what it keeps free at its edges. The Updates page and the foot of every page go up to them all the same */
+  --in-y: 18px;
+  --in-x: var(--pad-main);
+  /* --over: how much of the header's row lies over it (styles-nav.css) */
+  padding: calc(var(--in-y) + var(--over, 0px)) var(--in-x) var(--in-y);
+  scroll-padding-top: var(--over, 0px);
+  display: flex; flex-direction: column; gap: 16px; min-height: 0; overflow-y: auto; overflow-x: hidden;
+}
+/* full-bleed main (`fluid` in routes/shell.ts), classed so a media query can win on mobile. The page in it is as high as it is.
+   A simulator has the door under it, and the Mempool scrolls by itself. */
+.main--fluid { --in-y: 0px; --in-x: 0px; padding: var(--in-y) var(--in-x); }
+/* Until a page's script has come, or a part of it that comes by itself. It is as high as the window, so that the door and the foot do not
+   come into it and go again. */
+.route-loading { flex: none; min-height: 100vh; min-height: 100dvh; padding: 40px; }
 
 /* ── page container · layout/PageShell.tsx ─────────────────────────
    v6.0.4 — ONE container for every routed page, replacing eight hand-rolled
@@ -736,7 +575,6 @@ html[data-boot="dead"] .nav-noscript { display: flex; }
 
 .crumbs { display: flex; gap: 8px; align-items: center; font: 12px/1 var(--f-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-40); }
 .crumbs b { color: var(--tk-accent); text-shadow: var(--glow-1); font-weight: 500; }
-.crumbs s { text-decoration: none; color: var(--ink-40); }
 
 /* ── responsive layout utilities (v5.0.3) ─────────────────────────
    Desktop defaults; the @media(max-width:768px) block reshapes them.
@@ -936,12 +774,6 @@ html[data-boot="dead"] .nav-noscript { display: flex; }
 .ob-row { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; }
 /* education intro header + chip row centering hooks (mobile only) */
 .edu-cols { columns: 2; column-gap: 14px; }
-/* v6.0.4 — sub-nav tab strip (monero/MoneroTabs.tsx + _education/EduTabs.tsx).
-   Both carried a byte-identical inline style object; classed so the <=1279 tier
-   can swap wrap → scroll, which an inline `flex-wrap: wrap` would have made
-   impossible. Values below are exactly the former inline ones. */
-.tabstrip { display: flex; gap: 4px; border-bottom: 1px solid var(--rule); flex-wrap: wrap; }
-
 /* ── data atoms ──────────────────────────────────────────────── */
 
 .stat { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border: 1px solid var(--ink-10); border-radius: 3px; background: rgba(0,0,0,0.3) var(--surface-ground); }
@@ -1012,7 +844,7 @@ html[data-boot="dead"] .nav-noscript { display: flex; }
    Spans the rail column too — the claim is global, so scoping it to the content
    column would understate it. */
 .degraded-banner {
-  position: absolute; inset: 0 0 auto 0; z-index: 300;
+  position: absolute; inset: var(--over, 0px) 0 auto; z-index: 300;
   /* Above page content and the mobile bar (200);
      below the modal layer (1000) and the skip link (9999). */
   display: flex; align-items: center; gap: 8px;
@@ -1024,16 +856,24 @@ html[data-boot="dead"] .nav-noscript { display: flex; }
   background: rgba(12, 9, 6, 0.94);
   -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
   border-bottom: 1px solid var(--rule);
-  /* D0612: opacity only. NO transform, no slide — a banner that animates in
-     moves content perceptually even when it does not move it in layout. Reduce
-     zeroes --d-2, which turns this into a hard cut and loses nothing. */
-  transition: opacity var(--d-2) var(--e-standard);
+  /* D0612: it comes without a slide — a banner that animates in moves content
+     perceptually even when it does not move it in layout. It only goes with the
+     header's row when that rolls up (styles-nav.css). Reduce zeroes --d-2, which
+     turns both into a hard cut and loses nothing. */
+  transition: opacity var(--d-2) var(--e-standard), translate var(--d-2) var(--n-ease);
 }
 .degraded-banner[data-kind="offline"] { border-bottom-color: var(--r-50); }
 .degraded-banner[data-kind="degraded"] { border-bottom-color: var(--y-50); }
 .degraded-banner b { color: var(--y-50); letter-spacing: 0.04em; }
 .degraded-banner[data-kind="offline"] b { color: var(--r-50); }
 .degraded-banner__paths { color: var(--ink-100); }
+.degraded-banner__short { display: none; }
+@media (max-width: 768px) {
+  /* one line here, and no higher than that, or it lies over the page's title and the small line above it */
+  .degraded-banner { min-height: 0; padding-block: 6px; }
+  .degraded-banner__short { display: inline; }
+  .degraded-banner__all { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
 /* D0858: reserved like .panel-updated's 7ch above — the chip appears and
    disappears on every refresh round, so an unreserved slot would reflow the
    header twice a minute on a healthy feed. `· checking` is 10 chars, and it
@@ -1056,6 +896,7 @@ html[data-boot="dead"] .nav-noscript { display: flex; }
 .sk-swap[data-ready="true"] > .sk-body { opacity: 1; }
 .sk-swap > .sk-veil {
   position: absolute; inset: 0; opacity: 1;
+  overflow: clip; /* on a phone its rows are higher than the place kept for them */
   transition: opacity var(--d-3) var(--e-standard);
   display: flex; flex-direction: column; justify-content: flex-start; gap: 8px;
   padding: 2px 0;
@@ -1088,23 +929,9 @@ html[data-boot="dead"] .nav-noscript { display: flex; }
   mix-blend-mode: multiply;
 }
 
-/* footer telemetry */
-.footer-tele {
-  border-top: 1px solid var(--rule);
-  padding: 8px 22px;
-  display: flex; gap: 24px; align-items: center;
-  font: 12px/1 var(--f-mono); letter-spacing: 0.02em; color: var(--ink-60);
-  background: linear-gradient(to top, rgba(255,122,26,0.04), transparent);
-}
-/* D0651/D0652: 0.9s STALE blink — a signal cadence, not an interaction, and
-   steps(2, end) has no --e-* analogue (all four tokens are cubic-bezier
-   curves; a stepped blink isn't a curve at all). Left fully literal.
-   .prov-fresh--stale below has the same, with a floor that keeps its word readable. */
-.footer-tele .blink { animation: blink calc(0.9s / var(--tk-anim, 1)) steps(2, end) infinite; }
 }
 
-@keyframes blink { 50% { opacity: 0.2; } }
-/* the same cadence for a word: it can be read at its faintest too */
+/* for a word: it can be read at its faintest too */
 @keyframes blink-word { 50% { opacity: 0.6; } }
 
 /* hex pulse keyframes */
@@ -1136,8 +963,8 @@ html[data-boot="dead"] .nav-noscript { display: flex; }
 
 @layer components {
 /* D0651: 60s/20s ambient rotation loops, not interactions — left literal.
-   calc()-wrapped so the ⌘ DESIGN Ambient knob (--tk-anim) can still scale
-   them; a --d-* token would fight that division. */
+   calc()-wrapped so --tk-anim can still scale them; a --d-* token would
+   fight that division. */
 .spin-slow { animation: spin calc(60s / var(--tk-anim, 1)) linear infinite; }
 .spin-med  { animation: spin calc(20s / var(--tk-anim, 1)) linear infinite; transform-origin: center; }
 
@@ -1459,47 +1286,6 @@ html[data-boot="dead"] .nav-noscript { display: flex; }
 }
 
 @layer components {
-/* ── D0212 bottom tab bar — container-driven, not media-query-driven ──
-   `.tabbar-anchor` is BOTH `position: fixed` (viewport-pinned) and the
-   `container-type` root for this instance of the `navshell` container name
-   (a second instance alongside `.topbar`'s — see layout/BottomTabBar.tsx's
-   header for why one element can't be both). `.tabbar` itself is a plain
-   in-flow descendant, toggled by the same `@container navshell` block below
-   that hides `.navitem`. */
-.tabbar-anchor {
-  position: fixed; left: 0; right: 0; bottom: 0; z-index: 90; pointer-events: none;
-  container-type: inline-size; container-name: navshell;
-}
-.tabbar {
-  display: none;
-  height: 60px;
-  border-top: 1px solid var(--line);
-  background: rgba(5, 5, 5, 0.94);
-  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
-  padding-bottom: env(safe-area-inset-bottom);
-  pointer-events: auto;
-}
-.tabbar-item {
-  flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
-  color: var(--ink-40); text-decoration: none;
-  font-family: var(--f-mono); font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase;
-  transition: color var(--d-2) var(--e-standard);
-}
-.tabbar-item svg { width: 17px; height: 17px; stroke: currentColor; fill: none; stroke-width: 1.6; transition: inherit; }
-.tabbar-item[aria-current], .tabbar-item:active { color: var(--ui-accent-text); }
-/* classic only: in the other themes the whole bar wears the colour of a link */
-:root:is([data-theme="classic"], :not([data-theme])) .tabbar-item:not([aria-current], :active) svg { color: var(--mark); }
-
-/* D1207 — container queries, not viewport media queries, drive the nav's
-   own responsive story (both `navshell` instances share these rules). */
-@container navshell (max-width: 900px) {
-  .navitem .cnt { display: none; }
-}
-@container navshell (max-width: 720px) {
-  .navitem, #pill, .dd { display: none; }
-  .tabbar { display: flex; }
-}
-
 @media (prefers-reduced-motion: reduce) {
   /* The status LEDs pulse forever. They carry no information the colour and
      the adjacent label don't already carry, so under reduced motion they
@@ -1856,149 +1642,6 @@ button.proto-btn[disabled], a.proto-btn[disabled] { opacity: 0.7; cursor: defaul
 .v6-x:hover { border-color: var(--tk-accent); color: var(--tk-accent); }
 .v6-x:focus-visible { outline: none; border-color: var(--tk-accent); color: var(--tk-accent); box-shadow: var(--glow-1); }
 
-/* ── the phone's section sheet · layout/SectionSheet.tsx ──────────────────
-   p4·M9b. GEOMETRY ONLY. Every behaviour — portal, focus trap, focus
-   capture/restore, Escape, the two-target scroll lock, D0666's exit frame and
-   its measured-duration unmount — is V6Modal's, unchanged; this block is what
-   the `variant="sheet"` prop exists to select. Both base classes are still on
-   the element, so the reduce block below (`.v6-modal-veil, .v6-modal { … }`)
-   and verify-discrete's bare `.v6-modal` / `.v6-modal-veil.is-open` queries
-   reach it with no addition of their own: under reduced motion the sheet
-   snaps in with no travel and loses nothing, because a menu's content is
-   identical either way and only its arrival differs.
-
-   NOT wrapped in a media query, deliberately. The sheet is only reachable by
-   tapping `.tabbar-item`, which `@container navshell (max-width: 720px)` is
-   what makes visible — so the breakpoint is already expressed once, at the
-   only place that can open this. Restating it here would be a second copy of
-   the same threshold, and it would break a reader who rotates or resizes
-   while the sheet is open. */
-.v6-modal-veil--sheet {
-  place-items: end stretch;
-  padding: 0;
-  overflow: hidden; /* the SHEET scrolls, not the veil — else the backdrop
-                       scrolls away from under a long menu */
-}
-.v6-modal--sheet {
-  width: 100%; max-width: 720px; margin-inline: auto;
-  max-height: min(78vh, 720px);
-  border-radius: 14px 14px 0 0;
-  border-bottom: 0;
-  /* the home indicator on a modern phone sits over the last ~34px */
-  padding-bottom: env(safe-area-inset-bottom, 0px);
-  transform: translateY(12px);
-}
-.v6-modal-veil--sheet.is-open .v6-modal--sheet { transform: none; }
-@starting-style {
-  .v6-modal-veil--sheet.is-open .v6-modal--sheet { transform: translateY(12px); }
-}
-.sheet-grip {
-  width: 36px; height: 4px; border-radius: 2px;
-  background: var(--ink-20);
-  margin: 10px auto 2px;
-}
-.sheet-title {
-  display: flex; flex-direction: column; gap: 2px;
-  margin: 0; padding: 10px 18px 12px;
-  font: 600 16px/1.2 var(--f-sans);
-  letter-spacing: 0.02em;
-  border-bottom: 1px solid var(--rule);
-}
-.sheet-blurb { font: 12px/1.35 var(--f-sans); color: var(--ink-60); letter-spacing: 0; }
-.sheet-cols { padding: 4px 0 10px; }
-.sheet-colh {
-  margin: 0; padding: 14px 18px 4px;
-  font: 600 12px/1.2 var(--f-mono);
-  letter-spacing: 0.16em; text-transform: uppercase;
-  color: var(--ink-40);
-}
-/* 44px is this repo's tap floor (verify-mobile's TAP_MIN), and it is a
-   MIN-HEIGHT rather than a height so a row carrying a `note` grows instead of
-   clipping it. */
-.sheet-item {
-  display: flex; flex-direction: column; justify-content: center; gap: 1px;
-  min-height: 44px; padding: 7px 18px;
-  color: var(--ink-100); text-decoration: none;
-}
-.sheet-item__l { font: 14px/1.3 var(--f-sans); }
-.sheet-item__n { font: 12px/1.3 var(--f-sans); color: var(--ink-40); }
-.sheet-item[aria-current="page"] { background: var(--bg-2); box-shadow: inset 2px 0 0 var(--ui-accent); }
-.sheet-item[aria-current="page"] .sheet-item__l { color: var(--ui-accent-text); }
-.sheet-item:focus-visible { outline: none; background: var(--bg-2); box-shadow: inset 0 0 0 1px var(--ui-accent); }
-
-/* ── ⌘K command palette · nav/CommandPalette.tsx ─────────────────────
-   Built on the same .v6-modal-veil/.v6-modal shell every future dialog
-   uses (see V6Modal's own header) — these rules style the CONTENT this
-   component renders inside that shell, plus one narrow `:has()` override
-   that resizes the shared `.v6-modal` box for THIS content specifically,
-   without editing the base rule the other consumers (EcoPopup, the thesis
-   briefs) rely on at their own, much wider, 1180px
-   measure. Additive and self-contained: an engine without `:has()` support
-   just keeps the base 1180px box — bigger than intended, never broken;
-   Chrome/Firefox/Safari have all shipped it since well before this site's
-   documented Firefox-ESR floor. */
-.v6-modal:has(.cmdk-pal) { width: min(660px, 92vw); max-height: 70vh; overflow: hidden; }
-.cmdk-pal { display: flex; flex-direction: column; height: 100%; max-height: 70vh; }
-
-.cmdk-in { display: flex; align-items: center; gap: 8px; padding: 14px; border-bottom: 1px solid var(--rule); flex: none; }
-.cmdk-search-ic { width: 15px; height: 15px; color: var(--mark); flex: none; }
-.cmdk-in input {
-  flex: 1; min-width: 0;
-  background: none; border: 0; outline: 0;
-  color: var(--ink-100);
-  font-family: var(--f-mono); font-size: var(--fs-mono);
-}
-.cmdk-in input::placeholder { color: var(--ink-40); }
-.cmdk-in kbd {
-  flex: none;
-  font-family: var(--f-mono); font-size: var(--fs-label);
-  color: var(--ink-40);
-  border: 1px solid var(--line-d); border-radius: 3px;
-  padding: 3px 6px;
-}
-
-.cmdk-list { overflow-y: auto; padding: 6px; flex: 1 1 auto; min-height: 0; }
-.cmdk-grp {
-  font-family: var(--f-mono); font-size: var(--fs-label);
-  letter-spacing: 0.2em; text-transform: uppercase;
-  color: var(--ink-40);
-  padding: 9px 10px 5px;
-}
-.cmdk-row {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; width: 100%;
-  padding: 8px 10px 8px 38px; border-radius: 3px;
-  border: 0; background: none;
-  cursor: pointer; text-decoration: none; text-align: left;
-  font-family: var(--f-mono);
-  transition: background var(--d-1) var(--e-standard);
-}
-.cmdk-row.is-sel { background: color-mix(in srgb, var(--ui-accent) 14%, transparent); }
-.cmdk-row .cmdk-ic { width: 18px; flex: none; margin-left: -28px; text-align: center; color: var(--ink-40); font-size: var(--fs-label); }
-/* the name is never cut: where the row is too short for all of it, the address goes to a second line */
-.cmdk-row .cmdk-lb { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; font-size: var(--fs-mono); color: var(--ink-80); }
-.cmdk-row .cmdk-hit { background: none; color: var(--ui-accent-text); font-weight: 600; }
-.cmdk-row .cmdk-note { font-size: var(--fs-label); color: var(--y-50); }
-.cmdk-row .cmdk-pt {
-  flex: none; margin-left: auto; max-width: 39%;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  font-size: var(--fs-label); color: var(--ink-40);
-}
-.cmdk-row.is-sel :is(.cmdk-ic, .cmdk-pt) { color: var(--ink-60); }
-/* on a phone the words of a looked-up block or id have the row to themselves */
-@media (max-width: 640px) {
-  .cmdk-row .cmdk-lb[data-lookup] ~ span { display: none; }
-}
-
-.cmdk-empty { padding: 26px 14px; text-align: center; font-family: var(--f-mono); font-size: var(--fs-label); color: var(--ink-40); }
-
-.cmdk-foot {
-  display: flex; gap: 14px; flex-wrap: wrap; flex: none;
-  padding: 9px 14px; border-top: 1px solid var(--rule);
-  font-family: var(--f-mono); font-size: var(--fs-label); color: var(--ink-40);
-}
-.cmdk-foot b { color: var(--ink-40); font-weight: 400; }
-.cmdk-foot-count { margin-left: auto; }
-
 /* ── resource chip + status readout ───────────────────────────── */
 .v6-res { display: inline-flex; align-items: baseline; gap: 6px; padding: 5px 8px; border: 1px solid var(--ink-10); font: 12px/1.4 var(--f-mono); color: var(--ink-80); text-decoration: none; }
 .v6-res:hover { border-color: var(--mark); color: var(--ink-100); }
@@ -2200,9 +1843,8 @@ button.proto-btn[disabled], a.proto-btn[disabled] { opacity: 0.7; cursor: defaul
    Three tiers sit above the phone layer:
      >=1600      full layout (the base rules; no query needed)
      1280-1599   rail still visible, fixed-count grids step down one
-     769-1279    rail collapses, chart pairs stack, tab strips scroll
-   Every block here is FLOORED at min-width:769px — except the .tabstrip one,
-   which targets a class the mobile layer never mentions, so it cannot collide.
+     769-1279    rail collapses, chart pairs stack
+   Every block here is FLOORED at min-width:769px.
    That keeps the <=768 layer below the sole owner of phones.
    These blocks sit AFTER .shell (~:283) and .main (~:320), so equal-specificity
    rules win on source order and NOTHING in here needs !important.
@@ -2238,29 +1880,12 @@ button.proto-btn[disabled], a.proto-btn[disabled] { opacity: 0.7; cursor: defaul
   .col-2 { grid-template-columns: 1fr; }   /* paired charts go full-bleed */
 }
 
-/* ── sub-nav tab strips scroll instead of wrapping below 1280 ─────── */
-/* Intentionally UNFLOORED: .tabstrip is a v6.0.4 class and no rule in the
-   <=768 layer mentions it, so there is nothing here to collide with. */
-@media (max-width: 1279px) {
-  .tabstrip { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -ms-overflow-style: none; }
-  .tabstrip::-webkit-scrollbar { height: 0; display: none; }
-  /* flex-shrink:0 also neutralises `.main * { min-width: 0 !important }` below —
-     with no shrink, the zeroed min-width can no longer squeeze the tabs, so
-     they overflow into the strip's own scroll box instead of compressing. They
-     were buttons once and are links now: as links they broke letter by letter. */
-  .tabstrip > * { flex: 0 0 auto; }
-}
-
 /* ══════════════════════════════════════════════════════════════════════
    MOBILE RESPONSIVE LAYER — v5.0.1
    Phones. Single breakpoint token used throughout: max-width 768px.
    Engine targets: WebKit (iOS Safari/Chrome/Brave) + Blink (Android).
    NOTE (v6.0.4): this block is no longer the ONLY responsive code — the
-   desktop tiers above own 769-1599, and styles-legibility.css:126-128 has
-   carried its own 1560/1360/1180 ticker steps since v6.0.2. Those ticker
-   thresholds are deliberately NOT aligned to 1600/1280: retuning them changes
-   WHEN ticker items disappear, which is a separate visual decision. Do not
-   delete the tier blocks above as strays.
+   desktop tiers above own 769-1599. Do not delete them as strays.
    ══════════════════════════════════════════════════════════════════════ */
 @media (max-width: 768px) {
   /* ── scroll model: the VIEWPORT scrolls the document ──────────────
@@ -2287,69 +1912,14 @@ button.proto-btn[disabled], a.proto-btn[disabled] { opacity: 0.7; cursor: defaul
   .main, .main--fluid {
     height: auto;
     overflow: visible;                  /* let the page scroll */
-    padding: 14px 16px;
-    padding-bottom: calc(16px + env(safe-area-inset-bottom));
   }
-  .route-loading { min-height: 100vh; min-height: 100dvh; }
 
   /* ── collapse shell, hide telemetry rail ──────────────────────── */
   .shell { grid-template-columns: 1fr; }
   .rail  { display: none; }
 
-  /* ── topbar → flex: brand left, condensed ticker + hamburger right ─ */
-  .topbar {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 10px 16px;
-    padding-top: calc(10px + env(safe-area-inset-top));
-    padding-left: calc(16px + env(safe-area-inset-left));
-    padding-right: calc(16px + env(safe-area-inset-right));
-  }
-  .ticker-strip { margin-left: auto; gap: 10px; }
-  .tk--btc { display: none; }   /* keep LIVE pill + XMR only */
-
-  /* ── CLS: the topbar's wrap solution must not depend on the status label ──
-     This is the fix for `/` reading CLS 0.3483 in verify-cls's healthy pass —
-     70x the 0.005 every other route holds, and 3.5x the Web Vitals bound. Every
-     cold visit to the live site paid it.
-
-     Mechanism, from the layout-shift entry's own `sources` (verify-cls.mjs now
-     captures them, so this is reproducible rather than remembered). `.topbar` is
-     `flex-wrap: wrap` here and `.ticker-strip` carries `margin-left: auto`.
-     While loading, the strip is 202px and brand + strip + toggle exactly fill the
-     390px row. When CONNECTING becomes LIVE the strip narrows to 159px, the auto
-     margin eats the freed space and pushes the strip up beside the brand — which
-     leaves no room for the hamburger, so it wraps to a second row and travels
-     **314px horizontally**. 314/844 is a distance fraction of 0.372, and that,
-     not the 3px `.shell` nudge that rides along with it, is the whole score.
-
-     A `min-height` reserve cannot fix this: measured, it only reaches 0.0304,
-     because the toggle still moves. `flex-wrap: nowrap` measures WORSE (0.1020)
-     and introduces an 824px vertical shift. Pinning the pill's width so the
-     strip's width is label-independent measures **0.0008**.
-
-     29ch, not a round number: the five labels measure LIVE 67px, OFFLINE 88,
-     CONNECTING 110, NO NODE RESPONSE 153, STALE · reconnecting 181, against
-     1ch = 6.3125px at this font. 29ch = 183px clears the widest. `ch` rather
-     than px so it tracks styles-legibility.css:78's font-size override with no
-     second number to keep in sync. Nothing is truncated, so no state loses a
-     word. Centred because the pill is now wider than its shortest label. */
-  .ticker-strip > .pill:first-child { min-width: 29ch; justify-content: center; }
-
-  /* ── footer telemetry wraps + safe area ───────────────────────── */
-  .footer-tele {
-    flex-wrap: wrap;
-    gap: 10px 16px;
-    padding-bottom: calc(8px + env(safe-area-inset-bottom));
-  }
-  /* without its three figures it is so low that the tab bar would hide all of it */
-  @media (max-width: 720px) {
-    .footer-tele[data-short] { padding-bottom: calc(68px + env(safe-area-inset-bottom)); }
-  }
-
-  /* ── inputs at 16px to defeat iOS focus-zoom (beats inline sizes) ─ */
-  input, textarea, select { font-size: 16px !important; }
+  /* ── inputs at 16px to defeat iOS focus-zoom (beats inline sizes); the map's field is larger ─ */
+  input:not(.ap input), textarea, select { font-size: 16px !important; }
 
   /* ── touch ergonomics: no tap-highlight, no 300ms delay ───────── */
   a, button, [role="button"], input, select, textarea {
@@ -2358,11 +1928,6 @@ button.proto-btn[disabled], a.proto-btn[disabled] { opacity: 0.7; cursor: defaul
   }
 
   /* ── v5.0.2 mobile hotfix: nav reachability, overflow, simulators ── */
-
-  /* FIX 1 — restore the nav: re-scope the ticker-hide above the base specificity,
-     and let the bar wrap so the hamburger can never be clipped off the edge. */
-  .ticker-strip .tk--btc { display: none; }
-  .topbar { flex-wrap: wrap; row-gap: 8px; }
 
   /* FIX 2 — kill page-body horizontal overflow (also restores vertical scroll on
      iOS). Offending layouts are INLINE, so !important is required.
@@ -2438,7 +2003,7 @@ button.proto-btn[disabled], a.proto-btn[disabled] { opacity: 0.7; cursor: defaul
   .ob-side { max-height: 240px; overflow-y: auto; -webkit-overflow-scrolling: touch; }  /* depth scrolls in its box */
   .edu-cols { columns: 1; }                                                  /* quote cards single column */
   /* tighten boxes to reduce page height */
-  .main { padding: 12px 14px; }
+  .main { --in-y: 12px; --in-x: 14px; }
   .card:where(:not(.v7 *)), [class*="panel"]:where(:not(.v7 *)) { padding: 14px !important; }
   .panel-b { padding: 12px !important; }
 
@@ -2450,7 +2015,7 @@ button.proto-btn[disabled], a.proto-btn[disabled] { opacity: 0.7; cursor: defaul
   .panel-h { flex-wrap: wrap; row-gap: 4px; }
   .panel-h .l, .panel-h .r { flex-wrap: wrap; min-width: 0; }
 
-  /* P2 — breadcrumb status drops to its own line; header content wraps */
+  /* P2 — the status in the line above Home's title drops to its own line; header content wraps */
   .crumbs { flex-wrap: wrap; row-gap: 4px; }
   .crumbs > span[style*="margin-left"] { margin-left: 0 !important; flex-basis: 100%; }
   .main header { flex-wrap: wrap; row-gap: 10px; }
@@ -2574,17 +2139,6 @@ button.proto-btn[disabled], a.proto-btn[disabled] { opacity: 0.7; cursor: defaul
      A token override that no longer controls the phone gutter is a trap for the next
      reader, so it is deleted rather than left as decoration. */
   .v6-modal { width: 100vw; width: 100dvw; max-height: 100dvh; }
-  /* p4·M9b — the section sheet opts OUT of the full-screen treatment above.
-     That rule is right for a content brief (EcoPopup), which a
-     phone reader wants edge to edge; it is wrong for a nav menu, whose whole
-     affordance is that the page is still visible behind it. Declared HERE,
-     inside the same mobile block, rather than as a higher-specificity
-     selector elsewhere: `.v6-modal--sheet` and `.v6-modal` are both one
-     class, so this is settled by source order, and the two rules that
-     disagree should be readable together. Found by measuring the built
-     cascade — the sheet rendered 844px tall in an 844px viewport because a
-     rule 13,000 bytes further down the sheet quietly won. */
-  .v6-modal--sheet { width: 100%; max-height: min(78vh, 720px); }
   .v6-modal-head, .v6-modal-body { padding: 16px; }
 }
 
@@ -2651,7 +2205,7 @@ button.proto-btn[disabled], a.proto-btn[disabled] { opacity: 0.7; cursor: defaul
   /* ── gutters ─────────────────────────────────────────────────────
      Desktop is 18px/22px. Reclaim a little for content without going all the
      way to the phone layer's 14px/16px. */
-  .main { padding: 16px 18px; }
+  .main { --in-y: 16px; --in-x: 18px; }
 
   /* ── simulator artboard ──────────────────────────────────────────
      `.proto-body` is a two-column stage+panel split at desktop; below 1200
@@ -2676,33 +2230,13 @@ button.proto-btn[disabled], a.proto-btn[disabled] { opacity: 0.7; cursor: defaul
      a mistake — `!important` is required to beat the `!important` above. */
   .kpi-grid { grid-template-columns: 1fr !important; }
 
-  .main { padding: 10px 12px; }
+  .main { --in-y: 10px; --in-x: 12px; }
 
   /* EduChapter's <h2> is an inline `fontSize: 38`; the 768 layer beats it with
      `24px !important`, so beating that in turn needs `!important` too. */
   .edu-head h2 { font-size: 20px !important; }
 
   .proto-head .title { font-size: 20px; }
-
-  /* Last ticker item goes. At 390px the strip is brand + LIVE pill + XMR +
-     the ⌘ DESIGN trigger; below 480 the XMR quote is what has to give so the
-     trigger stays reachable. `> .tk` scoped like styles-legibility.css:133
-     does — a bare `.tk` would also catch the trigger's chrome. */
-  .ticker-strip > .tk { display: none; }
-}
-
-/* D0212 — page content needs clearance from the fixed bottom tab bar. This
-   is the one deliberate plain `@media` in the nav system (D1207 otherwise
-   uses `@container navshell` throughout, see above): `.main` is a sibling of
-   `.topbar`/`.tabbar-anchor` under `.art-stage`, not a descendant of either
-   `navshell` container instance, so no container query rooted at either one
-   can ever reach it. Placed AFTER the small-phone band above (not beside the
-   768 block it conceptually belongs with) for the same reason that band
-   gives for its own position: `.main`'s shorthand `padding` at ≤479px would
-   otherwise win back over this longhand `padding-bottom` at equal
-   specificity, by source order alone. */
-@media (max-width: 720px) {
-  .main, .main--fluid { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
 }
 
 }

@@ -317,7 +317,8 @@ for (const f of asked) {
   await posed(calm);
   const still = await calm.evaluate(stage), drawn = await one.evaluate(stage), pose = await one.evaluate((id) => window.__stills?.[id], f.id);
   R.ok(still.still && still.canvas === 0 && !fetched(calm, [...ENGINE, ...SCENES]).length, '§2 reduced motion: the still stands, and neither engine nor scene is fetched', JSON.stringify(still) + fetched(calm, [...ENGINE, ...SCENES]));
-  R.ok(still.pins === still.ends.length && near(still.ends, drawn.ends, 2), `§2 reduced motion: its ${still.pins} pins end where they do on the drawn picture (${show(still.ends)})`, show(drawn.ends));
+  // the stage is as high as the header leaves it, so it has another shape than the stills, and a still is cut to fit
+  R.ok(still.pins === still.ends.length && near(still.ends, drawn.ends, 4), `§2 reduced motion: its ${still.pins} pins end where they do on the drawn picture, within 4 px (${show(still.ends)})`, show(drawn.ends));
 
   // §3
   if (!pose) R.ok(false, `§3 the engine drew nothing: ${one.said.join(' · ')}`);
@@ -514,7 +515,8 @@ async function probe() {
     const got = [], shares = [0, 0.25, 1, 0.25, 0];
     for (const share of shares) {
       const place = await page.evaluate((share) => {
-        const main = document.querySelector('main.main'), box = innerWidth < 769 ? document.scrollingElement : main, run = document.querySelector('.run'), st = run.firstElementChild, edge = box === main ? main.getBoundingClientRect().top : 0;
+        // it stays under the words of the header, which are in view at every width
+        const box = innerWidth < 769 ? document.scrollingElement : document.querySelector('main.main'), run = document.querySelector('.run'), st = run.firstElementChild, edge = document.querySelector('.n-top').getBoundingClientRect().bottom;
         const top = run.getBoundingClientRect().top - edge + box.scrollTop, way = run.offsetHeight - st.offsetHeight;
         box.scrollTo({ top: Math.ceil(top + share * way), behavior: 'instant' });
         return { screens: way / st.offsetHeight, off: Math.round(st.getBoundingClientRect().top - edge) };
@@ -614,6 +616,12 @@ async function probe() {
     R.ok(!page.asked.some((u) => /engine|scene|balls/.test(u.pathname)) && await page.evaluate(() => window.__held.Program === 0), 'and nothing of the engine is fetched for it');
     const css = await small.evaluate(() => { const g = (s) => getComputedStyle(document.querySelector(s)), m = document.scrollingElement; return { card: g('.card').padding, columns: g('.card .pad').gridTemplateColumns.split(' ').length, table: document.querySelector('.wide table').offsetWidth, past: m.scrollWidth - innerWidth }; });
     R.ok(css.card === '0px' && css.columns === 2 && css.table === 700 && css.past <= 0, 'on a phone a card, a grid and a table are as the page sets them, and nothing reaches past the edge', JSON.stringify(css));
+    // the page goes from edge to edge and up to the words, so the row lies over it, and the door and the foot keep their distance by themselves
+    const rooms = await Promise.all([page, small].map((p) => p.evaluate(() => {
+      const main = document.querySelector('main.main'), [door, ...words] = ['.n-next', '.n-along', '.n-foot > :not(noscript)'].flatMap((s) => [...document.querySelectorAll(s)]).map((e) => { const b = e.getBoundingClientRect(); return Math.min(b.left, innerWidth - b.right); });
+      return { begins: main.getBoundingClientRect().top - document.querySelector('.n-top').getBoundingClientRect().bottom, door, words: Math.min(...words), n: words.length, sideways: main.scrollWidth - main.clientWidth };
+    })));
+    R.ok(rooms.every((r, i) => Math.abs(r.begins) < 1 && Math.abs(r.door - [28, 16][i]) < 1 && r.words >= 14 && r.n > 5 && r.sideways === 0), `a page begins under the words of the header, the door stands ${rooms.map((r) => r.door).join(' and ')} px from the edge at 1200 and at 390 px, no word of it and of the foot nearer than ${rooms.map((r) => r.words).join(' and ')} px, and nothing can be pushed sideways`, JSON.stringify(rooms));
     R.ok(![...page.said, ...small.said].length, 'and the console has no error', [...page.said, ...small.said].slice(0, 3).join(' | '));
     await close(page, small);
   }

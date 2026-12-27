@@ -19,7 +19,7 @@
 import * as React from "react";
 import { Link } from "react-router-dom";
 import { PageShell, PageHeader } from "@/layout/PageShell";
-import { Stat, PanelFrame, Crumbs, Pill, Provenance, NodeProvenance, DataLegend, type PanelFrameProps, type ProvSource } from "@/design/primitives";
+import { Stat, PanelFrame, Pill, Provenance, NodeProvenance, DataLegend, type PanelFrameProps, type ProvSource } from "@/design/primitives";
 import { AreaSeries, BarSeries } from "./markets/charts";
 import { fmtN, fmtBytes, poolBytes, poolCount, shortHash } from "@/data/types";
 import { FEE_TIER_LABELS } from "@/data/map";
@@ -507,7 +507,6 @@ export function NetworkPage() {
 
   return (
     <PageShell width="standard">
-      <Crumbs path={R.LIVE_NETWORK} status={`Block target 2:00 · fork ${data.majorVersion ? "v" + data.majorVersion : "—"}`} />
       <DataLegend sources={["node", "network"]} />
       <PageHeader
         kicker={<>Network telemetry <NodeProvenance source="node" keys={["network", "blocks", "mempool", "fees"]} status={data.status} bare /></>}

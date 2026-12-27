@@ -228,8 +228,9 @@ if (oldPage('/live/network', 'C: a panel that breaks is contained, and the other
   await mock(ctx);
   await ctx.addInitScript(() => { window.__XMR_PANEL_THROW__ = ['blocks']; });
   const page = await ctx.newPage();
-  await page.goto(BASE + '/live/network', { waitUntil: 'load' });
-  await page.waitForTimeout(1500);
+  // an address with a query is drawn anew. Where React takes over what the file has, a part that throws can stop it for good
+  await page.goto(BASE + '/live/network?failed', { waitUntil: 'load' });
+  await page.waitForSelector('main [role="alert"] button', { timeout: 10_000 }).catch(() => {});
 
   const seen = await page.evaluate(() => {
     const alerts = [...document.querySelectorAll('[role="alert"]')].map((n) => n.textContent || '');
@@ -238,7 +239,7 @@ if (oldPage('/live/network', 'C: a panel that breaks is contained, and the other
       panels: document.querySelectorAll('.panel').length,
       alerts,
       retryButtons: [...document.querySelectorAll('[role="alert"] button')].map((b) => b.textContent || ''),
-      bodyLen: (document.body.innerText || '').length,
+      bodyLen: (document.querySelector('main > .page-shell')?.innerText || '').length,
     };
   });
 

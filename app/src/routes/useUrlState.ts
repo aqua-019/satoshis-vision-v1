@@ -42,9 +42,9 @@
  * `/monero/:tab` and `/education/:tab` stay PATH segments. They are
  * prerendered to real HTML per path (scripts/routes.mjs → prerender.mjs) and
  * listed in sitemap.xml; moving them to `?tab=` would collapse eleven static
- * documents into one and delete them from the sitemap. The DesignPanel's open
- * state stays in React state — it is chrome, not content, and nobody shares a
- * link to an open panel.
+ * documents into one and delete them from the sitemap. Whether the
+ * map is open stays in React state — it is chrome, not content, and nobody
+ * shares a link to an open dialog.
  *
  * ─── THE THIRD TUPLE SLOT ───────────────────────────────────────────────────
  * `{ raw, isKnown }` exists because "absent" and "present but unrecognised"

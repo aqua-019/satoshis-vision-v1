@@ -71,12 +71,11 @@
 import * as React from "react";
 
 import { PageShell, PageHeader } from "@/layout/PageShell";
-import { Card, Crumbs, Pill } from "@/design/primitives";
+import { Card, Pill } from "@/design/primitives";
 import { ECOSYSTEM } from "./future/data";
 import { EcoPopup } from "./future/EcoPopup";
 import { RepoPulseReadout } from "./future/repoPulse";
 import { useUrlState } from "@/routes/useUrlState";
-import { R } from "../../scripts/routes.mjs";
 
 /* Hoisted to module scope on `useUrlState`'s own instruction: `values` is
    deliberately not a dependency of its setter, so an inline array literal would
@@ -113,7 +112,6 @@ export function TrustedPeersPage() {
 
   return (
     <PageShell width="standard">
-      <Crumbs path={R.OPERATE_PEERS} status={partners.length + " collaborators"} />
       <PageHeader
         kicker="Trusted peers · the surfaces around the protocol"
         title='The projects we <em style="color:var(--p-50);text-shadow:var(--glow-soft-p);font-style:normal">stand beside</em>.'
