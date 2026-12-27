@@ -8,7 +8,7 @@ import { useCoins } from "../hearth/live";
 import { simAddress } from "../list";
 import { Part, Slider, Source, WorkedOut, axis, inkOf } from "../parts";
 import { rng } from "../random";
-import { half, rule } from "./facts";
+import { coins as sum, half, rule } from "./facts";
 import { FIRST, YEARS, amount, card, percent, run, settles, type Run } from "./grain";
 
 import.meta.glob("./stills/index.ts", { eager: true });
@@ -71,8 +71,8 @@ export default function Silo() {
           </div>
           <div>
             <b style={title(XMR)}>Monero: the same few for ever</b>
-            <p className="mut" style={{ marginTop: 10 }}>{BLOCK} XMR come with each block. As a share of all coins that is less each year. If one in 200 is lost a year, both are equal at {amount(settles(1 / 200))}, and there it stays. <a href={simAddress("hearth")}>Eternal hearth</a></p>
-            <p style={{ marginTop: 14 }}><Source of={rule}>Monero’s rule in the code</Source></p>
+            <p className="mut" style={{ marginTop: 10 }}>{BLOCK} XMR come with each block. As a share of all coins that is less each year. If one coin in 200 is lost each year, as many are lost as come in once there are {amount(settles(1 / 200))}, and there it stays. <a href={simAddress("hearth")}>Eternal hearth</a></p>
+            <p style={{ display: "flex", flexWrap: "wrap", gap: "6px 18px", marginTop: 14 }}><Source of={rule}>Monero’s rule in the code</Source><Source of={sum}>Its formula</Source></p>
           </div>
         </div>
       </Part>

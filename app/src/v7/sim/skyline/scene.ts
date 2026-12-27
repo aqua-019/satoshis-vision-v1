@@ -3,9 +3,10 @@
  * Ported from docs/v7-mockups/pages/src/sims/85-skyline.js. The houses are the data of the page. From it come
  * also `set.join` (1: the second house stands on the first), `set.pick` and `set.hv` (the house that is asked
  * about, and the one that is pointed at) and `set.dark` (1: nobody says who found the blocks).
+ * Its places are `h0` to `h9`, where the names of the houses hang, and `half`.
  */
 import { Camera } from "@/stage/camera";
-import { hexl, mix3, mul } from "@/stage/geo";
+import { clamp, hexl, mix3, mul } from "@/stage/geo";
 import type { Scene, V3 } from "@/stage/types";
 import { GX, glide, stars } from "../gx";
 import { rng } from "../random";
@@ -22,7 +23,7 @@ const from = (k: number) => rng(240 + Math.imul(START[k], 0x6d2b79f5));
 
 export default (): Scene<Picture> => {
   const g = glide(), cam = Camera({ yaw: -0.3, pitch: 0.085, d: 1080, tx: 18, ty: 150, tz: 0, fov: 43, ox: 0.17, oy: -0.02 });
-  let now: Picture = { level: 0, houses: [] }, jk = 0, end = 470;
+  let now: Picture = { line: [0, 0], houses: [] }, jk = 0, half = 0, end = 470, cut = false, raised: number[] = [];
   return {
     cap: 120000,
     still: 8,
@@ -85,22 +86,42 @@ void scene(float kind,float seed,float aux,inout vec3 p,vec3 q,inout vec3 c,inou
     state(v, a, set, data) {
       g.begin(v);
       now = data;
-      const { houses: [one, two], houses, level } = data, join = two ? set.join ?? 0 : 0;
+      const { houses: [one, two], houses, line } = data, join = two ? set.join ?? 0 : 0;
       // so far as the mockup steps back for its own town, and further for a taller one
-      const top = join ? Math.max(one.h + two.h, level + 39) : Math.max(...houses.map((d) => d.h)), back = g.to("back", Math.max(0, (top - 375) / 242), 0.05), deep = 330 * Math.max(0, back - 1);
+      const top = Math.max(join && line[1] + 39, ...houses.map((_, i) => over(data, i, i === 1 ? join : 0)[1] - 12)), back = g.to("back", Math.max(0, (top - 375) / 242), 0.05), deep = 330 * Math.max(0, back - 1);
       jk = g.to("jk", join, 0.05);
-      a[0] = jk; a[2] = (set.hv ?? -9) >= 0 ? set.hv : set.pick ?? -9; a[3] = level; a[4] = one.x; a[5] = two?.x ?? 0; a[6] = one.h; a[7] = one.z; a[8] = two?.z ?? 0;
+      half = line[0] + (line[1] - line[0]) * jk;
+      a[0] = jk; a[2] = (set.hv ?? -9) >= 0 ? set.hv : set.pick ?? -9; a[3] = half; a[4] = one.x; a[5] = two?.x ?? 0; a[6] = one.h; a[7] = one.z; a[8] = two?.z ?? 0;
       // a picture that stands is the one with the lights on
       a[9] = v.moving ? g.to("dark", set.dark ?? 0, 0.03) : 0;
-      // the words at the line of one half stand where there is room for them
-      for (end = 470; end > -600 && (v.project([end, level, 46])?.[0] ?? 0) > v.w - 190; end -= 10);
+      // so many units the name of a taller house is raised where it would run into that of a lower one: it is 35 pixels high, and a letter takes up to 7.8
+      const there: [x: number, y: number, w: number][] = [];
+      raised = [];
+      for (const i of [...houses.keys()].sort((a, b) => over(data, a)[1] - over(data, b)[1] || houses[b].z - houses[a].z)) {
+        const [x, y, z] = over(data, i, i === 1 ? jk : 0), p = v.project([x, y, z]), q = v.project([x, y + 10, z]), w = houses[i].name.length * 3.9;
+        if (!p || !q || (i === 0 && jk > 0.5)) continue;
+        let to = p[1];
+        for (const [x1, y1, w1] of there.sort((a, b) => b[1] - a[1])) if (Math.abs(to - y1) < 37) to -= (to - y1 + 37) * clamp((w + w1 + 12 - Math.abs(p[0] - x1)) / 8, 0, 1);
+        there.push([p[0], to, w]);
+        raised[i] = ((p[1] - to) / (p[1] - q[1])) * 10;
+      }
+      // the words at the line of one half stand where there is room for them, and not where the edge above would cut them
+      let p = v.project([end = 470, half, 46]);
+      while (p && p[0] > v.w - 190 && end > -600) p = v.project([end -= 10, half, 46]);
+      cut = !!p && p[1] < 66;
       return {
         exp: 1.05, ap: 1.6, focus: 1040 + deep, fog: [2400 + deep, 4300 + deep], bloom: 0.98,
         cam: { ...cam, yaw: -0.3 + Math.sin(v.t * 0.05) * 0.09, ty: 150 + 96 * back, d: 1080 + 330 * back },
         glow: [[0.62, 0.76, 1.2, 2.4, [0.042, 0.028, 0.052]], [0.62, 0.92, 1.8, 3, [0.034, 0.02, 0.016]]], bg: [0.0064, 0.0074, 0.016],
       };
     },
-    // over the two roofs that move, and at the line
-    places: { h0: () => (jk > 0.5 ? null : over(now, 0)), h1: () => (now.houses[1] ? over(now, 1, jk) : null), half: () => [end, now.level, 46] },
+    places: {
+      ...Object.fromEntries(START.slice(0, 10).map((_, i) => [`h${i}`, (): V3 | null => {
+        if (!now.houses[i] || (i === 0 && jk > 0.5)) return null;
+        const [x, y, z] = over(now, i, i === 1 ? jk : 0);
+        return [x, y + (raised[i] ?? 0), z];
+      }])),
+      half: () => (cut ? null : [end, half, 46]),
+    },
   };
 };

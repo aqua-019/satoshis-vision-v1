@@ -14,7 +14,7 @@ const LOOKS = [[0, 5], [12, 5], [200, 5], [60, 20], [120, 1], [300, 0], [299, 10
 
 export default async function check({ R, open, load, mock, until, ready }) {
   const G = await load('grain.ts'), C = await load('../hearth/coins.ts'), facts = await load('facts.ts'), { default: scene } = await load('scene.ts');
-  const now = { xmr: SI.xmr, day: null }, all = Array.from({ length: 21 }, (_, k) => G.run(SI.xmr, k / 1000)), [none, tenth, half, one, two] = [0, 1, 5, 10, 20].map((k) => all[k]);
+  const now = { xmr: SI.xmr, day: null }, all = Array.from({ length: 21 }, (_, k) => G.run(SI.xmr, k / 1000, 980)), [none, tenth, half, one, two] = [0, 1, 5, 10, 20].map((k) => all[k]);
   const words = (s) => [s.head, s.text, s.fig.join('')].join(' | '), off = (a, b) => Math.abs(a / b - 1), M = (n) => (n / 1e6).toFixed(1);
 
   /* the rules */
@@ -31,8 +31,8 @@ export default async function check({ R, open, load, mock, until, ready }) {
   }, LOOKS);
 
   const spring = 210_000 / 144, halvings = [0, 1, 2, 3].map((n) => G.bitcoin(spring * n + 1) - G.bitcoin(spring * n)), days = (Date.UTC(2026, 11, 26) - Date.UTC(2024, 3, 20)) / 864e5;
-  R.ok(G.bitcoin(0) === 19_687_500 && halvings.every((n, i) => Math.abs(n - 450 / 2 ** i) < 1e-6) && days === 980 && G.daysAt(SI.xmr) === days && none.btc[0] === 19_687_500 + 450 * days && new Date(Date.UTC(2024, 3, 20) + spring * 864e5).toISOString().slice(0, 7) === '2028-04', `Bitcoin: 19,687,500 on 20 Apr 2024, 450 a day since then, and half as much from the spring of 2028 and every four years after. That is ${none.btc[0]} on 26 Dec 2026`, `${G.bitcoin(0)} · ${halvings} · ${days} · ${none.btc[0]}`);
-  R.ok(C.COINS.xmr === SI.xmr && C.YEAR === SI.yr && all.every((r, k) => r.xmr.length === 301 && r.xmr.every((n, y) => off(n, theirs.all[k].xmr[y]) < 1e-9)), `Monero: ${C.COINS.xmr} on 26 Dec 2026 and ${C.YEAR} a year. For each of the 21 losses its silo has the mockup's coins in every one of 300 years`);
+  R.ok(G.bitcoin(0) === 19_687_500 && halvings.every((n, i) => Math.abs(n - 450 / 2 ** i) < 1e-6) && days === 980 && G.daysAt(C.COINS.xmr) === days && G.run(C.COINS.xmr, 0).btc[0] === none.btc[0] && none.btc[0] === 19_687_500 + 450 * days && new Date(Date.UTC(2024, 3, 20) + spring * 864e5).toISOString().slice(0, 7) === '2028-04', `Bitcoin: 19,687,500 on 20 Apr 2024, 450 a day since then, and half as much from the spring of 2028 and every four years after. That is ${none.btc[0]} on 26 Dec 2026`, `${G.bitcoin(0)} · ${halvings} · ${days} · ${none.btc[0]}`);
+  R.ok(C.YEAR === SI.yr && all.every((r, k) => r.xmr.length === 301 && r.xmr.every((n, y) => off(n, theirs.all[k].xmr[y]) < 1e-9)), `Monero: ${C.YEAR} a year. With the mockup's ${SI.xmr} to begin with, for each of the 21 losses its silo has the mockup's coins in every one of 300 years`);
   const apart = Math.max(...all.flatMap((r, k) => r.btc.map((n, y) => Math.abs(n - theirs.all[k].btc[y]))));
   R.ok(apart < 7000 && M(half.btc[200]) === '7.7' && M(half.xmr[200]) === '26.9' && M(G.settles(0.005)) === '31.6', `with 0.5% lost a year there are ${M(half.btc[200])} million of Bitcoin and ${M(half.xmr[200])} million of Monero after 200 years, and Monero settles at ${M(G.settles(0.005))} million. Bitcoin is never ${Math.ceil(apart / 1000)},000 away from the mockup, which counts in months`, `${apart} · ${half.btc[200]} · ${half.xmr[200]}`);
   const last = none.fresh.findIndex((n) => !n), closes = new Date(Date.UTC(2024, 3, 20) + (33 * 210_000 - 840_000) / 144 * 864e5).getUTCFullYear();
@@ -55,12 +55,12 @@ export default async function check({ R, open, load, mock, until, ready }) {
   const S = scene(), a = new Float32Array(64), see = (years, k, coins = SI.xmr) => { S.state({ t: 8, w: 1440, h: 900, scroll: 0, moving: false, project: () => null }, a, { years, loss: k / 1000, coins }, undefined); return [...a.slice(0, 8)]; };
   const looks = LOOKS.map(([y, k]) => see(y, k)), far = Math.max(...looks.flatMap((l, i) => l.map((x, j) => Math.abs(x - theirs.looks[i][j]))));
   R.ok(far < 0.002, `how full the silos are, what falls in, what runs out and where the ring lies is as in the mockup in ${LOOKS.length} states`, looks.map((l, i) => `${LOOKS[i]}: ${l.map((x) => x.toFixed(4))}\n     ${' '.repeat(String(LOOKS[i]).length)}  ${theirs.looks[i].map((x) => x.toFixed(4))}`).join('\n     '));
-  const run = (t, years) => { S.state({ t, w: 1440, h: 900, scroll: 0, moving: true, project: () => null }, a, { years, loss: 0.005, coins: SI.xmr }, undefined); return S.places.now(); };
-  see(0, 5);
+  const run = (t, years) => { S.state({ t, w: 1440, h: 900, scroll: 0, moving: true, project: () => null }, a, { years, loss: 0.005, coins: C.COINS.xmr }, undefined); return S.places.now(); }, own = G.run(C.COINS.xmr, 0.005);
+  see(0, 5, C.COINS.xmr);
   const steps = Array.from({ length: 400 }, (_, i) => run(8 + i / 60, 300)), sinks = steps.filter(([b], i) => !i || b < steps[i - 1][0]).length;
-  see(300, 5);
+  see(300, 5, C.COINS.xmr);
   const [btc, xmr] = S.places.now();
-  R.ok(sinks > 50 && M(steps[0][0]) === '20.1' && Math.abs(steps[399][0] - btc) < 1e3 && btc === half.btc[300] && xmr === half.xmr[300], `what stands above the silos are the coins that lie in them just then, and in the end those of the last year: ${M(btc)} and ${M(xmr)} million`, `${sinks} steps · ${steps[0]} · ${steps[399]} · ${btc} · ${xmr}`);
+  R.ok(sinks > 50 && M(steps[0][0]) === '20.1' && Math.abs(steps[399][0] - btc) < 1e3 && btc === own.btc[300] && xmr === own.xmr[300], `what stands above the silos are the coins that lie in them just then, and in the end those of the last year: ${M(btc)} and ${M(xmr)} million`, `${sinks} steps · ${steps[0]} · ${steps[399]} · ${btc} · ${xmr}`);
 
   /* the page */
 
@@ -69,24 +69,25 @@ export default async function check({ R, open, load, mock, until, ready }) {
   const shows = (page, ...parts) => until(page.waitForFunction((parts) => { const t = [...document.querySelectorAll('.stage .lab')].map((e) => e.textContent); return parts.every((p, i) => t[i] === p); }, parts, { timeout: 15_000 }));
   await Promise.all([
     async () => { // the chain answers, 1,020 days later
-      const page = await open({ still: true, feeds: on(SI.xmr + 432 * 1020) });
+      const page = await open({ still: true, feeds: on(C.COINS.xmr + 432 * 1020) });
       await ready(page);
       const count = await shows(page, 'Bitcoin20.5 million', 'Monero19.3 million'), text = await page.locator('main').innerText(), chart = page.locator('.wrap .cv'), says = await chart.getAttribute('aria-label');
-      R.ok(count && !text.includes('26 Dec 2026') && G.bitcoin(2000) === 20_343_750 + 225 * (2000 - spring), `it counts from what the chain has now, and Bitcoin goes on with the days: ${M(G.bitcoin(2000))} and ${M(SI.xmr + 432 * 1020)} million after 1,020 more`, `${await plates(page)} · ${G.bitcoin(2000)}`);
+      R.ok(count && !text.includes('26 Dec 2026') && G.bitcoin(2000) === 20_343_750 + 225 * (2000 - spring), `it counts from what the chain has now, and Bitcoin goes on with the days: ${M(G.bitcoin(2000))} and ${M(C.COINS.xmr + 432 * 1020)} million after 1,020 more`, `${await plates(page)} · ${G.bitcoin(2000)}`);
       const [slider, note] = await page.locator('.dock').evaluate((e) => ['Lost each year', 'Nobody knows how much is lost'].map((t) => [...e.children].find((x) => x.textContent.startsWith(t))?.getBoundingClientRect().toJSON()));
       R.ok(note && note.left > slider.right && note.left - slider.right < 30 && note.top < slider.bottom && note.bottom > slider.top, 'beside the slider it says that nobody knows how much is lost', JSON.stringify([slider, note]));
       await slide(page, 'Lost each year', 0);
       const free = await chart.getAttribute('aria-label');
       R.ok(says.includes('with 0.5% lost each year. Bitcoin: ') && free.includes('with nothing lost. Bitcoin: 21.0 million, 21.0 million and 21.0 million. Monero: '), 'the label of the drawing says the numbers, and others when another share is lost', `${says}\n     ${free}`);
       const cited = Object.values(facts).filter((x) => x?.href);
-      R.ok(cited.length === 2 && facts.half.start === 50 && facts.half.every === 210_000 && facts.rule.minute * 2 === C.BLOCK, `it has ${cited.length} fixed facts with a day and a link: Bitcoin's rule and Monero's`);
+      R.ok(cited.length === 3 && facts.half.start === 50 && facts.half.every === 210_000 && facts.rule.minute * 2 === C.BLOCK && facts.coins.xmr === C.COINS.xmr, `it has ${cited.length} fixed facts with a day and a link: Bitcoin's rule, Monero's, and how many coins that made by 26 Dec 2026`);
+      R.ok(text.includes('If one coin in 200 is lost each year, as many are lost as come in once there are 31.6 million, and there it stays.') && M(G.settles(1 / 200)) === '31.6', 'it says where Monero settles, and not that the two are equal there');
       await page.context().close();
     },
     async () => { // nobody answers, and later on the chain does
       let answers = null;
       const page = await open({ still: true, feeds: (url) => answers?.(url), before: (p) => p.addInitScript(() => { window.__XMR_TIER_MS__ = { record: 400 }; }) });
       await ready(page);
-      const line = 'The coins are counted from those of 26 Dec 2026.', silent = await card(page), count = await shows(page, 'Bitcoin20.1 million', 'Monero18.9 million');
+      const line = 'The coins are counted from those of 26 Dec 2026.', silent = await card(page), count = await shows(page, 'Bitcoin20.1 million', 'Monero18.8 million');
       answers = feeds;
       const gone = await until(page.waitForFunction((t) => !document.querySelector('main').innerText.includes(t), line, { timeout: 10_000 }));
       R.ok(silent.includes(line) && count && gone, 'a silent feed does not stop it: it runs on with the coins of 26 Dec 2026 and names that day, until the chain answers', `${silent} · ${await plates(page)}`);
@@ -111,7 +112,9 @@ export default async function check({ R, open, load, mock, until, ready }) {
       await slide(page, 'Lost each year', 20); await slide(page, 'Years from now', 300);
       const end = await card(page), phone = await tall();
       await page.setViewportSize({ width: 1440, height: 900 });
-      const wide = await until(page.waitForFunction(() => document.querySelector('.stage .lab').checkVisibility())) && await tall();
+      // the words in the picture are there at once, and the line leaves a step later
+      await until(page.waitForFunction(() => document.querySelector('.stage .lab').checkVisibility() && [...document.querySelectorAll('.dcard p')].filter((e) => e.textContent.includes('Bitcoin')).at(-1).getBoundingClientRect().height <= 1, null, { timeout: 10_000 }));
+      const wide = await tall();
       R.ok(first.includes('Now: Bitcoin 20.1 million, Monero 18.9 million.') && year.includes('In 1 year: Bitcoin 20.2 million, Monero 18.9 million.') && end.includes('In 300 years: Bitcoin 49,000, Monero 7.9 million.') && phone > 15 && wide <= 1, 'on a phone, where no words stand in the picture, the card shows how many there are. On a wide screen that line is for the ear alone', `${phone} and ${wide} px\n     ${first}\n     ${year}\n     ${end}`);
       R.ok(!first.includes(line) && year.includes(line) && end.includes(line), 'with reduced motion the words go on, and it says that the picture does not', `${first}\n     ${end}`);
       await page.context().close();

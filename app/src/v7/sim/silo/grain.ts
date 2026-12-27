@@ -25,8 +25,8 @@ export const daysAt = (xmr: number): number => 980 + Math.max(0, xmr - COINS.xmr
 
 /** For each year from now, 0 to 300, all coins that can still be spent, and what is new for Bitcoin until the next. */
 export interface Run { btc: number[]; xmr: number[]; fresh: number[] }
-export function run(xmr: number, loss: number): Run {
-  const from = daysAt(xmr), made = Array.from({ length: YEARS + 1 }, (_, y) => bitcoin(from + 365.25 * y));
+export function run(xmr: number, loss: number, from = daysAt(xmr)): Run {
+  const made = Array.from({ length: YEARS + 1 }, (_, y) => bitcoin(from + 365.25 * y));
   const r: Run = { btc: [made[0]], xmr: [xmr], fresh: made.slice(1).map((n, y) => n - made[y]) };
   r.fresh.forEach((n, y) => { r.btc.push(r.btc[y] * (1 - loss) + n); r.xmr.push(r.xmr[y] * (1 - loss) + YEAR); });
   return r;

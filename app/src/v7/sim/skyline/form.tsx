@@ -9,7 +9,7 @@ import { R } from "../../../../scripts/routes.mjs";
 import { Frame, Label, useStill } from "../frame";
 import { Choice, Part, inkOf } from "../parts";
 import { rng } from "../random";
-import { FIRST, card, colorOf, halves, need, over, part, picture, plate, read, same, seats, spoken, stand, wallOf, type House, type Town } from "./town";
+import { FIRST, card, colorOf, halves, over, part, picture, plate, read, same, spoken, stand, wallOf, which, type House, type Town } from "./town";
 
 import.meta.glob("./stills/index.ts", { eager: true });
 
@@ -17,8 +17,8 @@ import.meta.glob("./stills/index.ts", { eager: true });
 const THEN = picture(FIRST);
 
 /**
- * The town of the last blocks, asked for once a minute. Until the first answer it is that of 26 Dec 2026, and it
- * says so. `dark`: nobody answers, and what was said last is older than eight minutes, as on the mempool page.
+ * The town of the last blocks, asked for once a minute. Until the first answer it is that of 26 Dec 2026, and the
+ * card says so. `dark`: nobody answers, and what was said last is older than eight minutes, as on the mempool page.
  */
 function useTown(): { town: Town; dark: boolean } {
   const [is, put] = React.useState({ town: FIRST, dark: false }), last = React.useRef(-Infinity);
@@ -32,27 +32,31 @@ function useTown(): { town: Town; dark: boolean } {
 }
 
 export default function Skyline() {
-  const { town, dark } = useTown(), still = useStill(), set = useStage();
+  // where the picture stands it is that of 26 Dec 2026, and so are the names on it and the card. The last blocks are below
+  const { town: last, dark } = useTown(), still = useStill(), set = useStage(), town = still ? FIRST : last, m = last.blocks.length;
   const [{ at, join }, put] = React.useState<{ at: House | null; join: boolean }>({ at: null, join: false });
   const { houses, blocks } = town, pick = at && !dark ? houses.findIndex((h) => same(h, at)) : -1, n = blocks.length;
-  const data = React.useMemo(() => picture(town), [town]), other = town !== FIRST;
-  const then = !still ? "" : dark || other ? "The picture is that of 26 Dec 2026." : join ? "The picture stands still and shows them side by side." : "", says = card(dark ? null : town, pick, join, !!then);
-  // on the still the houses stand side by side, and each name hangs over the one that its pool has there
-  const up = +(join && !dark && !still && town.pools.length > 1), shown = still ? THEN : data, seat = still ? seats(town) : null, of = (i: number) => seat?.[i] ?? i;
+  const data = React.useMemo(() => picture(last), [last]), first = last === FIRST, says = card(dark ? null : town, pick, join, still || first);
+  const then = dark ? "" : !still ? (!first ? "" : join || pick >= 0 ? `The blocks are ${town.when}, until the last ones come.` : "The last ones are on their way.")
+    : join ? "The picture stands still and shows them side by side." : pick < 0 && !first ? `${which(last)} ${m === 1 ? "is" : "are"} below.` : "";
+  // it is lit when these are the last ones. Where they stay those of a day, it names the day
+  const day = still || !(dark || first) ? town.when : null;
+  const up = +(join && !dark && !still && town.pools.length > 1), shown = still ? THEN : data;
   React.useEffect(() => set({ join: up, pick: pick < 0 ? -9 : pick, dark: +dark }));
 
-  const front = (i: number, f: number): V3 => { const s = stand(shown, of(i), up); return [s.x, s.foot + (s.roof - s.foot) * f, s.z + 27]; };
+  const front = (i: number, f: number): V3 => { const s = stand(shown, i, up); return [s.x, s.foot + (s.roof - s.foot) * f, s.z + 27]; };
 
   return (
     <Frame
       id="skyline" scene={() => import("./scene")} data={data} title={<>Who builds <em>the tallest?</em></>} card={360}
-      chips={<span className={dark ? "chip" : "chip on"}>{town.when && town !== FIRST ? `Blocks ${town.when}` : n === 1 ? "The last block" : `The last ${n} blocks`}</span>} past={dark || join || other} aloud={false}
+      chips={<span className={dark || town.when ? "chip" : "chip on"}>{day ? `Blocks ${day}` : n === 1 ? "The last block" : `The last ${n} blocks`}</span>} past={dark || join} aloud={false}
       over={dark ? null : (
         <>
+          {/* the card is taller there, and would cover half of the name at the left end */}
           {houses.map((h, i) => (
-            <Label key={i} at={still || i > 1 ? over(shown, of(i)) : `h${i}`} x={-0.5} y={-1} style={{ textAlign: "center", color: wallOf(h) }}>{plate(h)}<span>{h.n}</span></Label>
+            <Label key={i} at={still ? over(THEN, i) : `h${i}`} x={-0.5} y={-1} dx={still && join && i === 8 ? 44 : 0} style={{ textAlign: "center", color: wallOf(h) }}>{plate(h)}<span>{h.n}</span></Label>
           ))}
-          <Label at={still ? [470, THEN.level, 46] : "half"} y={-1.2} style={{ color: "#FF9AAA" }}>half of all blocks</Label>
+          {still ? null : <Label at="half" y={-1.2} style={{ color: "#FF9AAA" }}>half of all blocks</Label>}
         </>
       )}
       spots={dark ? undefined : {
@@ -80,13 +84,13 @@ export default function Skyline() {
       <Part
         title={<>One after <em>the other</em></>}
         text={dark ? "A grain for each of the last blocks, in the order in which they were found. They light up when the list of who found them answers again."
-          : `The same ${n === 1 ? "block" : `${n} blocks`} in the order in which they were found, a grain for each. A full one is proven by the key that the pool gives out, a half one is only named on the pool’s own website, and an empty one is not known.`}
+          : `${last !== town ? which(last) : `The same ${m === 1 ? "block" : `${m} blocks`}`} ${m === 1 ? "as a grain" : "in the order in which they were found, a grain for each"}. A full one is proven by the key that the pool gives out, a half one is only named on the pool’s own website, and an empty one is not known.`}
       >
-        <Order town={town} dark={dark} />
+        <Order town={last} dark={dark} />
       </Part>
       <Part title={<>How many <em>have half?</em></>}>
         <div className="two3">
-          <Shares town={town} dark={dark} />
+          <Shares town={last} dark={dark} />
           <div>
             <b style={{ font: "italic 500 27px/1.12 var(--voice)" }}>What he could do, and what not</b>
             <p className="mut" style={{ marginTop: 10 }}>Whoever has more than half can keep payments out for a while and take back his own. He can’t take your coins, can’t make any, and can’t see into a payment.</p>
@@ -142,7 +146,7 @@ function Shares({ town, dark }: { town: Town; dark: boolean }) {
       <div className="big3"><b>{big}</b><span>{what}</span></div>
       <div
         ref={box} className="cv" role="img" style={{ height: 150 }}
-        aria-label={dark ? "A line at one half, and no shares beside it." : `The shares of the pools laid end to end, with a line at one half${need(town) > 0 ? "" : ", which they do not pass"}: ${pools.map((p) => `${p.name} ${part(p.n, all)}`).join(", ") || "none is known"}.`}
+        aria-label={dark ? "A line at one half, and no shares beside it." : `The shares of the pools laid end to end, with a line at one half${2 * blocks.filter((b) => b[1]).length > all ? "" : ", which they do not pass"}: ${pools.map((p) => `${p.name} ${part(p.n, all)}`).join(", ") || "none is known"}.`}
       />
     </div>
   );

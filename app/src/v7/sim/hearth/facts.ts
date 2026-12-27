@@ -16,3 +16,9 @@ export const years = {
   href: "https://github.com/monero-project/monero/blob/master/src/cryptonote_basic/cryptonote_basic_impl.cpp",
   day: "2026-12-27",
 };
+
+/**
+ * All coins on 26 Dec 2026, in XMR, after block 3,836,451. By the formula in the code a block brings 0.6 XMR and not
+ * more once there are 18,132,171, and since then there were 1,194,829 blocks.
+ */
+export const coins = { xmr: 18849069, href: years.href, day: "2026-12-26" };

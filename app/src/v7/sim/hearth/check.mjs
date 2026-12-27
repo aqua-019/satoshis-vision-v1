@@ -35,8 +35,8 @@ export default async function check({ R, open, load, mock, until, ready }) {
     root.querySelectorAll('[data-he]')[1].click();
     return { fed, out: card() };
   });
-  const mine = [C.COINS.xmr, C.YEAR, F.FEES.xmr, ...facts.years.xmr], said = Array.from({ length: 201 }, (_, y) => words(F.card(now(HE.now), paid(HE.fee), y, true))), other = said.flatMap((t, y) => (t === theirs.fed[y] ? [] : [`${y}: ${t}\n     ${theirs.fed[y]}`]));
-  R.ok(JSON.stringify(mine) === JSON.stringify([HE.now, HE.yr, HE.fee, ...HE.Y.slice(0, 12)]) && C.BLOCK === 0.6 && C.BLOCK * 720 === 432 && C.YEAR === 157_788, `it counts with the mockup's numbers: ${C.BLOCK} XMR a block, ${C.BLOCK * 720} a day and ${C.YEAR} a year, and ${C.COINS.xmr} on 26 Dec 2026`, `${mine}\n     ${JSON.stringify(HE)}`);
+  const mine = [C.YEAR, F.FEES.xmr, ...facts.years.xmr], said = Array.from({ length: 201 }, (_, y) => words(F.card(now(HE.now), paid(HE.fee), y, true))), other = said.flatMap((t, y) => (t === theirs.fed[y] ? [] : [`${y}: ${t}\n     ${theirs.fed[y]}`]));
+  R.ok(JSON.stringify(mine) === JSON.stringify([HE.yr, HE.fee, ...HE.Y.slice(0, 12)]) && C.BLOCK === 0.6 && C.BLOCK * 720 === 432 && C.YEAR === 157_788, `it counts with the mockup's numbers: ${C.BLOCK} XMR a block, ${C.BLOCK * 720} a day and ${C.YEAR} a year, and ${F.FEES.xmr} XMR a block in fees on ${F.FEES.day}`, `${mine}\n     ${JSON.stringify(HE)}`);
   R.ok(!other.length && words(F.card(now(HE.now), paid(HE.fee), 0, false)) === theirs.out, `the card says the mockup's words in every one of 201 years, from “${said[0].split(' | ')[2]}” to “${said[200].split(' | ')[2]}”, and when the fire is out`, `${other.slice(0, 3).join('\n     ')}\n     ${words(F.card(now(HE.now), paid(HE.fee), 0, false))}\n     ${theirs.out}`);
   const p = await points({ load, mock }, 'hearth');
   R.ok(p.mine === p.theirs, `the picture has the mockup's points, one by one: ${p.G.n}`, `${p.mine}\n     ${p.theirs}`);
@@ -52,11 +52,15 @@ export default async function check({ R, open, load, mock, until, ready }) {
   const each = facts.years.xmr.map((n, i) => off(n, at[i] - (at[i - 1] ?? 0))), turn = ENDS.map(([, t], i) => Math.abs(t - Date.UTC(2015 + i) / 1000) / 60);
   R.ok(off(C.BEFORE, at[11]) < 0.001 && Math.max(...each) < 0.001 && Math.max(...turn) < 12, `the twelve years add up to ${C.BEFORE} XMR. Monero's own formula gives ${at[11].toFixed(0)} at block ${ENDS[11][0]}, the last of 2025, and in no year is it a thousandth more or less`, `${each.map((x) => x.toFixed(6))} · ${turn.map((x) => x.toFixed(1))} minutes`);
 
+  // the mockup's coins of 26 Dec 2026 are the formula's, as if a block had never been paid less for being large. On the chain the floor came with FLOOR
+  const least = Number((1n << 64n) - 1n - (600_000_000_000n << 19n)) / 1e12, had = least + C.BLOCK * (3_836_451 - F.FLOOR.height + 1);
+  R.ok(Math.abs(C.COINS.xmr - had) < 1 && HE.now - C.COINS.xmr === 1266 && new Date(facts.coins.day).toUTCString().slice(5, 16) === C.COINS.day, `until the chain answers it counts with what it had on ${C.COINS.day}: ${least.toFixed(0)} XMR when a block came to ${C.BLOCK}, and that with each of ${3_836_451 - F.FLOOR.height + 1} since then, ${C.COINS.xmr}. The mockup has ${HE.now - C.COINS.xmr} more`, `${C.COINS.xmr} · ${had}`);
+
   // the new coins of a year against all that there are at its end
   const full = F.columns(HE.now).of.map((n, i) => (i === 12 ? C.YEAR : n)), part = full.map((n, i) => n / sum(full.slice(0, i + 1))), later = Array.from({ length: 201 }, (_, y) => F.share(HE.now, y)), falls = (a) => a.every((x, i) => !i || x < a[i - 1]);
   R.ok(falls(part) && falls(later) && later.every((x, y) => off(x, C.YEAR / (HE.now + 157_788 * y)) < 1e-12), `the share of new coins falls every year: from ${(100 * part[1]).toFixed(0)}% in 2015 to ${(100 * part[12]).toFixed(2)}% in 2026, and to ${(100 * later[200]).toFixed(2)}% after 200 years`, `${part.map((x) => x.toFixed(5))}`);
   const [here, eve, next, far] = [HE.now, C.BEFORE + C.YEAR - 1, C.BEFORE + C.YEAR + 5000, C.BEFORE + 3.5 * C.YEAR].map((n) => F.columns(n));
-  R.ok([here, eve, next, far].every((c) => c.of.length === 47 && c.of.slice(0, 12).join() === facts.years.xmr.join() && c.of.every((n, i) => i < 12 || 2014 + i === c.year || n === C.YEAR)) && here.year === 2026 && here.of[12] === 155_148 && eve.of[12] === C.YEAR - 1 && next.year === 2027 && next.of[13] === 5000 && far.year === 2029 && far.of[15] === C.YEAR / 2, `this year's column is what the chain has above the twelve: ${here.of[12]} XMR on 26 Dec 2026. After New Year it is ${C.YEAR}, and the next one begins`, [here, eve, next, far].map((c) => `${c.year}: ${c.of.slice(11, 17)}`).join(' · '));
+  R.ok([here, eve, next, far].every((c) => c.of.length === 47 && c.of.slice(0, 12).join() === facts.years.xmr.join() && c.of.every((n, i) => i < 12 || 2014 + i === c.year || n === C.YEAR)) && here.year === 2026 && here.of[12] === 155_148 && eve.of[12] === C.YEAR - 1 && next.year === 2027 && next.of[13] === 5000 && far.year === 2029 && far.of[15] === C.YEAR / 2, `this year's column is what the chain has above the twelve: ${here.of[12]} XMR with the mockup's coins. After New Year it is ${C.YEAR}, and the next one begins`, [here, eve, next, far].map((c) => `${c.year}: ${c.of.slice(11, 17)}`).join(' · '));
 
   const see = (set) => { const a = new Float32Array(64), S = scene(); S.state({ t: 8, w: 1440, h: 900, scroll: 0, moving: false, project: () => null }, a, set, undefined); return [a[0], a[1]]; }, sizes = [0, 1, 50, 100, 200].map((y) => see({ fed: 1, heap: F.heap(HE.now, y), years: y })), out = see({ fed: 0, heap: F.heap(HE.now, 0), years: 0 });
   R.ok(sizes.every(([fire, heap], i) => fire === 1 && (!i || heap > sizes[i - 1][1])) && Math.abs(sizes[4][1] - 1) < 1e-6 && Math.abs(sizes[0][1] ** 2 - HE.now / (HE.now + 200 * HE.yr)) < 1e-6 && out[0] < 0.05 && out[1] === sizes[0][1], `the fire keeps its size, and the heap grows with the coins: from ${(100 * sizes[0][1]).toFixed(0)} to 100 parts of its width in 200 years`, `${sizes.join(' · ')} · ${out}`);
@@ -77,12 +81,12 @@ export default async function check({ R, open, load, mock, until, ready }) {
   /* the page */
 
   const card = (page) => page.locator('.dcard').evaluate((e) => [...e.querySelectorAll('b, p, .d-sc')].filter((x) => !x.parentElement.closest('.d-sc, p')).map((x) => x.textContent.trim()).filter(Boolean)), press = (page, name) => page.getByRole('button', { name, exact: true }).click();
-  const plate = (page) => page.$$eval('.stage .lab', (all) => all.filter((e) => e.checkVisibility()).map((e) => e.innerText.replace(/\s+/g, ' ').trim()).join()), has = (page, text) => until(page.waitForFunction((t) => document.querySelector('.dcard').textContent.includes(t), text, { timeout: 10_000 })), column = (page) => page.locator('.three > div').first().innerText();
+  const plate = (page) => page.$$eval('.stage .lab', (all) => all.filter((e) => e.checkVisibility()).map((e) => e.innerText.replace(/\s+/g, ' ').trim()).join()), column = (page) => page.locator('.three > div').first().innerText();
   await Promise.all([
     async () => { // the chain answers
       const page = await open({ still: true, feeds: on(19_500_000, [0.61, 0.612, 0.6149]) });
       await ready(page);
-      await has(page, '19.5 million');
+      await until(page.waitForFunction(() => !document.querySelector('main').innerText.includes('26 Dec 2026'), null, { timeout: 10_000 }));
       const first = (await card(page)).join(' | '), label = await plate(page);
       await press(page, 'Never fed again');
       const cold = (await card(page)).join(' | '), gone = await plate(page), fees = await column(page), text = await page.locator('main').innerText(), link = page.locator('main a[href="/live/mempool?block=2641623"]'), says = [await link.innerText(), await link.getAttribute('aria-label')].join(' · ');
@@ -92,7 +96,7 @@ export default async function check({ R, open, load, mock, until, ready }) {
       R.ok(first.endsWith('all the coins so far. | 19.5 million XMR · 0.81% new a year') && cold.endsWith('A block would pay 0.012 XMR instead of 0.612') && /^0\.012 XMR\s/.test(fees) && fees.includes('on average in the last 3 blocks,') && !text.includes('26 Dec 2026'), 'it counts from what the chain has now, and from the fees of the last blocks', `${first}\n     ${cold}\n     ${fees}`);
       R.ok(label === 'the next block 0.6 XMR' && !gone && again.startsWith('In 1 year. | ') && pressed === 'Fed for ever', 'when the fire is out there is no next block, and whoever moves the years on feeds it again', `${label} · ${gone} · ${again} · ${pressed}`);
       const cited = [...Object.values(facts).filter((x) => x?.href), F.FLOOR];
-      R.ok(says === '9 June 2022 · 9 June 2022, block 2,641,623' && F.FLOOR.height === 2_641_623 && cited.length === 3, `it has ${cited.length} fixed facts with a day and a link. One goes to block ${F.FLOOR.height}, the first with 0.6 XMR and not more`, says);
+      R.ok(says === '9 June 2022 · 9 June 2022, block 2,641,623' && F.FLOOR.height === 2_641_623 && cited.length === 4, `it has ${cited.length} fixed facts with a day and a link. One goes to block ${F.FLOOR.height}, the first with 0.6 XMR and not more`, says);
       await page.context().close();
     },
     async () => { // nobody answers, and later on the chain does
@@ -104,7 +108,7 @@ export default async function check({ R, open, load, mock, until, ready }) {
       await press(page, 'Never fed again');
       const fees = (await card(page)).join(' | ');
       await press(page, 'Fed for ever');
-      R.ok(coins.endsWith('all the coins so far. | The coins are counted from those of 26 Dec 2026. | 18.9 million XMR · 0.84% new a year') && fees.endsWith('| The fees are those of 26 Dec 2026. | A block would pay 0.009 XMR instead of 0.609') && below.includes('on average in the 720 blocks up to 26 Dec 2026,'), 'a silent feed does not stop it: it runs on with the coins and the fees of 26 Dec 2026, and names that day', `${coins}\n     ${fees}\n     ${below}`);
+      R.ok(coins.endsWith('all the coins so far. | The coins are counted from those of 26 Dec 2026. | 18.8 million XMR · 0.84% new a year') && fees.endsWith('| The fees are those of 26 Dec 2026. | A block would pay 0.009 XMR instead of 0.609') && below.includes('on average in the 720 blocks up to 26 Dec 2026,'), 'a silent feed does not stop it: it runs on with the coins and the fees of 26 Dec 2026, and names that day', `${coins}\n     ${fees}\n     ${below}`);
       answers = feeds;
       const day = await until(page.waitForFunction(() => !document.querySelector('main').innerText.includes('26 Dec 2026'), null, { timeout: 10_000 })), then = asked;
       await page.waitForTimeout(1600);
