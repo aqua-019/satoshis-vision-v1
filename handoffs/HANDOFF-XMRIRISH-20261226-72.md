@@ -171,7 +171,10 @@ REVIEW: two rounds, each in a fresh context.
   - **High:** the page said that only the receiver can read the number in the two boxes. The sender knows it as well. The sentence is right now.
   - **Medium, repaired:** the link to the "same payment", which is not on today's `/monero/tech` · the amounts over the right pan that ran together · three kinds of gap in the list of D · one more thing that `verify-reduce` had asked.
   - **Low, repaired all the same,** because section 3 or 4 asks for it, or because it was a line of this report: a sentence round a number of the Balance · two texts of checks that said more than they look at · building in pieces of over 50 ms · four lines here. The other four stand in NOTES.
-- **Round 2:** to follow
+- **Round 2, on `251539f`, only what had changed:** `design-reviewer` once, for the pages and the pictures, and `director-quality` once, for the words, the figures and the checks. 7 findings, 6 different ones: 1 Medium, 5 Low.
+  - **Medium, repaired in `6f1ffb7`:** on a phone the two open amounts over the left pan of the Balance read as one number, "16.876.92". The check of round 1 had missed it, for it looked at 1,440 px alone.
+  - **Low:** that check was too weak at 1,440 px, too, and is repaired with it. Three quotes in the list of D and one sentence on the tab Tech were wrong here, and are right now. The other two stand in NOTES.
+  - **What was repaired after round 2** was seen by the gate, by its planted faults and by me, and by no second pair of eyes. So were the shorter pieces in which the three pictures are built since then.
 SCENARIO-STATUS: none, normal mode
 LOOP LOG: to follow
 
@@ -183,9 +186,9 @@ LOOP LOG: to follow
 
 | | Its script | First load with it, gzip | Its stylesheet, gzip | Its scene, gzip | Points in the picture | Stills |
 |---|---|---|---|---|---|---|
-| Assembly line | 7,340 | 106,499 | 143 | 3,014 | 149,830 | 85,772 and 37,402 |
-| Two-key chamber | 6,546 | 105,942 | 121 | 2,608 | 191,738 | 85,700 and 43,730 |
-| Balance | 8,430 | 106,871 | 196 | 3,371 | 169,956 | 84,698 and 38,842 |
+| Assembly line | 7,340 | 106,489 | 143 | 3,021 | 149,830 | 85,772 and 37,402 |
+| Two-key chamber | 6,546 | 105,930 | 121 | 2,616 | 191,738 | 85,700 and 43,730 |
+| Balance | 8,430 | 106,857 | 196 | 3,389 | 169,956 | 84,698 and 38,842 |
 
 **Every number that the gate compares with the mockup**
 
@@ -193,7 +196,7 @@ LOOP LOG: to follow
 - **Assembly line:** the five of its legend, 80, 74, 110, 640, 608. The four in the mockup of `/monero/tech`, 682, 720, 110, 21. The colour of each of the 1,533 dots, 111 in a row. Where the names of the gates stand, at each of the six places.
 - **Two-key chamber:** 40 throws of the dice, eight numbers each. The first: dice 57,412, sent along 897,840, public number 364,280, private number 48,271, and 478,901 on both sides. The ten of the thousand boxes: 44, 107, 167, 267, 315, 596, 734, 823, 972, 998. The card for one payment up to twelve, for the world and for the wallet.
 - **Balance:** 120 payments, forty from each sender: every amount, five locks and two products each, and whether they agree. The first: 16.87 and 6.92 go in, 11.24, 12.54 and 0.01 come out, and both sides give 339,035,991. With five coins too many the right one gives 2,139,374,953.
-- **Once, by hand, and not in the gate:** the 511,524 points of the three pictures are the mockup's, but for the two amounts over the right pan of the Balance. The numbers that a scene hands over were compared in 720, 1,680 and 960 moments. Two of them differ when the page opens: the fourth crystal, and the wave over the lamps of the Balance. All three stand below.
+- **Once, by hand, and not in the gate:** the 511,524 points of the three pictures are the mockup's, but for the four amounts in the open letters of the Balance. The numbers that a scene hands over were compared in 720, 1,680 and 960 moments. Two of them differ when the page opens: the fourth crystal, and the wave over the lamps of the Balance. All three stand below.
 
 **The list of D: what the old three say and the new ones do not.** `M` = left out by the mockup. "Nowhere else" = on no other page of V7: neither in a mockup in `docs/v7-mockups`, nor in `app/src/v7`, nor on the mempool page and Updates, which stand already. "The tab Tech", "Origin" and "Learn" mean the new pages of the mockup. "Today's Timeline" is the one that stands now.
 
@@ -276,10 +279,10 @@ LOOP LOG: to follow
 | "Σ inputs = Σ outputs + fee" | "What goes in", "what comes out, and the fee". In the old drawing the fee lay in no pan. |
 | "COMMITMENT 32 B, Pedersen · per envelope" | M. Tech has 64 for two of them. |
 | "RANGE PROOF ≈ 96 B, BP+ · per output" | Wrong: 640 for the two boxes of a payment. `?p=ringct` has it. |
-| "HIDDEN ADD-OP C₁ + C₂ equals C₃", "Anyone can verify that C₁ + C₂ = C₃ — that the inputs equal the outputs — without ever seeing the individual values." | "Multiply the locks on both sides, and they agree exactly when the amounts do." "The real sums run on a curve, where points are added." The old sentence had left the fee out. |
+| "HIDDEN ADD-OP C₁ + C₂ equals C₃", "Anyone can verify that C₁ + C₂ = C₃ — that the inputs equal the outputs — without ever seeing the individual values." | "Multiply the locks on both sides, and they agree exactly when the amounts do." "In Monero … the sums run on a curve, where points are added." The old sentence had left the fee out. |
 | "VERIFICATION log(n), bulletproofs" | Wrong: the size grows like that, and not the checking. `?p=ringct`: "More boxes make it only a little longer." |
-| "How commitments hide and prove at once", "A Pedersen commitment C = aG + rH lets you publish "a sealed envelope" whose value you can later prove, but never reveal." | "Each amount is locked into a number that gives nothing away." The formula has it the wrong way round, in Monero the random number goes with G: M. "Never reveal" is wrong, the receiver reads it with every payment. |
-| "G and H are two elliptic-curve generators." | "The real sums run on a curve." That there are two: M, nowhere else. |
+| "How commitments hide and prove at once", "A Pedersen commitment C = aG + rH lets you publish "a sealed envelope" whose value you can later prove, but never reveal." | "Each hidden amount is locked into a number that gives nothing away." The formula has it the wrong way round, in Monero the random number goes with G: M. "Never reveal" is wrong, the receiver reads it with every payment. |
+| "G and H are two elliptic-curve generators." | "In Monero … the sums run on a curve." That there are two: M, nowhere else. |
 | "a is the value (amount). r is a random blinding factor." | "… because a random one goes in with it." This is not in the mockup. |
 | "Bulletproofs+ adds the second proof: "every a is in [0, 2⁶⁴)" — i.e. nobody minted a negative amount." | "… a second proof, that each box that comes out holds between 0 and 18.4 million XMR. Minus three has no place on that line." |
 | "The two proofs together make confidential transactions mathematically airtight." | M. "Airtight" promises too much: the ring signature has a part in it, and all of it rests on the curve being hard. |
@@ -292,14 +295,14 @@ LOOP LOG: to follow
 - Where the picture stands still, the card says what the picture shows, once something else has been picked.
 - `pow()` of what may be below zero is a product, and what the shaders never used is gone. The room for points is little more than there are.
 - Every fixed fact has its link. That makes seven, where the mockup has one.
-- **The points are built in more and shorter pieces.** On a processor six times slower the longest piece is 46, 33 and 40 ms, in eight cold runs each. It moves no point.
+- **The points are built in more and shorter pieces.** On a processor six times slower the longest piece was 42, 37 and 55 ms at most, in sixteen cold runs each. One run of the 48 was over 50. What is left there is the browser translating the code for the first time, and no pause can cut that. Time tide, measured beside them, had 43 to 67. It moves no point.
 
 *Assembly line*
 - **Sentences that were not quite true.** "Nobody but you and the receiver can read" the lock, and "nobody else can tell": the two of you can. "Of the smallest unit" after 2 to the power of 64, because the slider beside it counts in XMR. "The fee included." "Closes what the others leave open" for "hides", because a proof hides nothing.
 - **The bytes add up now.** The legend's five make 1,512 of the 1,533, so a line below it names the 21 that stand in the open. Two boxes: the 11 bytes of the encrypted payment ID are "a number that only you and the receiver can read". Seal: "and the lock on what goes in".
 - "More boxes make it only a little longer" is new. It keeps what the old one said of the size of the proof.
 - The payment has its day, its block, its "one coin in", and its whole id, so that anybody can look it up anywhere. No address of the site holds the id.
-- Beside it a link leads to `/monero/tech`: "The tools behind the gates, one by one". That is true of the page of today and of the one that -64 builds.
+- Beside it a link leads to `/monero/tech`: "The tools behind the gates, one by one". That is true of the page that -64 builds. The one of today has no word on the range proof, the fourth gate.
 - The haze behind the first gate is the same for every amount. In the mockup another amount shifts the random numbers of all that is built after it, and so the whole picture.
 - On a phone the six places take two rows, the legend wraps, and the drawing has about 58 dots in a row where the mockup has 52.
 - The drawing says its six parts to the ear. The amount is read out by the slider alone.
@@ -313,7 +316,7 @@ LOOP LOG: to follow
 - When the page opens, three crystals are there and the fourth is growing, as after "Pay again". In the mockup all four are there at once.
 
 *Balance*
-- **The open letters:** the two amounts over the right pan stand twelve units further out each. In the mockup they run together, and the minus of "−3.00" lies in the 8 beside it.
+- **The open letters:** the two amounts over a pan hang further apart, by 8 units each on the left and by 12 on the right, and all at one depth. In the mockup those on the right run together, and the minus of "−3.00" lies in the 8 beside it. On a phone those on the left read as one number, too. Now the room between two amounts is at least twice the widest gap inside of one, by a sum over 3,000 payments, at 390, 1,440 and 1,760 px and over the whole sway of the camera.
 - **The second sender:** "has put more in the right pan than lies in the left one. Nobody has to read the letters: everybody sees the scale tip." In the mockup nobody can read them, and the receiver can.
 - "Only the fee is open to everybody" is said on the card, because the receiver reads his amount as well.
 - The wave over the lamps does not run when the page opens. The frame lets a picture begin at the second of its still, and there the mockup's first wave is over. It runs for each payment and each sender after that.
@@ -332,7 +335,7 @@ LOOP LOG: to follow
 |---|---|
 | Assembly line, 8 assertions | the range proof doubles once too often → the six parts · another number in the tab Tech → the four · the payment not named as a real one, and its id cut short → what the page says of it · the colours one gate too late → the dots · a slider that goes down to nothing → the amounts · the amount goes on after the first gate → the picture after it · the slider does not reach the picture → its points · the camera of the fourth gate stands at the third → the six places |
 | Two-key chamber, 6 assertions | another private number, and the secret itself sent along → the 40 throws and the thousand · the world sees the ten as well → the thousand boxes · "One of them are yours" → the card · the sum read out as well, and dice that answer to a mouse alone → the dice · the picture does not hear of the next payment → the crystals |
-| Balance, 7 assertions | another second base, and random numbers that do not cancel out → the 120 payments · less than nothing let through → the thousand of each sender · only the colour says that the products differ → what the page says · the amount of a closed letter in an attribute → closed letters · the columns as narrow as the frame's → the room for ten digits · the two amounts as close as in the mockup → that they can be told apart · letters that stay closed in the picture → the picture |
+| Balance, 7 assertions | another second base, and random numbers that do not cancel out → the 120 payments · less than nothing let through → the thousand of each sender · only the colour says that the products differ → what the page says · the amount of a closed letter in an attribute → closed letters · the columns as narrow as the frame's → the room for ten digits · the amounts as close as in the mockup, only those on the left as close as there, and each at the depth of its own letter → that the two over a pan stand clear of each other, at 390 and at 1,440 px · letters that stay closed in the picture → the picture |
 
 **What went, with its subject.** No line of a shared gate was changed.
 
@@ -356,7 +359,7 @@ INFERRED:
 - **The payment stands in `payment.ts`, not in `facts.ts`,** because there is no page to link it to: the site links no block explorer. Its source is the chain. So the page has its day, its block and its whole id, and anybody can look it up. The id stands there as text and in no address of the site, which is L2's rule in -64.
 - **"A commit for each: the sums, the page, the picture"** is read as one commit for each simulator with all three in it.
 - **The haze behind the first gate stays the same for every amount,** because section 3 says "nothing after it".
-- **The amounts over the right pan were moved apart,** because section 3 says that `Open the letters` shows them. It is the one place where a picture is not the mockup's.
+- **The amounts in the open letters were moved apart,** because section 3 says that `Open the letters` shows them. It is the one place where a picture is not the mockup's.
 SCOPE SWEEP: the three folders and this file. Nothing else.
 DISCLOSED:
 - **What I could not look up from here.** The payment: no block explorer can be reached. The session of -64 read it from the chain, and I compared with what stands on its branch: the same id, block and day, 1,533 bytes, one coin in, two boxes out, a ring of 16. Its list of the bytes, kind by kind, has the lengths of my six parts. RFC 8032: `rfc-editor.org` is refused here. L2 read it. I counted the digits: the order of the base point has 76.
@@ -367,6 +370,8 @@ NOTES:
   - At the first gate the digits have two layers, and from the side they can read "112.5" for 12.5. The mockup has the same.
   - At 1,440 by 800 the label of the first gate crosses the title. At 1,440 by 900 with reduced motion it touches the chip "Still picture".
   - With reduced motion the card says "with 12.5 XMR", and in the still no amount can be read.
+  - The outer chain of the right pan crosses the last digit of the right amount at many moments. It can still be read.
+  - The gate takes the id of the payment from `payment.ts`, as the page does. A wrong digit there would stay green. The id was compared by hand with the branch of -64.
   - `cryptonote_config.h` says the 2 to the power of 64 of all coins together. Of one amount `src/ringct/bulletproofs_plus.cc` says it, `maxN = 64`. Section 2 names the first.
 - **`take-stills.mjs` can drop a still without a word.** In a rehearsal `sim/balance` came back without its tall one. It lists the stages as soon as a title is there, and the title of the static file can be there before the simulator is. No gate asks for the tall still of a simulator: `verify-p-sim` compares the wide one, `verify-stage` counts those of all of `sim` together. Whoever takes stills counts them, two for each stage.
 - **`verify-sims` §10** asks nothing of six simulators any more, see "What went". Until -76 and -77 are in, nobody measures how fluent those six are.
@@ -377,7 +382,7 @@ NOTES:
   - Its columns for `.lck` have no room for a number of ten digits on a phone.
   - Labels of two lines sit half a line too low, where the mockup centres them.
   - At 1,440 by 800 the dock lies partly under the status bar, and at 960 by 700 the card covers the left pan of the Balance.
-- **The link to `/monero/tech`** can say "The same payment, taken apart byte by byte" once -64 is in. It is one line in `ringct/form.tsx`, and no check looks at its words.
+- **The link to `/monero/tech`** reads "The tools behind the gates, one by one". Until -64 is in, the page behind it has none for the range proof. After that it can say "The same payment, taken apart byte by byte". It is one line in `ringct/form.tsx`, and no check looks at its words.
 - **The palette finds a simulator only by the word in `protocol-meta.ts`:** "RingCT", "One-time address", "Balance". "Assembly line" and "Two-key chamber" find nothing.
 - **React says "This Suspense boundary received an update before it finished hydrating" (#421)** now and then, when the palette is used while the wall is still waking up. Seen twice in 32 tries, for `decoy` and for `stealth`, both while the address was still `/learn/simulators`. The page came all the same.
 - **Three dates of today's `timeline.ts` are not those of the table in Monero's README:** RingCT on 10 Jan 2017 (5 Jan 2017 there), Bulletproofs in March 2018 (18 Oct 2018), subaddresses in Sept 2018 (they came with 0.12.0, in March 2018).
