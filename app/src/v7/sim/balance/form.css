@@ -1,0 +1,6 @@
+@layer frame, page;
+
+@layer page {
+/* most locks have ten digits, and on a phone the frame's column has no room for them. A head stands over its column */
+.p-sim .lck li:not(.sum) { grid-template-columns: minmax(0, 1fr) 70px 150px; }
+}
