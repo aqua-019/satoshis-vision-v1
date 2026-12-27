@@ -56,7 +56,7 @@ void scene(float kind,float seed,float aux,inout vec3 p,vec3 q,inout vec3 c,inou
         const x = (r() * 2 - 1) * 1000, t = r();
         if (t < .80) G.pt(x, 1.5, (r() * 2 - 1) * 66, [.34, .36, .56], 1.35, 0, r(), 0, 0);
         else { const s = r() < .5 ? -1 : 1; G.pt(x, r() * 9 - 3, s * (69 + r() * 3), [.50, .46, .72], 1.4, 0, r(), 0, 1); }
-        if (i % 5000 === 0) yield;
+        if (i % 2500 === 0) yield;
       }
       // four boxes, each drawn twice: the second one shows after the third gate
       for (let k = 0; k < 4; k++) for (const side of [-1, 1]) {
@@ -65,6 +65,7 @@ void scene(float kind,float seed,float aux,inout vec3 p,vec3 q,inout vec3 c,inou
         for (const y of [-1, 1]) for (const z of [-1, 1]) {
           edge([-S, y * S, z * S], [S, y * S, z * S], 150, .85); edge([y * S, -S, z * S], [y * S, S, z * S], 150, .85); edge([y * S, z * S, -S], [y * S, z * S, S], 150, .85);
         }
+        yield;
         for (let i = 0; i < 1100; i++) {
           const f = Math.floor(r() * 6), u = (r() * 2 - 1) * S, v = (r() * 2 - 1) * S, s = f % 2 ? S : -S, [x, y, z] = f < 2 ? [u, v, s] : f < 4 ? [s, u, v] : [u, s, v];
           G.pt(x, y, z, [.17, .17, .17], 1.3, 1, r(), k, side, 0, 0);
@@ -86,6 +87,7 @@ void scene(float kind,float seed,float aux,inout vec3 p,vec3 q,inout vec3 c,inou
       for (const [n, c] of GATES.entries()) {
         const P = (x: number, y: number, z: number, b = .7, s = 1.5) => G.pt(x, y, z, mul(c, b), s, 2, r(), n);
         for (let i = 0; i < 5200; i++) {
+          if (i % 2500 === 0) yield;
           const f = r(), j = (r() - .5) * 9;
           if (n === 4 || n === 1) { const a = f * Math.PI * (n === 1 ? 2 : 1), R = n === 1 ? 104 : 112; P(j, (n === 1 ? 62 : 10) + Math.sin(a) * R * (n === 1 ? .98 : 1.36), Math.cos(a) * R, .5 + .4 * r()); }
           else if (f < .32) P(j, f / .32 * 168, -100 + (r() - .5) * 7);
@@ -106,7 +108,7 @@ void scene(float kind,float seed,float aux,inout vec3 p,vec3 q,inout vec3 c,inou
         yield;
       }
       for (let i = 0; i < 30000; i++) {
-        if (i % 5000 === 0) yield;
+        if (i % 2500 === 0) yield;
         const x = (r() * 2 - 1) * 1300, z = (r() * 2 - 1) * 820 - 60;
         if (Math.abs(z) < 74) continue;
         G.pt(x, -26 + (r() - .5) * 2, z, mul([.30, .30, .56], .20 + .22 * r()), 1.5, 4, r(), 0);
@@ -114,7 +116,7 @@ void scene(float kind,float seed,float aux,inout vec3 p,vec3 q,inout vec3 c,inou
       for (let k = 0; k < 16; k++) {
         const s = k % 2 ? 1 : -1, x = -1100 + Math.floor(k / 2) * 320;
         for (let i = 0; i < 620; i++) { const a = r() * 6.283; G.pt(x + Math.cos(a) * 13, -26 + r() * 620, s * 430 - 140 + Math.sin(a) * 13, mul([.34, .32, .62], .16 + .22 * r()), 1.5, 6, r(), 0); }
-        if (k % 8 === 7) yield;
+        if (k % 4 === 3) yield;
       }
       for (let i = 0; i < 2600; i++) G.pt((r() * 2 - 1) * 1100, r() * 480, (r() * 2 - 1) * 560, mul([.62, .56, 1], .12 + .5 * Math.pow(r(), 4)), 1.4 + r() * 1.6, 5, r(), 0);
     },

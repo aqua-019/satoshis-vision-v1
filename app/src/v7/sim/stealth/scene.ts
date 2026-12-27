@@ -56,10 +56,10 @@ void scene(float kind,float seed,float aux,inout vec3 p,vec3 q,inout vec3 c,inou
       for (let i = 0; i < 118000; i++) {
         const a = r() * 6.2832, R = Math.pow(r(), .62) * 820;
         G.pt(Math.cos(a) * R * 1.25, -8, Math.sin(a) * R * .92 + 10, [1, 1, 1], 1.35 + .5 * r(), 0, r(), 0);
-        if (i % 5000 === 0) yield;
+        if (i % 2500 === 0) yield;
       }
       for (const s of [0, 1]) {
-        for (let i = 0; i < 5200; i++) { const p = r() < .62 ? onb(r, s ? 33 : 30) : inb(r, s ? 32 : 29); G.pt(...p, mul([1, 1, 1], .36 + .3 * r()), 1.45, 1, r(), s); }
+        for (let i = 0; i < 5200; i++) { if (i % 2500 === 0) yield; const p = r() < .62 ? onb(r, s ? 33 : 30) : inb(r, s ? 32 : 29); G.pt(...p, mul([1, 1, 1], .36 + .3 * r()), 1.45, 1, r(), s); }
         G.pt(0, 0, 0, [1, 1, 1], 24, 1, .5, s);
         G.pt(0, 0, 0, [.10, .10, .10], 210, 1, .5, s);
         yield;

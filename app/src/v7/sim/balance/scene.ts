@@ -14,8 +14,8 @@ const BRASS: V3 = [.92, .70, .40];
 const SHOWN = ["16.87", "6.92", "11.24", "12.54"];
 /** Where the letters lie in their pans, and how large: two on the left, the payment, the change, and the fee as a coin. */
 const LIE = [[-34, 24, 16, 1], [36, 24, -10, .92], [0, 0, 0, 0], [-34, 24, 14, 1], [34, 24, -12, .95], [2, 16, 48, 1]].flat();
-/** The two amounts over the right pan can have five signs each. So far apart are they, or the minus of the third sender would stand in the 8 beside it. */
-const APART: Record<number, number> = { 3: -12, 4: 12 };
+/** So far to the side each amount hangs, or the two over a pan would read as one, and the minus of the third sender would stand in the 8 beside it. */
+const APART = [-8, 8, 0, -12, 12];
 
 export default (): Scene<string> => {
   const g = glide(), cam = Camera({ yaw: -.16, pitch: .075, d: 980, tx: 0, ty: 84, tz: 0, fov: 40, ox: .20, oy: .02 });
@@ -49,7 +49,7 @@ void scene(float kind,float seed,float aux,inout vec3 p,vec3 q,inout vec3 c,inou
           const f = r(), t = r() * 6.2832, R = ra + (rb - ra) * f, w = Math.cos(t), s = Math.sin(t);
           const sh = .35 + .85 * Math.max(0, .5 + .5 * (w * u[0] + s * v[0]) * .4 + .5 * (w * u[1] + s * v[1]) * .5 + .25 * (w * u[2] + s * v[2])) ** 2;
           G.pt(a[0] + (b[0] - a[0]) * f + (u[0] * w + v[0] * s) * R, a[1] + (b[1] - a[1]) * f + (u[1] * w + v[1] * s) * R, a[2] + (b[2] - a[2]) * f + (u[2] * w + v[2] * s) * R, mul(col, br * sh), 1.35, 1, r(), 0);
-          if (i % 5000 === 0) yield;
+          if (i % 2500 === 0) yield;
         }
       };
       /** What a lathe makes of an outline: [how far from the middle, how high]. */
@@ -60,7 +60,7 @@ void scene(float kind,float seed,float aux,inout vec3 p,vec3 q,inout vec3 c,inou
         for (let i = 0; i < n; i++) {
           const z = r() * T, j = L.findIndex((x) => x >= z), f = r(), a = P[j], b = P[j + 1], R = a[0] + (b[0] - a[0]) * f, t = r() * 6.2832;
           G.pt(Math.cos(t) * R, y0 + a[1] + (b[1] - a[1]) * f, Math.sin(t) * R, mul(BRASS, br * (.35 + .85 * (.5 + .5 * Math.cos(t - 1.1)) ** 2)), 1.35, kind, r(), aux);
-          if (i % 5000 === 0) yield;
+          if (i % 2500 === 0) yield;
         }
       };
       // a letter takes its while when it is drawn for the first time, so each has a slice of its own
@@ -86,13 +86,16 @@ void scene(float kind,float seed,float aux,inout vec3 p,vec3 q,inout vec3 c,inou
           if (r() < .34) { const t = r() * 4, u = r() * 2 - 1; P(t < 2 ? u * w : t < 3 ? -w : w, t < 1 ? -h : t < 2 ? h : u * h, (r() < .5 ? -1 : 1) * 2.2, .95, 0); }
           else P(x, y, (r() < .5 ? -1 : 1) * 2.2, .20 + .10 * r(), 0);
         }
+        yield;
         for (let i = 0; i < 900; i++) { const f = r(), s = r() < .5 ? -1 : 1; P(s * w * (1 - f), h - f * h * 1.02, 2.8, .95, 1); }
         for (let i = 0; i < 700; i++) { const f = r(), u = (r() * 2 - 1) * (1 - f); P(u * w, h - f * h * 1.02, 2.6, .16, 1); }
         for (let i = 0; i < 520; i++) { const [a, b] = dsc(r, 5.4); P(a, -1 + b, 3.6, .9, 2); }
         // another amount has other digits, and nothing else of the picture moves
         const own = says[i] === SHOWN[i] ? r : rng(k + 1);
         if (own !== r) for (const ch of SHOWN[i]) glyph(ch, 24).forEach(r);
-        [...says[i]].forEach((ch, j, all) => { for (const [x, y, a] of glyph(ch, 24)) G.pt((j - (all.length - 1) / 2) * 15.5 + x * 25 + (APART[k] ?? 0), y * 25, 5, [a, a, a], 1.5, 4, own(), k, side, 0, 0); });
+        // all of them at one depth, or the camera would push the one behind onto the one before it
+        const z = (6 - LIE[4 * k + 2]) / LIE[4 * k + 3];
+        [...says[i]].forEach((ch, j, all) => { for (const [x, y, a] of glyph(ch, 24)) G.pt((j - (all.length - 1) / 2) * 15.5 + x * 25 + APART[k], y * 25, z, [a, a, a], 1.5, 4, own(), k, side, 0, 0); });
         yield;
       }
       for (let i = 0; i < 1500; i++) { const t = r() * 6.2832, e = r() < .5, R = e ? 11 : Math.sqrt(r()) * 11; G.pt(Math.cos(t) * R, -14 + (r() - .5) * 4, Math.sin(t) * R, mul([1, 1, 1], e ? .8 : .4), 1.35, 3, r(), 5, 1, 0, 0); }
@@ -105,13 +108,13 @@ void scene(float kind,float seed,float aux,inout vec3 p,vec3 q,inout vec3 c,inou
           for (let j = 0; j < 12; j++) { const b = inb(r, 3.1); G.pt(x + b[0], y + b[1], z + b[2], [.62, .62, .62], 1.6, 5, seed, 0, d, 0, 0); }
           G.pt(x, y, z, [.24, .24, .24], 15, 5, seed, 0, d, 0, 0);
         }
-        if (row % 3 === 2) yield;
+        yield;
       }
-      for (let i = 0; i < 3800; i++) G.pt((r() * 2 - 1) * 1000, -120 + r() * 620, (r() * 2 - 1) * 560, mul([1, .84, .6], .08 + .42 * r() ** 4), 1.4 + r() * 1.5, 6, r(), 0);
+      for (let i = 0; i < 3800; i++) { if (i === 1900) yield; G.pt((r() * 2 - 1) * 1000, -120 + r() * 620, (r() * 2 - 1) * 560, mul([1, .84, .6], .08 + .42 * r() ** 4), 1.4 + r() * 1.5, 6, r(), 0); }
       yield;
       for (let i = 0; i < 7000; i++) G.pt(r() ** 1.6 * 150, r() * 6.2832, (r() - .5) * 3, mul([1, 1, 1], .5 * (1 - r() * .7)), 1.4, 7, r(), 0);
       for (let i = 0; i < 16000; i++) {
-        if (i % 5000 === 0) yield;
+        if (i % 2500 === 0) yield;
         const a = r() * 6.2832, R = 170 + r() ** .7 * 900;
         G.pt(Math.cos(a) * R * 1.1, -124, Math.sin(a) * R * .8, mul([.40, .34, .44], .16 + .2 * r()), 1.5, 8, r(), 0);
       }

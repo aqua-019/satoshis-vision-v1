@@ -94,35 +94,44 @@ export default async function check({ R, open, load, mock, until, ready }) {
   // and the picture does what the page says
   const live = await open({ before: watching }), click = (name) => live.getByRole('button', { name, exact: true }).click(), seen = {};
   const comes = (what, i, from, to) => until(live.waitForFunction(([i, from, to]) => window.__a?.[i] >= from && window.__a[i] <= to, [i, from, to], { timeout: 15_000 })).then((yes) => { seen[what] = yes; });
+  /** The points of the next picture are there. Its figures are made of other signs, and so of another number of points. */
+  const next = async (what, name) => {
+    const was = await live.evaluate(() => window.__points);
+    await click(name);
+    seen[what] = await until(live.waitForFunction((n) => window.__points > 100_000 && window.__points !== n, was, { timeout: 15_000 }));
+  };
   await live.waitForSelector('.stage canvas.on', { timeout: 60_000 });
   await comes('level at first', 0, -0.001, 0.001);
   await comes('closed at first', 1, 0, 0);
-  await click(SENDERS[1]);
+  await next('it takes the letters of the second sender', SENDERS[1]);
   await comes('it tips for five too many', 0, -0.2001, -0.19);
-  await click(SENDERS[2]);
+  await next('and those of the third', SENDERS[2]);
   await comes('it is level for less than nothing', 0, -0.01, 0.001);
   await comes('and that letter is red', 15, 0.95, 1);
   await click('Open the letters');
   await comes('they open', 1, 0.95, 1);
   // 16.87 and 6.92, 26.78 and −3.00: no payment has longer ones
-  const room = await live.evaluate(() => {
-    const [P, , , K] = window.__sent, a = window.__a, m = window.__m, at = [[], [], [], [], []];
-    for (let i = 0; i < K.length / 4; i++) {
-      const [kind, , k] = K.subarray(4 * i), b = 16 + 4 * k, s = k < 2 ? -1 : 1;
-      if (kind !== 4 || k > 4) continue;
-      // as the shader hangs them over their pans
-      const [x, y, z] = [s * Math.cos(a[0]) * 236, 54 + s * Math.sin(a[0]) * 236, 0].map((v, j) => v + a[b + j] + (P[3 * i + j] + (j === 1 ? 50 : 0)) * a[b + 3]);
-      at[k].push(((m[0] * x + m[4] * y + m[8] * z + m[12]) / (m[3] * x + m[7] * y + m[11] * z + m[15])) * innerWidth / 2);
-    }
-    at.forEach((all) => all.sort((p, q) => p - q));
-    // between two digits of one amount no point lies, and those steps are longer than the ones inside of a digit
-    const digits = at.flatMap((all) => all.slice(1).map((x, i) => x - all[i]).filter((step) => step > 3));
-    return { over: [[0, 1], [3, 4]].map(([p, q]) => at[q][0] - at[p].at(-1)), digits: Math.min(...digits), n: digits.length };
-  });
-  R.ok(signs.join() === '5,4,5,5' && room.n === 15 && room.over.every((x) => x > room.digits), `with the letters open the two amounts over a pan can be told apart, even the longest: ${room.over.map((x) => x.toFixed(1)).join(' and ')} px lie between them, and ${room.digits.toFixed(1)} between two digits`, JSON.stringify([signs, room]));
-  const points = await live.evaluate(() => window.__points);
-  await click('Another payment');
-  seen['they hold the next amounts'] = await until(live.waitForFunction((n) => window.__points > 100_000 && window.__points !== n, points, { timeout: 15_000 }));
+  const room = [];
+  for (const [width, height] of [[390, 844], [1440, 900]]) {
+    await live.setViewportSize({ width, height });
+    await until(live.waitForFunction((tall) => window.__m[0] > window.__m[5] === tall, width < height, { timeout: 15_000 }));
+    room.push(await live.evaluate(() => {
+      const [P, , , K] = window.__sent, a = window.__a, m = window.__m, at = [[], [], [], [], []];
+      for (let i = 0; i < K.length / 4; i++) {
+        const [kind, , k] = K.subarray(4 * i), b = 16 + 4 * k, s = k < 2 ? -1 : 1;
+        if (kind !== 4 || k > 4) continue;
+        // as the shader hangs them over their pans
+        const [x, y, z] = [s * Math.cos(a[0]) * 236, 54 + s * Math.sin(a[0]) * 236, 0].map((v, j) => v + a[b + j] + (P[3 * i + j] + (j === 1 ? 50 : 0)) * a[b + 3]);
+        at[k].push(((m[0] * x + m[4] * y + m[8] * z + m[12]) / (m[3] * x + m[7] * y + m[11] * z + m[15])) * innerWidth / 2);
+      }
+      at.forEach((all) => all.sort((p, q) => p - q));
+      // where one sign ends and the next begins no point lies, and those steps are much longer than the ones inside of a sign
+      const steps = at.flatMap((all) => all.slice(1).map((x, i) => x - all[i])), inside = Math.max(...steps);
+      return { over: [[0, 1], [3, 4]].map(([p, q]) => at[q][0] - at[p].at(-1)), inside, signs: steps.filter((x) => x > inside * 0.4).length + 4 };
+    }));
+  }
+  R.ok(signs.join() === '5,4,5,5' && room.every((r) => r.signs === 19 && r.over.every((x) => x > r.inside * 1.5)), `with the letters open the two amounts over a pan stand clear of each other, even the longest: ${room.map((r, i) => `${r.over.map((x) => x.toFixed(1)).join(' and ')} px lie between them at ${[390, 1440][i]} px, and ${r.inside.toFixed(1)} at most between two signs of one`).join(', ')}`, JSON.stringify([signs, room]));
+  await next('they hold the next amounts', 'Another payment');
   R.ok(Object.values(seen).every(Boolean), `the picture does what the page says: ${Object.keys(seen).join(', ')}`, JSON.stringify(seen));
   await live.context().close();
 }
