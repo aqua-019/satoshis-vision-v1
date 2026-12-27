@@ -149,6 +149,8 @@ export function feeds(failed = () => false) {
     if (p === '/api/releases') return json(ledger);
     if (p === '/api/xmr/emission') return json(emission);
     if (p === '/api/xmr/network/difficulty') return json(difficulty);
+    // the coins of today, on /monero/comparison
+    if (p === '/api/xmr/emission') return json({ current_height: H, current_supply_xmr: 18_850_000, block_reward_current: 0.6 });
     if (p === '/api/feeds' && q.get('src') === 'ghrepo') return json({ stars: 9_500, issues: 412, pushed: iso(NOW - 3 * DAY), issueAt: iso(NOW - DAY) });
     // the Updates page keeps what it was built with unless a newer state comes
     if (p === '/api/feeds' && q.get('src') === 'upgrade') return json(null);
