@@ -388,7 +388,7 @@ DISCLOSED:
 - After a summary of my history I went on for some steps before I read the handoff again, five times.
 - My first runs in Indigo and Phosphor set the theme with a key that the site does not know, so they were in Classic. They were made again with the right one, and each run printed the theme that the page wore. What stands above under the `verify` skill is what these showed.
 - The merge `d47c531` carries git's own message, without the lines that name its author's tool.
-PR: to follow
+PR: #294, a draft into `v7`, https://github.com/aqua-019/satoshis-vision-v1/pull/294. It was opened on `7e56f84`, and after it came this line alone. What CI said stands in its text
 LOG-LINE:
 - XMRIRISH-20261226-75 · done · v7 — three simulators stand as approved. Twin engines sends one block through monerod and Cuprate, and with one program alone nobody notices its mistake. Wind tunnel works out three days of blocks from how many payments come, what they pay and how large they are. Auction seats 128 payments by their fee and says how long the others wait, with the fees, the price and the choices of the last 240 blocks. The rules of both stand in one file, `stressnet/rules.ts`, and are held against Monero's own code in whole piconero
 NOTES, for L2:
