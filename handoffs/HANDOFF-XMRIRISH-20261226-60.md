@@ -240,8 +240,8 @@ DISCLOSED:
 - **`verify-stage` was red for Mine on 27 December,** the first time it ran here in CI's browser with CI's fonts. On a phone the buttons and the first pin jumped up by 25 px once Geist had come, a shift of 0.0166 where 0.005 is allowed. The lede took three lines in the face that stands in for Geist, and two in Geist. All earlier runs were green: until Geist has come, this container shows Inter, which runs 5 percent wider than Geist, and CI shows DejaVu Sans, which runs 11 percent wider. Now the lede's width is given in `em`, which no font changes, and Arial at the width of Geist stands in. The finished page is the same to the pixel: same boxes, same line breaks, at seven widths from 360 to 1,760 px. The shift is 0.0000 on a phone and at 1,440 px.
 - In the first run of section 6 that day the checks under `api/` ran three at a time, beside the type check and the static gates. The one that measures time (`verify-queue`, X5) was red with 169.5 ms against 150. One after the other, as section 6 has them, all 19 are green.
 - P2Pool, XMRig, cosign and the Umbrel app were not run (see UNVERIFIED under "Verify skill").
-PR: none yet
-LOG-LINE: comes with the draft
+PR: https://github.com/aqua-019/satoshis-vision-v1/pull/308, a draft into `v7`
+LOG-LINE: - XMRIRISH-20261226-60 · done — v7 · #308 Node and Mine stand as approved, on the ground of -54: the chain as a tower, the processor as a city. Every command stands once in a list, is shown and copied from there, and opens no port to the world; figures come from the feeds, facts lead to their sources. `verify-p-node` is new, `verify-mine` follows the new page, and both hold every word. design-reviewer and director-quality, two rounds each · https://github.com/aqua-019/satoshis-vision-v1/pull/308
 NOTES:
 For L2 to act on or to know:
 1. **No red line of `verify-stage` is left.** Line 284 wanted as many lines without a script as with one, and a page with tabs has more: Node 180 against 123 at 1,440 px, Mine 177 against 107. The session of -54 has changed it (`f937c9e`), and it is in `v7`.
