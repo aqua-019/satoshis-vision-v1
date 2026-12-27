@@ -84,10 +84,11 @@ function Drawn({ mode }: { mode: number }) {
     glowline(c, some.map((b) => [x(b.h), y(b.asked)]), "#7FC4FF", 2.2, 12);
     for (const b of all) dotg(c, x(b.h), y2(b.gap), 1.7, b.gap > 480 ? "#FFB070" : "#7FC4FF", 0.6);
     lin(c, 0, y2(rule.seconds), W, y2(rule.seconds), "rgba(140,255,184,.6)", [3, 5]);
-    // words over the grains have a dark edge, so that they can be read
+    // words over the grains have a dark ground, so that they can be read
     for (const [says, y, color] of [["2 minutes", y2(rule.seconds) - 7, "#8CFFB8"], ["15 minutes or more", 250, inkOf(css, 0.6)]] as const) {
-      Object.assign(c, { font: '500 12.5px "JetBrains Mono"', textAlign: "right", lineJoin: "round", lineWidth: 5, strokeStyle: css("--bg") });
-      c.strokeText(says, W - 2, y);
+      Object.assign(c, { font: '500 12.5px "JetBrains Mono"', globalAlpha: 0.8, fillStyle: css("--bg") });
+      const w = c.measureText(says).width + 8;
+      c.fillRect(W - w, y - 13, w, 18);
       txt(c, says, W - 2, y, color, "right");
     }
   });
