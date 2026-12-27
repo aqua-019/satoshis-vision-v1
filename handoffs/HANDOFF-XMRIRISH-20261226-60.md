@@ -179,7 +179,7 @@ Then, with the built site served as `verify-site.mjs` says, these one after the 
 STATUS: IN PROGRESS. Both pages and both gates are done, judged twice in a fresh context, and repaired. What is left waits for -54 to be in `v7`: the merge, section 6 on the merged tree, and the draft.
 MODEL: the lead on the session's configured model, which wrote the pages and the gates; `design-reviewer` and `director-quality` on the models pinned for their seats, with no override. No fallback, no other seat, no writing worker.
 EFFORT: `design-reviewer` and `director-quality` xhigh, as pinned in their agent files, no per-call override. The lead at `max`. `printenv CLAUDE_EFFORT` printed `max`.
-GATE-TALLY: so far 11 of 15 boxes are closed. Four are open: the diff against `v7`, section 6 on the merged tree, section 7 as done, and the draft. They cannot close before -54 is in `v7`, and on 27 December 2026 at 00:15 UTC it was not: `origin/v7` stood at `559c6a8`, and -54 was in progress. Its own 16 open boxes, which the stop check counts here too, belong to its session.
+GATE-TALLY: so far 11 of 15 boxes are closed. Four are open: the diff against `v7`, section 6 on the merged tree, section 7 as done, and the draft. They cannot close before -54 is in `v7`, and on 27 December 2026 at 01:17 UTC it was not: `origin/v7` stood at `559c6a8`, and -54 was in progress. Its own 16 open boxes, which the stop check counts here too, belong to its session.
 - Where the evidence stands. Box 1: `verify-stage node` and `verify-stage mine`, 29 passed each; the words without a script, line by line, in §2 of both page gates. Box 2: §3 of both, on Mine also with the price, the blocks or the network missing. Boxes 3 to 5: §1 and §2 of both. Box 6: §1 of `verify-mine`. Box 7: §4 of `verify-p-node`.
 - Box 8: by keyboard alone in §5 of both and §3 of `verify-mine`, each kind of control by touch alone in §6 of both. In §5 the picture rests, because the browser asks for reduced motion. Box 9: "List D" below. Box 12: "Verify skill" below. Box 13: REVIEW, with what its last point leaves open.
 REVIEW: two seats in a fresh context, neither wrote any of it, two rounds.
@@ -195,7 +195,7 @@ LOOP LOG:
 - Design round 2 of 2 · Medium 3, Low 6 · `node/page.css`: newest-block-over-the-years · `mine/below.tsx`: pruned-node-not-said, macos-blocks-downloads · Low: both pages: dock-under-the-bar-below-800 · `node/page.css`: dock-under-the-other-nodes-at-901 · `node/parts.tsx`: tabs-out-of-sight-after-an-address · `mine/below.tsx`: will-it-fit-lands-at-the-top · `node/below.tsx`: lsblk-wording, restart-has-no-line
 - Quality round 2 of 2 · FAIL · Medium 2, Low 6 · `verify-mine.mjs`: safety-sentences-not-held (came back from round 1, smaller) · `verify-p-node.mjs`: tor-promise-not-held · Low: `node/page.css`: places-of-the-years-share-a-name-with-a-colour-of-the-frame · `node/below.tsx`: restart-from-source, pruned-not-said-in-two-ways, lsblk-needs-a-mounted-drive · both gates: seven-gaps · this report: one-row-on-the-old-gate
 DECISIONS:
-1. **Base.** The work began on `2903663` of -54's branch and moved with it to `a414522` and `e5dc013` before the first commit. `9fe8a4e` came in with a merge. Then `f937c9e` and `39a44c4` of the same branch came in. `origin/v7` follows as soon as -54 is in it.
+1. **Base.** The work began on `2903663` of -54's branch and moved with it to `a414522` and `e5dc013` before the first commit. `9fe8a4e` came in with a merge. Then `f937c9e`, `39a44c4` and `7fd4a3a` of the same branch came in. `origin/v7` follows as soon as -54 is in it.
 2. **Open port.** Section 3 E says that the mockup's commands are right, section 5 that none opens a port to the world. Section 5 counts: Docker no longer publishes 18080, every `monerod` line has `--no-igd`, P2Pool has `--no-upnp`. Sentences say which ports to open on purpose, and which never.
 3. **Checks before programs.** Section 5 wants a way to check for whatever is fetched. So cosign, the signed list of hashes, the signature of Monero's source, the commit of P2Pool and the signature of XMRig's source came in as steps of their own.
 4. **The first load** holds the stage and nothing else. The sections' script comes after the picture. Until then, and if it never comes, the static text stands there with everything open.
@@ -225,7 +225,7 @@ LOG-LINE: comes with the draft
 NOTES:
 For L2 to act on or to know:
 1. **No red line of `verify-stage` is left.** Line 284 wanted as many lines without a script as with one, and a page with tabs has more: Node 176 against 119 at 1,440 px, Mine 188 against 105. The session of -54 has changed it (`f937c9e`).
-2. **Node's first load** is 99,032 bytes, within the 100,200 of DECISIONS 10. The site's own entry takes 91,043 of them, so 93,000 had left less than 2,000 for the page.
+2. **Node's first load** is 99,009 bytes, within the 100,200 of DECISIONS 10. The site's own entry takes 91,023 of them, so 93,000 had left less than 2,000 for the page.
 3. **P2Pool for macOS:** open the newest release at `github.com/SChernykh/p2pool/releases`. If it has a file for the Mac, that way should come first. The page answers 403 from here, so the text holds either way.
 4. **A source for the traffic.** Section 2 took it out, because nobody had measured it. The guide that gives the memory ("at least 2 GB of RAM, ideally 4 GB", read again on 27 December 2026) also says "at least 100 GB of monthly data", on a line of at least 10 Mbps. If the page is to say something about it, this is one.
 5. **After New Year:** the first block of 2027 goes into `STARTS` in `node/chain.ts` (expected near 3,840,676), and Node's stills are taken again. Then 2027 has its floor and its label in the resting picture. Until then 2026 and 2027 say "about", because their ends are worked out. The line of sources under the stage still says "read from the chain" for them.
@@ -389,9 +389,9 @@ In bytes, as `verify-bundle` prints them. "Before" is the old page on `v7` at `5
 | | Node | Mine |
 |---|---|---|
 | First load before, gzip | 92,984 | 100,226 |
-| First load now, gzip | 99,031 | 98,179 |
-| The scene, which comes after it, gzip | 3,005 | 3,596 |
-| Stylesheet, gzip | 5,147 | 4,714 |
+| First load now, gzip | 99,009 | 98,159 |
+| The scene, which comes after it, gzip | 3,007 | 3,596 |
+| Stylesheet, gzip | 5,158 | 4,725 |
 | All scripts but the scene, raw | 27,216 | 27,934 |
 | Still, wide and tall | 88,536 and 40,880 | 87,758 and 43,300 |
 | The picture further down | 113,280 | 83,054 |
