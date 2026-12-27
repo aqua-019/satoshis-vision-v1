@@ -9,6 +9,9 @@
 .p-protocols-kit .chip { height: auto; min-height: 26px; padding: 5px 10px; line-height: 1.3; white-space: normal; }
 
 .p-protocols-kit .dock .m { text-transform: none; letter-spacing: .02em; }
+/* where the picture is bright behind these words they darken it. On black nobody sees that */
+.p-protocols-kit .stage .lede { text-shadow: 0 0 5px #050506, 0 0 5px #050506, 0 0 10px #050506, 0 0 16px #050506, 0 0 24px #050506; }
+@media (max-width: 1240px) { .p-protocols-kit .dock .chip { background: rgba(5, 5, 6, .8); } }
 
 /* the sections are on their way, and the foot of the page waits below the window */
 .p-protocols-kit .coming { min-height: 100vh; padding-top: 92px; }
@@ -50,6 +53,7 @@
 .p-protocols-kit .pulse div { display: flex; justify-content: space-between; gap: 16px; padding: 6px 0; border-top: 1px solid var(--line); }
 .p-protocols-kit .pulse dt { color: var(--low); }
 .p-protocols-kit .pulse dd { margin: 0; color: var(--tx); white-space: nowrap; }
+.p-protocols-kit .pulse time { white-space: nowrap; }
 .p-protocols-kit .aud, .p-protocols-kit .figs { list-style: none; margin: 6px 0 0; padding: 0; }
 .p-protocols-kit .aud li { position: relative; padding: 15px 0 16px 34px; border-top: 1px solid var(--line); }
 .p-protocols-kit .aud li:last-child, .p-protocols-kit .figs li:last-child { border-bottom: 1px solid var(--line); }
@@ -75,6 +79,7 @@
 
 /* a card whose picture fills it, with words over its left half */
 .p-protocols-kit .tagc { overflow: hidden; display: grid; align-items: center; min-height: 520px; }
+.p-protocols-kit .tagc:not(:has(> img)) { min-height: 0; }
 .p-protocols-kit .tagc > * { grid-area: 1/1; }
 .p-protocols-kit .tagc > img { width: 100%; height: 100%; object-fit: cover; object-position: 70% 50%; }
 .p-protocols-kit .tagc > div { position: relative; padding: 40px 90px 40px 40px; max-width: 620px; align-self: stretch; display: flex; flex-direction: column; justify-content: center; background: linear-gradient(90deg, rgba(8, 9, 9, .92) 50%, transparent); }
@@ -90,6 +95,10 @@
 .p-protocols-kit .sdays li b { font: 500 15px/1.2 var(--sans); color: var(--c, var(--hue2)); }
 .p-protocols-kit .sdays li p { font-size: 14px; line-height: 1.4; color: var(--mut); margin-top: 3px; }
 
+/* the picture stands closer to the words here, so the ground under them is dark for longer */
+@media (min-width: 901px) and (max-width: 1300px) {
+  .p-protocols-kit .tagc > div { max-width: 520px; padding-right: 70px; background: linear-gradient(90deg, rgba(8, 9, 9, .93) 76%, transparent); }
+}
 @media (max-width: 900px) {
   .p-protocols-kit .seg { flex-wrap: wrap; }
   .p-protocols-kit .seg button { flex: 1 0 auto; }

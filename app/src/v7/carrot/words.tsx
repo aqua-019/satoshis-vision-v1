@@ -9,6 +9,6 @@ export function words(five: Five, at?: number): Words {
   return {
     title: <>See some of it, <em>not all of it.</em></>,
     lede: <>Carrot opens a wallet {n > 1 ? `in ${inWords(n)} steps` : "step by step"}. Each key shows a little more of what is inside.</>,
-    pins: t ? [["key", <><span className="m">Key {k + 1} of {n}</span><b>{t.name}</b><p>Can {t.can}.</p>{t.cannot ? <p className="no">Can’t {t.cannot}.</p> : null}</>]] : [],
+    pins: t ? [["key", <><span className="m">{`Key ${k + 1} of ${n}`}</span><b>{t.name}</b><p>Can {t.can}.</p>{t.cannot ? <p className="no">Can’t {t.cannot}.</p> : null}</>]] : [],
   };
 }

@@ -21,7 +21,12 @@
 .p-seraphis .sdays li.end { width: auto; padding: 0; border: 0; text-align: right; }
 .p-seraphis .sdays li.end b { font: italic 500 26px/1 var(--voice); }
 .p-seraphis .sdays li.end a { text-decoration: none; }
-/* without its picture the list stands alone, in columns */
+/* where there is no room for them in the picture, the days stand below it, in columns */
+@media (min-width: 901px) and (max-width: 1400px) {
+  .p-seraphis .sdays ul { position: static; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 24px; padding: 24px; }
+  .p-seraphis .sdays li, .p-seraphis .sdays li.end { position: static; transform: none; padding: 0 0 0 12px; text-align: left; }
+}
+/* and without its picture they stand alone */
 .p-seraphis .sdays:not(:has(.photo)) ul { position: static; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 24px; padding: 24px; }
 .p-seraphis .sdays:not(:has(.photo)) li { position: static; transform: none; width: auto; margin: 0; padding: 0 0 0 12px; text-align: left; }
 

@@ -5,7 +5,8 @@ import { markOf, stillOf } from "@/stage/stills";
 import { Day, Figures, Head, Others, Picture, Source, Swipe } from "../protocols/below";
 import { HUE, NAME, css, pageOf, useDraws } from "../protocols/kit";
 import { Now } from "../protocols/now";
-import { dayOf, figure, numberIn, withCommas, type Five } from "../protocols/lib/today";
+import { numberIn } from "../protocols/lib/read";
+import { dayOf, figure, withCommas, type Five } from "../protocols/lib/today";
 import { FACTS } from "./facts";
 import { CAM, MOST, STEMS, ribbon, type Days } from "./lib/ribbon";
 import { goesOn } from "./words";
@@ -63,9 +64,9 @@ function stillTo(to: number): number | null {
  * drawn, the still goes up to the day on which it was taken, and so do the words.
  */
 function DayByDay({ five }: { five: Five }) {
-  const to = since(five.checkedAt), draws = useDraws(), on = goesOn(five);
-  const days = React.useMemo<Days | null>(() => { const end = on && to > AT[4] && to <= MOST ? (draws ? to : stillTo(to)) : null; return end ? { to: end, at: AT } : null; }, [to, draws, on]);
-  const end = days?.to ?? to, last = new Date(FIRST + end * DAY).toISOString().slice(0, 10), n = withCommas(end + 1);
+  const to = since(five.checkedAt), older = React.useMemo(() => stillTo(to), [to]), draws = useDraws(older === to ? null : `${to}`), end = goesOn(five) && to > AT[4] && to <= MOST ? (draws ? to : older) : null;
+  const days = React.useMemo<Days | null>(() => (end ? { to: end, at: AT } : null), [end]);
+  const upTo = end ?? to, last = new Date(FIRST + upTo * DAY).toISOString().slice(0, 10), n = withCommas(upTo + 1);
   /** Where a place of the picture stands in its card. */
   const at = (x: number, y: number, side: "left" | "right" = "left") => {
     const [l, t] = camMat(CAM, 1328, 580).proj(x, y, 0)!;

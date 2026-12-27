@@ -20,7 +20,7 @@ function useRunning(box: React.RefObject<HTMLElement>, l: Lock, at: At | undefin
   React.useLayoutEffect(() => {
     const from = was.current;
     was.current = at;
-    if (!at || !from || calm || !near || at.n !== from.n + 1) return;
+    if (!at || !from) return;
     const cells = Array.from({ length: l.to - l.from }, (_, k) => [...box.current!.querySelectorAll<HTMLElement>(`[data-c="${l.from + k}"]`)]), t0 = performance.now();
     const write = (u: number) => cells.reduce((busy, both, k) => {
       const i = l.from + k, e = turning(i, u), runs = e > 0 && e < 1, ch = e === 1 ? at.letters[i] : runs ? LETTERS[Math.floor((u * 23 + i * 7.3) % LETTERS.length)] : from.letters[i];
@@ -29,8 +29,9 @@ function useRunning(box: React.RefObject<HTMLElement>, l: Lock, at: At | undefin
     }, false);
     let id = 0;
     const draw = (now: number) => { if (write((now - t0) / 1000)) id = requestAnimationFrame(draw); };
-    draw(t0);
-    return () => { cancelAnimationFrame(id); write(99); };
+    // where nobody sees them run they are at their end at once: a change before this one may have left them on their way
+    if (calm || !near || at.n !== from.n + 1) write(99); else draw(t0);
+    return () => cancelAnimationFrame(id);
   }, [at]);
 }
 

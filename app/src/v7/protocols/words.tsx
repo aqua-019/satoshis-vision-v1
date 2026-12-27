@@ -11,11 +11,13 @@ const tie = (p?: Protocol) => (!p || p.tone === "open" || !/\bfork\b/i.test(p.wh
 export const tiesOf = (five: Five): V3 => BRINGS.map((id) => tie(five.of[id])) as V3;
 
 export function words(five: Five): Words {
-  const on = BRINGS.filter((id) => tie(five.of[id])), n = on.length;
-  const way = n ? `${capital(inWords(n))} of them ${n > 1 ? "are on their" : "is on its"} way to the next fork. ` : BRINGS.some((id) => five.of[id]) ? "None of them is on its way to a fork now. " : "";
+  const ties = tiesOf(five), on = BRINGS.filter((_, i) => ties[i]), sure = ties.filter((t) => t === 2).length, may = ties.filter((t) => t === 1).length;
+  // what is on its way and what may come along are two things, as in the key below the picture
+  const join = !may ? "" : !sure ? `, but ${inWords(may)} may join the next` : `, ${may > 1 ? `${inWords(may)} more` : sure > 1 ? "a third" : "a second"} may join ${sure > 1 ? "them" : "it"}`;
+  const way = !BRINGS.some((id) => five.of[id]) ? "" : `${sure ? `${capital(inWords(sure))} of them ${sure > 1 ? "are on their" : "is on its"} way to the next fork` : "None of them is on its way to a fork now"}${join}. `;
   return {
     title: <>Five names. <em>How they fit.</em></>,
-    lede: <>{way}One was the plan {n === 2 && !on.includes("carrot") ? "they" : "that FCMP++ and Jamtis"} came from.</>,
+    lede: <>{way}One was the plan {on.length === 2 && !on.includes("carrot") ? "they" : "that FCMP++ and Jamtis"} came from.</>,
     pins: [],
   };
 }

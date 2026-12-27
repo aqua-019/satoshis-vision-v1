@@ -7,6 +7,7 @@ import * as React from "react";
 import { useNavigationType } from "react-router-dom";
 import { useReducedMotion } from "@/design/useReducedMotion";
 import { quiet } from "@/stage/host";
+import type { Pose } from "@/stage/stills";
 import { R } from "../../../scripts/routes.mjs";
 import { dayAndTime, type Id, type Protocol } from "./lib/today";
 
@@ -36,11 +37,38 @@ export const Checked = ({ at }: { at: string }) => <span className="chip on">Che
 /** What a picture is that has the figures of the day in it. */
 export const daily = (what: string, at: string) => <>{what} The figures are from the daily check of <time dateTime={at}>{dayAndTime(at)}</time>.</>;
 
-/** Whether the engine draws here. It does not before the page stands, so that the static page and its first view agree. */
-export function useDraws(mark?: string): boolean {
-  const calm = useReducedMotion(), [draws, setDraws] = React.useState(false);
-  React.useEffect(() => setDraws(!quiet() && typeof WebGL2RenderingContext !== "undefined"), [calm, mark]);
-  return draws;
+/** A browser may know WebGL2 and refuse it all the same. So it is asked for it, once, and only where a page has to know. */
+let gives: boolean | undefined;
+function webgl2(): boolean {
+  if (gives === undefined) {
+    const gl = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("webgl2");
+    gives = !!gl;
+    gl?.getExtension("WEBGL_lose_context")?.loseContext();
+  }
+  return gives;
+}
+
+/**
+ * Whether the pictures stand still here: the reader wants no motion or little data, or the browser does not draw them, which
+ * it is only asked if `ask`. Null before the page stands, so that the static page and its first view agree.
+ */
+function useStill(ask: boolean): boolean | null {
+  const [here, setHere] = React.useState(false);
+  useReducedMotion();
+  React.useEffect(() => setHere(true), []);
+  return quiet() || (here ? ask && !webgl2() : null);
+}
+/** The words of a page can say so. */
+export const useStands = (): boolean => !!useStill(true);
+/** Whether the engine draws `what` here, which is null where the still shows it already. */
+export const useDraws = (what: string | null): boolean => useStill(what !== null) === false && what !== null;
+
+/** Where a place of the scene stands in a still: from its middle, in widths and heights of the picture. */
+export function spotOf({ M, places }: Partial<Pose> = {}, id: string): readonly [x: number, y: number] | null {
+  const p = places?.[id];
+  if (!M || !p) return null;
+  const [x, y, , w] = [0, 1, 2, 3].map((i) => M[i] * p[0] + M[i + 4] * p[1] + M[i + 8] * p[2] + M[i + 12]);
+  return [x / w / 2, -y / w / 2];
 }
 
 /** The state of a protocol, and when it is due. */

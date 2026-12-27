@@ -7,11 +7,18 @@
 .p-fcmp [data-pin="ring"] { left: 28px; top: 560px; width: 216px; --pin: #FFB066; }
 .p-fcmp [data-pin="root"] { right: 28px; top: 84px; }
 .p-fcmp [data-pin="sea"] { right: 28px; top: 520px; }
-/* the picture shows both sides in turn. The card of the one that is not there steps back, and its words can still be read */
-.p-fcmp .pin[data-off] { opacity: .5; }
 /* the sea is bright behind this line */
 .p-fcmp .dock .low { color: var(--mut); }
-/* where the picture stands still, the cards say what the buttons chose */
+/* a card whose place has left the picture loses its line and its colour, and stays readable */
+.p-fcmp .pin[data-off] { opacity: 1; --pin: var(--low) !important; color: var(--mut); }
+/* where the picture stands still, it and the cards show what the buttons chose. The still covers the stage, so its ring is found from the middle, in sizes of the picture */
+.p-fcmp .back { position: absolute; inset: 0 0 auto; height: var(--stage); z-index: -1; pointer-events: none; --x: var(--xw); --y: var(--yw); --r: var(--rw); --w: max(100vw, var(--stage) * 16 / 9); --h: max(100vw * 9 / 16, var(--stage)); --to: calc(var(--r) * var(--h)); --left: calc(50% + var(--x) * var(--w)); --top: calc(var(--stage) / 2 + var(--y) * var(--h)); }
+@media (max-aspect-ratio: 1/1) { .p-fcmp .back { --x: var(--xt); --y: var(--yt); --r: var(--rt); --w: max(100vw, var(--stage) * 4 / 5); --h: max(100vw * 5 / 4, var(--stage)); } }
+.p-fcmp [data-shows="today"] .back { background: radial-gradient(circle var(--to) at var(--left) var(--top), transparent 118%, rgba(7, 6, 12, .78) 150%); }
+.p-fcmp [data-shows="after"] .back { inset: auto; left: calc(var(--left) - var(--to) * 1.7); top: calc(var(--top) - var(--to) * 1.7); width: calc(var(--to) * 3.4); height: auto; aspect-ratio: 1; backdrop-filter: grayscale(1) brightness(.4); background: rgba(74, 50, 170, .3); mask-image: radial-gradient(closest-side, #000 66%, transparent); }
+/* its card loses its line and its colour then, as a card does whose place has left the moving picture */
+.p-fcmp [data-shows="today"] .stage:not(:has(canvas.on)) .pin:not([data-pin="ring"]),
+.p-fcmp [data-shows="after"] .stage:not(:has(canvas.on)) [data-pin="ring"] { --pin: var(--low); color: var(--mut); }
 .p-fcmp [data-shows="today"] .stage:not(:has(canvas.on)) [data-pin="ring"],
 .p-fcmp [data-shows="after"] .stage:not(:has(canvas.on)) .pin:not([data-pin="ring"]) { box-shadow: inset 0 0 0 1px var(--pin, var(--hue)); }
 

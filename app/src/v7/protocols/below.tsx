@@ -60,12 +60,16 @@ export function Versus({ label, left, right, rows }: { label: string; left: Reac
 }
 
 /**
- * A picture of figures. It stands only while it can show them: `data` is null when one of them has no number, or a number
- * beyond what it can draw. With other figures than its still it is drawn anew, and where nothing is drawn it steps back.
+ * Whether a picture of figures stands. It does only while it can show them: `data` is null when one of them has no number, or
+ * a number beyond what it can draw. With other figures than its still it is drawn anew, and where nothing is drawn it steps
+ * back. Words that explain the picture ask this, too, and go with it.
  */
+export function useShown(id: string, data: unknown): boolean {
+  const mark = data === null ? null : markOf(data), as = stillOf(id)?.data === mark, draws = useDraws(as ? null : mark);
+  return mark !== null && (as || draws);
+}
 export function Picture<D>({ data, ...of }: Omit<Parameters<typeof Photo<D>>[0], "data"> & { data: D | null }) {
-  const mark = data === null ? "" : markOf(data), draws = useDraws(mark);
-  return data !== null && (draws || stillOf(of.id)?.data === mark) ? <Photo {...of} data={data} /> : null;
+  return useShown(of.id, data) ? <Photo {...of} data={data!} /> : null;
 }
 
 /** What is wider than a phone moves sideways there: by touch, and with the arrow keys once it can move at all. `data-wide` tells verify-stage that its content may reach past the edge. */

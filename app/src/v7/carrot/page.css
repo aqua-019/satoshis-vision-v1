@@ -8,6 +8,8 @@
 .p-carrot .lede { margin-top: 18px; max-width: 21.2em; }
 .p-carrot [data-pin="key"] { left: 28px; bottom: 104px; width: 268px; }
 .p-carrot .pin .no { color: var(--low); }
+/* a key that can do everything has a line less. Its room stays, so that nothing below the card moves when another key comes */
+@media (max-width: 900px) { .p-carrot .pin p:last-child:not(.no)::after { content: ""; display: block; height: calc(1.45em + 4px); } }
 /* where the picture stands still it shows one key, and the line does not lead from another one to it */
 .p-carrot [data-away] .stage:not(:has(canvas.on)) .leads { visibility: hidden; }
 

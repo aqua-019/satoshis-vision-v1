@@ -66,6 +66,8 @@ export default (): Scene<Data> => {
       };
     },
     places: {
+      // for the still: the middle of the ring, and a point of it
+      middle: () => RC, edge: () => [RC[0], RC[1] + RR, RC[2]],
       ring: () => (there && fall < 0.4 ? [-128 - 86 * 0.92, 196 - 86 * 0.38, 560 - 16] : null),
       root: () => [212, 566, -140],
       sea: () => [560, 6, 250],

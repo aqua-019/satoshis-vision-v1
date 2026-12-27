@@ -2,31 +2,29 @@
 import * as React from "react";
 import { useMoneroLive } from "@/data/DataContext";
 import { hasData } from "@/data/feed-status";
-import { Day, Figures, Head, Links, Others, Picture, Source, Versus, type Cell } from "../protocols/below";
+import { Day, Figures, Head, Links, Others, Picture, Source, Versus, useShown, type Cell } from "../protocols/below";
 import { useDraws } from "../protocols/kit";
 import { Now } from "../protocols/now";
+import { minutesIn } from "../protocols/lib/read";
 import { figure, withCommas, type Five } from "../protocols/lib/today";
 import { useStages } from "../protocols/way";
 import type { Dial } from "./dial";
 import { FACTS } from "./facts";
 import { SINCE } from "./words";
 
-/** "about an hour" is 60 minutes. The dial can show ten minutes to three hours, and nothing else. */
-function minutesIn(text: string): number | null {
-  const [, many = "", unit] = /(half an?|an?|one|two|three|\d+(?:\.\d+)?)\s+(hour|min)/i.exec(text) ?? [];
-  const n = { half: 0.5, a: 1, an: 1, one: 1, two: 2, three: 3 }[many.toLowerCase().split(" ")[0]] ?? +many, all = Math.round(n * (unit === "hour" ? 60 : 1));
-  return all >= 10 && all <= 180 ? all : null;
-}
+/** The dial has a grain for so many blocks. */
+const grainsOf = (blocks: number) => Math.round(blocks / 1000);
 
 /**
  * The dial is filled with the blocks of the chain as it is now. Where nothing is drawn, or the nodes say nothing, it is the
  * still, and the page says of which block that is.
  */
 function FirstSync({ five }: { five: Five }) {
-  const { status, height } = useMoneroLive(), draws = useDraws(), sync = figure(five.of.cuprate, "sync");
-  const now = hasData(status.network) && height > 0 ? height : null, drawn = draws && now ? now : FACTS.height.blocks;
-  const minutes = minutesIn(sync?.value ?? ""), grains = Math.round(drawn / 1000);
-  const dial = React.useMemo<Dial | null>(() => (minutes && grains < 20_000 ? { grains, minutes } : null), [grains, minutes]);
+  const { status, height } = useMoneroLive(), sync = figure(five.of.cuprate, "sync"), minutes = minutesIn(sync?.value) ?? 0, { blocks } = FACTS.height;
+  const now = hasData(status.network) && height > 0 ? height : null, same = now !== null && grainsOf(now) === grainsOf(blocks), draws = useDraws(now && !same ? `${now}` : null);
+  const drawn = now && (same || draws) ? now : blocks, grains = grainsOf(drawn);
+  // it can show ten minutes to three hours, and nothing else
+  const dial = React.useMemo<Dial | null>(() => (minutes >= 10 && minutes <= 180 && grains < 20_000 ? { grains, minutes } : null), [grains, minutes]), shown = useShown("cdial", dial);
   if (!sync) return null;
   return (
     <section className="b">
@@ -34,9 +32,9 @@ function FirstSync({ five }: { five: Five }) {
         <Picture id="cdial" scene={() => import("./dial")} data={dial} alt={dial ? `A dial of ${dial.minutes} minutes, filled with ${withCommas(grains)} grains. Each grain stands for 1,000 blocks.` : ""} />
         <div>
           <h2 className="t">The whole chain <em>in {sync.value}</em></h2>
-          <p>{dial ? "One grain is 1,000 blocks, one wedge is a minute. " : ""}The chain has <b>{now ? withCommas(now) : "—"}</b> blocks now.</p>
+          <p>{shown ? "One grain is 1,000 blocks, one wedge is a minute. " : ""}The chain has <b>{now ? withCommas(now) : "—"}</b> blocks now.</p>
           <p>{sync.name}: {sync.value}{sync.note ? `, ${sync.note}` : ""}.</p>
-          <p className="src"><Links of={sync.links} />{dial && drawn !== now ? <span data-fact="height"> · drawn as of <Source of={FACTS.height} />, <Day of={FACTS.height} /></span> : null}</p>
+          <p className="src"><Links of={sync.links} />{shown && drawn !== now ? <span data-fact="height"> · drawn as of <Source of={FACTS.height} />, <Day of={FACTS.height} /></span> : null}</p>
         </div>
       </div>
     </section>

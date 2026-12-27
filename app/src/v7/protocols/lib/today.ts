@@ -5,6 +5,7 @@
 import * as React from "react";
 import type { Lock } from "../../jamtis/lock";
 import { useCheckedAt, useStanding } from "./standing";
+import { numberIn } from "./read";
 
 export type Id = "fcmp" | "seraphis" | "jamtis" | "carrot" | "cuprate";
 export type Tone = "done" | "lean" | "open";
@@ -62,30 +63,6 @@ export function useFive(): Five {
 
 /** A figure of a protocol by its id. */
 export const figure = (p: Protocol | undefined, id: string): Figure | undefined => p?.figures.find((f) => f.id === id);
-
-/* Figures are words in the facts ("about 14.1 kB", "247 characters"). A picture needs their number, and null where there is none. */
-
-/** The first number of a text, without its unit. */
-export function numberIn(text = ""): number | null {
-  const m = /\d[\d,]*(?:\.\d+)?/.exec(text);
-  return m ? +m[0].replace(/,/g, "") : null;
-}
-const UNITS = [["M", 1e6], ["k", 1e3], ["", 1]] as const;
-/** "7.6 kB" and "7,600 bytes" are both 7600. */
-export function bytesIn(text = ""): number | null {
-  const m = /(\d[\d,]*(?:\.\d+)?)\s*([kM]?)(?:B|bytes?)\b/.exec(text);
-  return m ? Math.round(+m[1].replace(/,/g, "") * UNITS.find(([u]) => u === m[2])![1]) : null;
-}
-/** 1533 is "1.5 kB". */
-export function bytesOf(n: number): string {
-  const [u, by] = UNITS.find(([, by]) => n >= by) ?? UNITS[2];
-  return `${by > 1 ? (n / by).toFixed(1) : n} ${u}B`;
-}
-/** "more than 150 million" is 150,000,000. */
-export function manyIn(text = ""): number | null {
-  const m = /(\d[\d,]*(?:\.\d+)?)\s*(thousand|million|billion)?/.exec(text);
-  return m ? +m[1].replace(/,/g, "") * ({ thousand: 1e3, million: 1e6, billion: 1e9 }[m[2]] ?? 1) : null;
-}
 
 /** How the address of Jamtis is divided. All of it is 0 where they do not say it, contradict each other, or no picture can show it. */
 export function lockOf(p: Protocol | undefined): Lock {

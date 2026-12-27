@@ -1,6 +1,7 @@
 /** What stands over the picture, and how the facts divide an address. */
-import { bytesIn, capital, figure, inWords, lockOf, numberIn, type Five, type Part, type Protocol } from "../protocols/lib/today";
 import { daily, type Words } from "../protocols/kit";
+import { bytesIn, numberIn } from "../protocols/lib/read";
+import { capital, figure, inWords, lockOf, type Five, type Part, type Protocol } from "../protocols/lib/today";
 
 /** A sentence begins with a capital, but not with the letters that an address begins with. */
 const opens = (text: string) => (/^xmr\b/.test(text) ? text : capital(text));

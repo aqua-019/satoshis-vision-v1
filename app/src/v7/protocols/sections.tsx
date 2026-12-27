@@ -38,7 +38,7 @@ function Road() {
   return (
     <section className="b" ref={ref}>
       <Head title={`${capital(inWords(n))} gates`} em="on one road" side={sourced.length ? <span className="src">Sources: {sourced.map((p, i) => <React.Fragment key={p.fork}>{i ? " · " : ""}<Links of={p.links} name={p.fork} /></React.Fragment>)}</span> : null}
-        text={`What each fork brings.${sentence(said(kinds, (few) => (few ? "are behind us" : "one is behind us"), "is next"))}`} />
+        text={`What Monero runs on after each of them.${sentence(said(kinds, (few) => (few ? "are behind us" : "one is behind us"), "is next"))}`} />
       <div className="card gates">
         <Swipe label="The road of the forks" className="days">
           <Picture id="ogates" scene={() => import("./gates")} data={data} alt={`${capital(inWords(n))} ring gates on a road of light.${sentence([...said(kinds, (few) => (few ? "are green and passed" : "is green and passed"), "glows orange"), ...(after.length ? [`the ${list(after)} ${after.length > 1 ? "are" : "is"} faint`] : [])])}`} />

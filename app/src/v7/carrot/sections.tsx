@@ -37,9 +37,9 @@ function OrJamtis({ five }: { five: Five }) {
   const rows: [string, Cell, Cell][] = [];
   if (levels && more) rows.push([levels.name, { b: levels.value, small: levels.note }, { b: more.value, small: more.note }]);
   if (old) rows.push([old.name, { b: old.value, small: old.note }, { b: `new ones${length ? `, ${length.value}` : ""}`, small: length?.note }]);
-  // no figure has these two: they stand for as long as the sentences of the day say so
-  if (/subaddress[^.]*(n.t|not|never) work/i.test(c.now)) rows.push(["On the new curves", { b: "its subaddresses don’t work" }, { b: "made for them" }]);
-  if (review && /\bno audit\b/i.test(j.now)) rows.push([review.name, { b: review.value, small: review.note }, { b: "not yet", small: "no audit is booked" }]);
+  // no figure has these two: they stand for as long as the sentences of the day say just that
+  if (/\bsubaddresses (?:do not|don.t|will not|won.t|cannot|can.t) work on the new curves\b/i.test(c.now)) rows.push(["On the new curves", { b: "its subaddresses don’t work" }, { b: "made for them" }]);
+  if (review && /\bno audit (?:of it )?(?:is|has been) booked\b/i.test(j.now)) rows.push([review.name, { b: review.value, small: review.note }, { b: "not yet", small: "no audit is booked" }]);
   rows.push(["Where it stands", { b: c.state }, { b: j.state }]);
   return (
     <section className="b" ref={ref}>
