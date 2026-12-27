@@ -59,9 +59,14 @@
 
 @media (max-width: 900px) {
   .p-timeline .rtag { display: none; }
+  /*
+   * Room for a line more than the four of our font: until that is there another one shows, and in a wide one the words
+   * take five. The space above the slider (46svh in frame.css) is shorter by that line, so nothing below them moves.
+   */
+  .p-timeline .lede { position: relative; min-height: 7.5em; }
+  .p-timeline .stage .dock { padding-top: calc(46svh - 24.75px); }
   /* here the river runs behind these words: it comes out of the dark below them */
-  .p-timeline .lede { position: relative; }
-  .p-timeline .lede::before { content: ""; position: absolute; z-index: -1; inset: -160px -30vw -70px -16px; background: linear-gradient(transparent, rgba(5, 5, 7, .62) 130px calc(100% - 80px), transparent); }
+  .p-timeline .lede::before { content: ""; position: absolute; z-index: -1; inset: -160px -30vw -45.25px -16px; background: linear-gradient(transparent, rgba(5, 5, 7, .62) 130px calc(100% - 80px), transparent); }
   /* the bar at the foot of a phone */
   .p-timeline .stage { scroll-margin-bottom: calc(60px + env(safe-area-inset-bottom)); }
   .p-timeline .eras section { grid-template-columns: minmax(0, 1fr); gap: 16px; }
@@ -70,6 +75,6 @@
 }
 /* the slider stands on the first screen of a phone, clear of that bar: the site's header is so much higher than the mockup's */
 @media (max-width: 720px) {
-  .p-timeline .stage .dock { padding-top: calc(46svh - 46px); }
+  .p-timeline .stage .dock { padding-top: calc(46svh - 70.75px); }
 }
 }
