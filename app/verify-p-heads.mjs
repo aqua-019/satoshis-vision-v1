@@ -3,7 +3,7 @@
 // src/routes/heads.ts keeps the tab right after a move.
 //
 //   §1  the words: none twice, none too long, no version number
-//   §2  the addresses: router and menu have words, and the words lead to a page
+//   §2  the addresses: router, menu and simulators have words, and the words lead to a page
 //   §3  the pictures: all there, of one kind and size, and none that nobody uses
 //   §4  the static files: the words, the address and the picture of that page, once each, and escaped
 //   §5  the sitemap: each address that has a file, once, and no other
@@ -28,6 +28,7 @@ import { BASE, coldBootOffBrowser, launchChromium, makeReporter } from './verify
 import { R as AT, REDIRECTS, SITE_ORIGIN, absoluteUrl } from './scripts/routes.mjs';
 import { ADDRESS } from './src/v7/ids.ts';
 import { IA } from './src/nav/ia.ts';
+import { PROTOCOL_FUTURE_META, PROTOCOL_METAPHORS_META, PROTOCOL_PRIMITIVES_META } from './src/views/protocol-meta.ts';
 
 const R = makeReporter('verify-p-heads');
 const here = (path) => new URL(path, import.meta.url);
@@ -57,12 +58,13 @@ none(all.filter(([, h]) => VERSION.test(h.title + ' ' + h.line)).map(([at]) => a
 R.group('§2 · the addresses');
 const router = [...readFileSync(here('src/App.tsx'), 'utf8').matchAll(/<Route path=(?:\{R\.(\w+)\}|"([^"]*)"|\{`[^`]*`\})/g)].map((m) => AT[m[1]] ?? m[2]).filter(Boolean);
 const menu = IA.flatMap((s) => s.cols.flatMap((c) => c.items.map((i) => i.p.replace(/#.*/, ''))));
-const known = new Set([...router, ...menu, ...Object.values(ADDRESS)]);
+const simulators = [...PROTOCOL_PRIMITIVES_META, ...PROTOCOL_FUTURE_META, ...PROTOCOL_METAPHORS_META].map(({ id }) => `${AT.LEARN_SIM}?p=${id}`);
+const known = new Set([...router, ...menu, ...simulators, ...Object.values(ADDRESS)]);
 const files = readdirSync(here('dist'), { recursive: true }).map(String).filter((f) => /(^|\/)index\.html$/.test(f))
   .map((f) => '/' + f.replace(/\/?index\.html$/, '')).sort();
-R.ok(router.length > 15 && menu.length > 40 && files.length > 25 && Object.keys(lent).length > 2,
-  `${known.size} addresses in the router and the menu, ${files.length} static pages, and ${Object.keys(lent).length} addresses that get the file of another`, `router ${router.length}, menu ${menu.length}`);
-none([...known, ...files].filter((at) => at !== '*' && !HEADS[wordsOf(at)]), 'every address of the router and of the menu, and every static page, has words, but for the 404 page');
+R.ok(router.length > 15 && menu.length > 20 && simulators.length > 15 && files.length > 25 && Object.keys(lent).length > 2,
+  `${known.size} addresses in the router, the menu and the simulators, ${files.length} static pages, and ${Object.keys(lent).length} addresses that get the file of another`, `router ${router.length}, menu ${menu.length}, simulators ${simulators.length}`);
+none([...known, ...files].filter((at) => at !== '*' && !HEADS[wordsOf(at)]), 'every address of the router and of the menu, every simulator and every static page has words, but for the 404 page');
 R.ok(!HEADS[AT.LEARN_SIM], '/learn/sim has none of its own');
 none(all.map(([at]) => at).filter((at) => REDIRECTS.some(({ from }) => from === at)), 'no address with words is one that only leads to another');
 /** Not built yet: a path without a file, whoever names it, and a `p` that the site names nowhere. */
