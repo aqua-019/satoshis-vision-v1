@@ -114,9 +114,11 @@ export const WIDTHS = [[1440, 900], [1760, 990], [390, 844]];
 
 /**
  * Home, opened on a world. The clock of the page stands at the second of the reading, and the timers run. `boot: false` keeps the
- * boot away, as in the other gates. `every` shortens the two tiers of the feeds, so that a second reading comes in good time.
+ * boot away, as in the other gates. `every` shortens the two tiers of the feeds, so that a second reading comes in good time. `first` is
+ * given the page before it goes anywhere, for what has to be in place by then. Who sets that up on another page and goes on from there cuts
+ * off what that page has asked for, and now and then the network never counts as idle after that.
  */
-export async function open(browser, w, { width = 1440, height = 900, boot = false, every = null, context = {}, init = null, path = '/', clock = true, wait = 'load' } = {}) {
+export async function open(browser, w, { width = 1440, height = 900, boot = false, every = null, context = {}, init = null, first = null, path = '/', clock = true, wait = 'load' } = {}) {
   const c = await browser.newContext({ viewport: { width, height }, ...context });
   await serve(c, w);
   if (!boot) await coldBootOff(c);
@@ -127,6 +129,7 @@ export async function open(browser, w, { width = 1440, height = 900, boot = fals
   page.on('pageerror', (e) => page.problems.push(String(e)));
   page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) page.problems.push(m.text()); });
   if (clock) await page.clock.setFixedTime(AT * 1000);
+  await first?.(page);
   await page.goto(BASE + path, { waitUntil: wait });
   return page;
 }

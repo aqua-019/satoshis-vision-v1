@@ -8,7 +8,7 @@
  *   node verify-landing.mjs                 all of it
  *   node verify-landing.mjs tail,silent     only these parts
  */
-import { BASE, CPU_THROTTLE, launchChromium, makeReporter } from './verify-lib.mjs';
+import { CPU_THROTTLE, launchChromium, makeReporter } from './verify-lib.mjs';
 import { answered, AT, FACTS, inParts, open, part, WIDTHS, world } from './verify-home-page.mjs';
 import { IA } from './src/nav/ia.ts';
 
@@ -119,18 +119,19 @@ await inParts(R, [
 
   part('tail', 'a payment and a block stand in the tail within one reading', async (ok) => {
     const w = world();
-    const page = await home(w, { every: { fast: 400, chain: 400 }, path: '/about/terms' });
-    // the rows that stand there when the first figure comes. On a slow machine, because there what comes one step later is painted later
-    await page.addInitScript(() => {
-      new MutationObserver((_, self) => {
-        if (!/\d/.test(document.querySelector('[data-hm="height"]')?.textContent ?? '')) return;
-        window.__FIRST_ROWS__ = document.querySelectorAll('[data-hm-row]').length;
-        self.disconnect();
-      }).observe(document, { subtree: true, childList: true, characterData: true });
-    });
-    const machine = await page.context().newCDPSession(page);
-    await machine.send('Emulation.setCPUThrottlingRate', { rate: CPU_THROTTLE });
-    await page.goto(`${BASE}/`);
+    let machine = null;
+    const page = await home(w, { every: { fast: 400, chain: 400 }, first: async (page) => {
+      // the rows that stand there when the first figure comes. On a slow machine, because there what comes one step later is painted later
+      await page.addInitScript(() => {
+        new MutationObserver((_, self) => {
+          if (!/\d/.test(document.querySelector('[data-hm="height"]')?.textContent ?? '')) return;
+          window.__FIRST_ROWS__ = document.querySelectorAll('[data-hm-row]').length;
+          self.disconnect();
+        }).observe(document, { subtree: true, childList: true, characterData: true });
+      });
+      machine = await page.context().newCDPSession(page);
+      await machine.send('Emulation.setCPUThrottlingRate', { rate: CPU_THROTTLE });
+    } });
     await answered(page);
     await machine.send('Emulation.setCPUThrottlingRate', { rate: 1 });
     const rows = () => page.evaluate(() => [...document.querySelectorAll('[data-hm-row]')].map((el) => ({ kind: el.dataset.hmRow, key: el.dataset.key, text: el.innerText.replace(/\s+/g, ' ') })));

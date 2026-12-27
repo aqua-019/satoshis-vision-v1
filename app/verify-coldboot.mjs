@@ -9,7 +9,7 @@
  *   node verify-coldboot.mjs ways,rest       only these parts
  */
 import { launchChromium, makeReporter } from './verify-lib.mjs';
-import { answered, inParts, open, part, world } from './verify-home-page.mjs';
+import { answered, inParts, open, part, patient, world } from './verify-home-page.mjs';
 import { PATIENCE_MS } from './src/landing/boot/gate.ts';
 
 const R = makeReporter('verify-coldboot');
@@ -67,7 +67,8 @@ const watch = (held) => {
     return [{ el, text, shows: shows(el), left: box.left, right: box.right, top: box.top + down }];
   });
 };
-const visit = (over = {}, w = world()) => open(browser, w, { boot: true, init: { fn: watch }, ...over });
+/** The page waits five seconds for its boot, and a busy machine can need them. Only part 5 is about them, so everywhere else it waits longer. */
+const visit = ({ first = null, ...over } = {}, w = world()) => open(browser, w, { boot: true, init: { fn: watch }, ...over, first: async (page) => { await patient(page); await first?.(page); } });
 const decided = (page) => page.waitForSelector('[data-coldboot-decided]', { state: 'attached', timeout: 15_000 }).then((el) => el.getAttribute('data-coldboot-decided'));
 const runs = (page) => page.waitForFunction(() => window.__XMR_STAGE__?.phase === 'boot' && window.__XMR_STAGE__.T > 0.1, null, { timeout: 20_000 });
 const seen = (page) => page.evaluate(() => ({ ...window.__seen, canvases: window.__seen.canvases.size, now: window.__stands(), stage: window.__XMR_STAGE__ ?? null }));
@@ -198,12 +199,12 @@ const ways = part('ways', '2 · each way out, within 100 ms, and nothing moves a
     ['a click', engine, 'while it is being fetched'],
   ])
     await judge(name, when, async () => {
-      const page = await visit({ path: '/about/terms' });
-      await page.route('**/api/**', () => {}); // what the feeds bring later does move the page, and is no work of the boot's
       let go = null;
       const wait = new Promise((yes) => (go = yes));
-      await page.route(held, async (route) => { await wait; await route.continue().catch(() => {}); });
-      await page.goto(page.url().replace('/about/terms', '/'), { waitUntil: 'commit' });
+      const page = await visit({ wait: 'commit', first: async (page) => {
+        await page.route('**/api/**', () => {}); // what the feeds bring later does move the page, and is no work of the boot's
+        await page.route(held, async (route) => { await wait; await route.continue().catch(() => {}); });
+      } });
       await page.waitForFunction((held) => /\bcb-/.test(document.documentElement.className) && !!document.querySelector('#learn') && (/index/.test(held) || !!document.querySelector('[data-coldboot]')), held, { timeout: 8000 });
       // the script comes only after the page stands. The page's own puts the mark of today to its place, far below
       return [page, go];
@@ -248,11 +249,11 @@ const rest = part('rest', '4 · without motion, with saved data, without WebGL 2
     ['no WebGL 2', { prepare: () => { const get = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (kind, ...rest) { return kind === 'webgl2' ? null : get.call(this, kind, ...rest); }; } }, 'none'],
   ]) {
     const { prepare, ...how } = over;
-    const page = await open(browser, world(), { path: '/about/terms', init: { fn: watch }, boot: true, ...how });
     const asked = [];
-    page.on('request', (r) => /engine-/.test(r.url()) && asked.push(r.url()));
-    if (prepare) await page.addInitScript(prepare);
-    await page.goto(page.url().replace('/about/terms', '/'));
+    const page = await visit({ ...how, first: async (page) => {
+      page.on('request', (r) => /engine-/.test(r.url()) && asked.push(r.url()));
+      if (prepare) await page.addInitScript(prepare);
+    } });
     const way = await decided(page);
     await answered(page);
     await loaded(page);
@@ -277,9 +278,7 @@ const late = part('late', '5 · a boot that does not come keeps nobody waiting',
     ['its script cannot be had', (r) => r.abort(), 1500],
     ['its script never arrives', () => new Promise(() => {}), PATIENCE_MS + 700],
   ]) {
-    const page = await open(browser, world(), { path: '/about/terms', init: { fn: watch }, boot: true });
-    await page.route(engine, handle);
-    await page.goto(page.url().replace('/about/terms', '/'), { waitUntil: 'commit' });
+    const page = await open(browser, world(), { boot: true, init: { fn: watch }, wait: 'commit', first: (page) => page.route(engine, handle) });
     const took = await page.waitForFunction(() => window.__seen?.dimmed && !/\bcb-/.test(document.documentElement.className) && !document.querySelector('[data-coldboot]') && window.__stands() === 1 && performance.now() - window.__since, null, { timeout: 12_000, polling: 'raf' }).then((h) => h.jsonValue(), () => Infinity);
     ok(took <= atMost, `${name}: the landing stands after ${Math.round(took)} ms (at most ${atMost})`);
     await page.close();
@@ -320,13 +319,11 @@ const leave = part('leave', '6 · one context, and it is given back', async (ok)
 });
 
 const held = part('held', '7 · the page holds still while the storm is made', async (ok) => {
-  const w = world(), page = await open(browser, w, { path: '/about/terms', init: { fn: watch, arg: 'making' }, boot: true });
+  const w = world();
   let go = null;
   const making = new Promise((yes) => (go = yes));
-  await page.route('**/api/**', async (route) => { await making; await route.fallback(); });
-  await page.goto(page.url().replace('/about/terms', '/'), { waitUntil: 'commit' });
+  const page = await visit({ init: { fn: watch, arg: 'making' }, wait: 'commit', first: (page) => page.route('**/api/**', async (route) => { await making; await route.fallback(); }) }, w);
   await page.waitForFunction(() => window.__XMR_STAGE__?.phase === 'making', null, { timeout: 20_000 });
-  w.asked.length = 0;
   go();
   await loaded(page);
   await frames(page, 10);
