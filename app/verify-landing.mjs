@@ -435,6 +435,24 @@ await inParts(R, [
     await page.context().close();
   }),
 
+  part('takeover', 'whoever walks through the names by the keyboard stays where they are when the script of the river comes', async (ok) => {
+    for (const width of [1280, 390]) {
+      let go; const held = new Promise((r) => { go = r; }), page = await home(world(), { width });
+      await page.route('**/assets/RiverStrip-*.js', (r) => held.then(() => r.continue()));
+      const at = () => page.evaluate(() => [document.activeElement.getAttribute('href'), Object.keys(document.querySelector('.h-river li')).some((k) => k.startsWith('__reactFiber'))].join());
+      await page.locator('.h-river a[href$="2014-09-04"]').focus();
+      const before = await at();
+      go();
+      await page.waitForFunction(() => Object.keys(document.querySelector('.h-river li') ?? {}).some((k) => k.startsWith('__reactFiber')), null, { timeout: 15_000 }).catch(() => {});
+      const after = await at();
+      await page.keyboard.press('Shift+Tab');
+      const next = await at();
+      ok(before === '/learn/timeline?e=2014-09-04,false' && after === '/learn/timeline?e=2014-09-04,true' && next === `/learn/timeline?e=${SINCE[SINCE.findIndex((e) => e.day === '2014-09-04') - 1].day},true`, `at ${width} px the focus is on the same name before and after, and goes on from there`, [before, after, next].join(' · '));
+      ok(page.problems.length === 0, 'without an error', page.problems.join(' · '));
+      await page.context().close();
+    }
+  }),
+
   part('next', 'what comes next follows the facts', async (ok) => {
     const later = new Date(Date.parse(FACTS.checkedAt) + 864e5).toISOString(), stops = EVENTS.length + 2;
     const jamtis = (when, tone) => FACTS.protocols.map((p) => (p.id === 'jamtis' ? { ...p, when, tone } : p));
@@ -482,6 +500,7 @@ await inParts(R, [
     for (const [name, over] of [['with reduced motion', { init: null, context: { reducedMotion: 'reduce' } }], ['without WebGL 2', {}], ['without WebGL 2, on a phone', { width: 390, height: 844 }]]) {
       const page = await home(world(), over);
       await nearRiver(page);
+      const fades = await page.evaluate(() => getComputedStyle(document.querySelector('.h-water')).transitionDuration);
       // it may be drawn once more when its place is measured, and then stays
       const same = await page.evaluate(async () => {
         const el = document.querySelector('.h-water'), read = () => el.toDataURL(), pause = () => new Promise((r) => requestIdleCallback(() => setTimeout(r, 300)));
@@ -491,7 +510,7 @@ await inParts(R, [
       const first = await pixels(page), at = await page.evaluate(() => performance.now());
       await page.waitForFunction((at) => performance.now() > at + 1000, at);
       const second = await pixels(page);
-      ok(same && share(first, (v) => v > 60) > 0.03 && first.every((v, i) => v === second[i]), `${name} it is there, and is the same a second later (${(share(first, (v) => v > 60) * 100).toFixed(0)} % of it is lit)`, `${same} · ${share(first, (v) => v > 60)}`);
+      ok(same && (!over.context || fades === '0s') && share(first, (v) => v > 60) > 0.03 && first.every((v, i) => v === second[i]), `${name} it is there, and is the same a second later (${(share(first, (v) => v > 60) * 100).toFixed(0)} % of it is lit)`, `${same} · ${share(first, (v) => v > 60)} · fades in ${fades}`);
       await page.context().close();
     }
   }),

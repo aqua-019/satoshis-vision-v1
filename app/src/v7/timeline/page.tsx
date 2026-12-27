@@ -57,7 +57,7 @@ export default function Timeline() {
   React.useEffect(() => { import("./after/after").then(setAfter, () => {}); }, []);
 
   // an address can name a stop by its day, by its word or by its title: `next`, `jamtis`. The links of the old page have names of their own
-  const { search } = useLocation(), named = new URLSearchParams(search).get("e") ?? "", asked = (after?.OLD[named] ?? named).toLowerCase();
+  const { search } = useLocation(), named = new URLSearchParams(search).get("e") ?? "", asked = (after && Object.hasOwn(after.OLD, named) ? after.OLD[named] : named).toLowerCase();
   const there = asked ? river.findIndex((s) => [s.day, s.word.toLowerCase(), s.title.toLowerCase()].includes(asked)) : -1;
   React.useEffect(() => { if (there >= 0) setI(there); }, [asked, there]);
 

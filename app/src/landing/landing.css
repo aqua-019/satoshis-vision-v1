@@ -1621,7 +1621,7 @@ html:is(.cb-pending, .cb-boot) .hm .h-hot,
   .hm :is(.h-poolrow::after, .h-new) {
     animation: none;
   }
-  .hm :is(.h-door, .h-card, .h-quick a) {
+  .hm :is(.h-door, .h-card, .h-quick a, .h-water) {
     transition: none;
   }
 }

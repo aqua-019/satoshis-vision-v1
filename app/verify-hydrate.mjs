@@ -762,7 +762,11 @@ try {
       // Until the reader is near, React leaves the river's names on Home as the file has them. So the page is compared once they are React's.
       if (route === RT.HOME) {
         await page.locator('.h-river').scrollIntoViewIfNeeded();
-        await page.waitForFunction(() => Object.keys(document.querySelector('.h-river li') ?? {}).some((k) => k.startsWith('__reactFiber')), null, { timeout: 10_000 }).catch(() => {});
+        const taken = await page.waitForFunction(() => Object.keys(document.querySelector('.h-river li') ?? {}).some((k) => k.startsWith('__reactFiber')), null, { timeout: 10_000 }).then(() => true, () => false);
+        if (!taken) {
+          await ctx.close();
+          return { mode: null, recoverable: -1, swappedRef: false, error: "React never took over the river's names", tree: null };
+        }
       }
       if (route === RT.LIVE_NETWORK && !folderAt(route)) {
         try {

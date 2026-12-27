@@ -426,7 +426,7 @@ R.group('§6 · the links of the old page');
 {
   const was = Object.keys(MEANS), known = [...was, ...GONE], days = [...EVENT.map((e) => e[0]), 'Next'], nowhere = was.filter((s) => !days.includes(MEANS[s]));
   R.ok(OLD.length === 49 && [...known].sort().join() === [...OLD].sort().join() && !nowhere.length, `${was.length} of the 49 events of the old page are here, each at the day of one of these, and the other ${GONE.length} are known`, [...OLD.filter((s) => !known.includes(s)), ...known.filter((s, i) => !OLD.includes(s) || known.indexOf(s) !== i), ...nowhere].join());
-  await atOnce([['randomx-activated', 27], ['fcmp-mainnet-hard-fork', 49], [GONE[0], 18], ['2018-10-18', 26], ['next', 49], ...AFTER.map(() => ['jamtis', 50])], async ([e, i], ok) => {
+  await atOnce([['randomx-activated', 27], ['fcmp-mainnet-hard-fork', 49], [GONE[0], 18], ['constructor', 18], ['2018-10-18', 26], ['next', 49], ...AFTER.map(() => ['jamtis', 50])], async ([e, i], ok) => {
     const page = await open({ now: NOW, at: `?e=${e}` }), now = await says(page, i);
     await page.evaluate(() => { history.pushState(null, '', '?e=bitcoin-pizza-day'); dispatchEvent(new PopStateEvent('popstate', { state: null })); });
     const next = await says(page, 5);
@@ -463,7 +463,7 @@ await atOnce([['leaning for the next fork', 'lean', 1], ['in the next fork', 'do
   // the page opened at the lantern that the build knew. Where that one is gone, the one before it is the last
   const now = await says(page, all.length - 1, all), got = (await page.evaluate(listed)).slice(50), counts = await page.evaluate(() => [document.querySelectorAll('.eras li').length, +document.querySelector('.scrub input').max + 1, document.querySelectorAll('.rtag').length, document.querySelector('.fil [role="status"]').textContent, [...document.querySelectorAll('h2')].at(-1).textContent, [...document.querySelectorAll('.fil button')][1].textContent].join(' | '));
   const n = all.length, want = [n, n, n, `${n} of ${n} events in the list`, `All ${n === 51 ? 'fifty-one' : 'fifty'}, on the bank`, `Monero ${n - 30}`].join(' | ');
-  ok(!now && got.join('\n') === last.map(row).join('\n') && counts === want && jamtisOf([words, { id: 'fcmp', when: 'no date set · fork v17', tone: 'lean' }]).tie === tie, `“${tied}”: ${tie ? 'it hangs at the end, unlit, with its line, its state and what ties it' : 'it is not there'}, and every count on the page says ${n}`, [now, differ(got, last.map(row)), counts].join(' · '));
+  ok(!now && got.join('\n') === last.map(row).join('\n') && counts === want && jamtisOf([words, { id: 'fcmp', when: 'no date set · fork v17', tone: 'lean' }]).tie === tie, `“${tied}”: ${tie ? 'it hangs at the end, with its line, its state and what ties it' : 'it is not there'}, and every count on the page says ${n}`, [now, differ(got, last.map(row)), counts].join(' · '));
   await page.context().close();
 });
 

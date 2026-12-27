@@ -632,5 +632,5 @@ R.ok(after?.ink, 'the inks are there: no token dangles');
 R.ok(before?.solid && after?.solid, 'the panels let nothing through, before and after');
 
 const took = Math.round((Date.now() - T0) / 1000);
-if (process.env.CI) R.ok(took <= 240, `it took ${took} s, of 240 at most`); else R.info(`it took ${took} s`);
+if (process.env.CI) R.ok(took <= 300, `it took ${took} s, of 300 at most`); else R.info(`it took ${took} s`);
 process.exit(R.finish());

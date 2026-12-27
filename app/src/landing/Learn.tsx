@@ -1,5 +1,6 @@
 /** landing/Learn.tsx — for a reader who is new: Monero's story on one river, four ways in, and Node and Mine. */
 import * as React from "react";
+import { flushSync } from "react-dom";
 import { Link } from "react-router-dom";
 import { Arrow, useNear } from "./bits";
 import { stopsOf, type DoorFacts } from "./door-facts";
@@ -22,7 +23,15 @@ function River({ door, canvases }: { door: DoorFacts; canvases: React.MutableRef
   const water = React.useRef<HTMLCanvasElement | null>(null);
   const near = useNear(water);
   const [Names, setNames] = React.useState<Awaited<ReturnType<typeof strip>>["default"]>();
-  React.useEffect(() => void (near && strip().then((m) => setNames(() => m.default), () => {})), [near]);
+  React.useEffect(() => {
+    if (!near) return;
+    strip().then((m) => {
+      // the names are new elements now: whoever was on one of them by the keyboard is on the same one again
+      const on = document.activeElement?.closest(".h-river a")?.getAttribute("href");
+      flushSync(() => setNames(() => m.default));
+      if (on) document.querySelector<HTMLElement>(`.h-river a[href="${on}"]`)?.focus({ preventScroll: true });
+    }, () => {});
+  }, [near]);
   const put = React.useCallback((el: HTMLCanvasElement | null) => void (water.current = canvases.current.river = el), [canvases]);
   return (
     <div className="h-river">
