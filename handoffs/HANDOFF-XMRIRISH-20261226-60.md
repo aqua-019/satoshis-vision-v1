@@ -144,19 +144,19 @@ Mine:
 
 ## 5 · DONE-CRITERIA
 
-- [ ] `verify-stage` is green for `node`, `mine`, and with scripts blocked every word and every table of the pages is there, at 390 and 1,440 px.
-- [ ] A test answer with other values changes every live figure, and a silent feed leaves an em-dash and no wrong sentence. Fails when: one figure keeps the mockup's value.
-- [ ] Every fixed fact has a link, and a day or at least a year, and the gate counts them. Fails when: one has none.
-- [ ] Every command of both pages stands once in its list, is shown and copied from there byte for byte, and the gate knows each one. Fails when: a flag, a port or a path changes.
-- [ ] No command opens a port to the world, runs as root without need, or fetches a program without the way to check it.
-- [ ] The time to a block is right to a tenth against a calculation by hand, for four processors and two network rates.
-- [ ] A chain that grows by a tenth moves the tower and the drives.
-- [ ] Every control works with the keyboard alone and by touch alone, and what it changes is read out. With reduced motion every state can still be reached.
-- [ ] The list of D stands in section 7, and L2 can tick it off without opening the old pages.
+- [x] `verify-stage` is green for `node`, `mine`, and with scripts blocked every word and every table of the pages is there, at 390 and 1,440 px.
+- [x] A test answer with other values changes every live figure, and a silent feed leaves an em-dash and no wrong sentence. Fails when: one figure keeps the mockup's value.
+- [x] Every fixed fact has a link, and a day or at least a year, and the gate counts them. Fails when: one has none.
+- [x] Every command of both pages stands once in its list, is shown and copied from there byte for byte, and the gate knows each one. Fails when: a flag, a port or a path changes.
+- [x] No command opens a port to the world, runs as root without need, or fetches a program without the way to check it.
+- [x] The time to a block is right to a tenth against a calculation by hand, for four processors and two network rates.
+- [x] A chain that grows by a tenth moves the tower and the drives.
+- [x] Every control works with the keyboard alone and by touch alone, and what it changes is read out. With reduced motion every state can still be reached.
+- [x] The list of D stands in section 7, and L2 can tick it off without opening the old pages.
 - [ ] `git diff --name-only origin/v7...HEAD`, after the last merge, names nothing outside YOURS.
 - [ ] Each new or changed assertion was seen to fail once on a broken copy, listed in section 7, and each that went is named with its subject. The section 6 commands exit 0.
-- [ ] The `verify` skill was run on `/operate/node`, `/operate/mine`, both with a silent feed, at 1,760, 1,440 and 390 px, with the steps in section 7.
-- [ ] `design-reviewer` compared every section and state with the mockup, still and moving, in Classic, with one look each at Indigo and Phosphor. `director-quality` re-judged the figures, the facts against their sources, and the list of D. Both in a fresh context. No finding of Medium or higher is left.
+- [x] The `verify` skill was run on `/operate/node`, `/operate/mine`, both with a silent feed, at 1,760, 1,440 and 390 px, with the steps in section 7.
+- [x] `design-reviewer` compared every section and state with the mockup, still and moving, in Classic, with one look each at Indigo and Phosphor. `director-quality` re-judged the figures, the facts against their sources, and the list of D. Both in a fresh context. No finding of Medium or higher is left.
 - [ ] Section 7 is filled, with a `LOG-LINE:` and `NOTES:`, and `status:` is `done`.
 - [ ] The draft pull request into `v7` is open with Known limits in its text, the last commit is pushed, and CI is green on it.
 
@@ -179,7 +179,9 @@ Then, with the built site served as `verify-site.mjs` says, these one after the 
 STATUS: IN PROGRESS. Both pages and both gates are done, judged twice in a fresh context, and repaired. What is left waits for -54 to be in `v7`: the merge, section 6 on the merged tree, and the draft.
 MODEL: the lead on the session's configured model, which wrote the pages and the gates; `design-reviewer` and `director-quality` on the models pinned for their seats, with no override. No fallback, no other seat, no writing worker.
 EFFORT: `design-reviewer` and `director-quality` xhigh, as pinned in their agent files, no per-call override. The lead at `max`. `printenv CLAUDE_EFFORT` printed `max`.
-GATE-TALLY: not run yet, it comes with the draft.
+GATE-TALLY: so far 11 of 15 boxes are closed. Four are open: the diff against `v7`, section 6 on the merged tree, section 7 as done, and the draft. They cannot close before -54 is in `v7`, and on 27 December 2026 at 00:15 UTC it was not: `origin/v7` stood at `559c6a8`, and -54 was in progress. Its own 16 open boxes, which the stop check counts here too, belong to its session.
+- Where the evidence stands. Box 1: `verify-stage node` and `verify-stage mine`, 29 passed each; the words without a script, line by line, in §2 of both page gates. Box 2: §3 of both, on Mine also with the price, the blocks or the network missing. Boxes 3 to 5: §1 and §2 of both. Box 6: §1 of `verify-mine`. Box 7: §4 of `verify-p-node`.
+- Box 8: by keyboard alone in §5 of both and §3 of `verify-mine`, each kind of control by touch alone in §6 of both. In §5 the picture rests, because the browser asks for reduced motion. Box 9: "List D" below. Box 12: "Verify skill" below. Box 13: REVIEW, with what its last point leaves open.
 REVIEW: two seats in a fresh context, neither wrote any of it, two rounds.
 - `design-reviewer`, round 1, twice at the same time, a page each: Node 1 Medium and 5 Low, Mine 1 Medium and 4 Low. Medium: in windows lower than about 830 px the row of buttons lay under the site's bar at the bottom; without a script the words of Light mode were missing. Both were reproduced and are repaired, and a gate holds them.
 - `director-quality`, round 1, twice at the same time: **FAIL twice.** Facts, commands and list D: 1 High, 6 Medium, 5 Low. High: the Pi's start line put the chain on the card. Figures and gates: 3 High, 5 Medium, 5 Low: "none of 357 comparisons differs", but the gates let 22 of its own 23 faults pass, among them a foreign address for a download, the RPC port named as the one to open, and two files with their lines swapped. All of Medium and higher were reproduced and are repaired. One had low confidence (macOS, below) and is worded so that it holds either way.
