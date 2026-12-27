@@ -156,23 +156,129 @@ Then, with the built site served as `verify-site.mjs` says, these one after the 
 
 ## 7 · REPORT
 
-STATUS:
-MODEL:
-EFFORT: <per seat, as dispatched, plus the output of `printenv CLAUDE_EFFORT`>
-GATE-TALLY:
-REVIEW:
+STATUS: in progress
+MODEL: the lead for the code, the gates and the pictures; `design-reviewer` and `director-quality` as judges, each on the model pinned for its seat in CLAUDE.md's lineup.
+EFFORT: the two seats as pinned. For the lead `printenv CLAUDE_EFFORT` prints `max`.
+GATE-TALLY: to follow
+REVIEW: to follow
 SCENARIO-STATUS: none, normal mode
-LOOP LOG:
-DECISIONS:
-LEDGER-LINE:
-INFERRED:
-SCOPE SWEEP:
-DISCLOSED:
-PR:
-LOG-LINE:
-NOTES:
+LOOP LOG: to follow
 
-Also give: the base commit · the list of D · every number that the gate compares with the mockup · the size of each script, scene and still · where it differs from the mockup, and why.
+*Base: `c5afca0383670d8092d6c7b5215db3300c5ce8c8`, the head of the branch of -68 when this one began. to follow*
+
+**The list of D: what the old two say and the new ones do not.** `M` = left out by the mockup. "Elsewhere" is the site as it stands on `v7` today: other sessions are writing `/monero`, `/future` and the other simulators anew.
+
+| Old sentence | Now |
+|---|---|
+| **The old Murmuration** (`src/protocols/fcmp.tsx`) | |
+| "MONERO PROTOCOL · 06 · FULL-CHAIN MEMBERSHIP PROOFS", "FIG. 06 · MURMURATION · 16 → 150M+ · LIVE" | M. "LIVE" was wrong, nothing in it was. The chip says "Model, not live data". The full name stands at `/future/protocol?p=fcmp`. |
+| "FCMP++ — when the anonymity set becomes everything" | "Which bird is you?" The term "anonymity set": M. It stands at `/future/protocol?p=fcmp`, in the tab "vs Bitcoin" of `/monero` and in the Timeline. |
+| "Today: a transaction hides among 16 ring members. With FCMP++ it hides among every output that has ever existed." | "today: your coin and fifteen others that your wallet picked", and "with FCMP++: every coin on the chain". |
+| "The statistical attacks that bound ring-signature privacy to 1/16 no longer apply — they require finite, addressable candidate sets." | "No others are picked, so there is nothing to pick them out by." The old reason was wrong: the chain is finite, too. |
+| The badges "Curve Trees" and "Helios + Selene" | M. "A curve-tree membership proof" stands at `/future/protocol?p=fcmp`, the two curves in the Updates. |
+| "No date set", three times | From the daily facts: "1 in more than 150 million · no date set · fork v17". |
+| A film of 13 seconds that nobody could stop: "ANON SET", from 16 to "150,824,007", "RING-16 · CLSAG", "TRANSITIONING…", "GROWING…", "ENTIRE CHAIN · FCMP++", "UPGRADE", from 0 to 100% | The reader goes from one to the other and back: "Today: a ring of 16", "With FCMP++: the whole flock". 150,824,007 was typed. The numbers on the way and the per cent were made up. CLSAG stands in `?p=ringct`, in the tab Origin of `/monero` and in the Timeline. |
+| The candles "#0" to "#15" | "Bird 1 of 16" to "Bird 16 of 16", for a screen reader. |
+| "ALL OF IT · EVERY OUTPUT EVER MINED" | "Any of them." and "every coin on the chain". "Mined" was wrong: most outputs come from payments. |
+| "Before · ring 16": "Anonymity set 16", "P(guess real spender) 1/16 = 6.25%" | "16", and "Luck alone: 1 in 16". The per cent: M. |
+| "After · FCMP++": "150,824,007", "~0 · < 1/n" | "1 in more than 150 million", from the facts. "< 1/n" was wrong, it is 1/n. |
+| "Tx weight 1.5 KB" and "~3 KB" | "Transaction, 1 input and 2 outputs: 7.6 kB" and "about 14.1 kB" on the new curves, from the facts. "~3 KB" was out of date. Today's size: M. `?p=ringct` has one. |
+| "Heuristic exposure: small", then "none (asymptotic)". "Output-age sampling: required, gameable", then "N/A" | "No others are picked, so there is nothing to pick them out by." How the ages are picked, and whether that can be gamed, is what `?p=decoy` and `?p=ospead` are about. |
+| "EAE class attacks: applicable", then "retired" | M, and it stands nowhere else. |
+| The drawing "CURVE TREE · depth-bounded commitment hierarchy", "ROOT · O(log n) membership proof" | M. That the proof grows only with the logarithm of the number of coins stands nowhere else. |
+| "A murmuration of starlings. Pick one bird. Now pick one of the same kind out of a flock of 150 million birds, all flying together, all indistinguishable." | The picture itself, and "Tap the bird that you think is real." That they are starlings: M. |
+| "Where ring signatures hand the analyst 15 alternatives, FCMP++ hands them every output ever made." | The two drawings of "A grain for each that it could be". |
+| "prove that the spent output is somewhere in a commitment tree (the chain's entire UTXO set) without identifying which leaf", and step 2, "Proof of inclusion" | "A payment proves that its coin is somewhere on the chain", and "The proof only says that it is one of the flock." "UTXO set" was wrong: nobody can see which coins are spent, so those are in it, too. |
+| "Combined with linkability — to prevent double-spending — the construction is privacy-preserving with no sampling step at all", and step 3: "A deterministic image of the spent key is published — duplicate keys = double spend, detectable without revealing which output." | "No others are picked." Each payment in `/live/mempool` shows its key images, and `/future/protocol?p=fcmp` names them. That they keep a coin from being spent twice: M, and it stands nowhere else. |
+| Step 1: "All outputs are inserted into a Curve Tree, a depth-bounded hierarchy of group commitments. New leaves are added per block." | M, and it stands nowhere else. |
+| Step 4: "Output ownership and scanning machinery carry over. It needs new addresses: the curves it is moving to don't fit today's." | M. The addresses stand at `/future/protocol?p=fcmp`, in the Updates and in the Timeline. "Carry over" is out of date: with new addresses and curves a wallet scans in another way. |
+| "Tx fees: slight increase (larger proofs)" | Out of date. "Fee of a small transaction: about 4 to 5 times today’s", from the facts. |
+| "Wallet sync: unchanged" | Out of date. "Scanning gets slower: about 3 times on the new curve" stands in the Updates. Here: M. |
+| "Existing outputs: migrated into the tree on upgrade" | M. "Old coins move across once" stands in the Updates. |
+| "Ring size selector: retired from UI — there is no ring", "Decoy selection education: historical context" | M. |
+| "FCMP++ stacks Curve Trees (two-cycle elliptic groups, Helios + Selene) with generalized Schnorr proofs and a Bulletproofs+ inner argument. Net result: a ~3 KB proof per spend, verifiable in batches, that the leaf is under the root." | M. The Updates name the curves and "Bulletproofs, the general form", which is what it uses in place of Bulletproofs+. "~3 KB" is out of date: the facts have 6.2 kB for the membership proof. "In batches" stands nowhere else. |
+| "Why the wait: the math is correct; the audit surface is enormous. MRL is being careful — this is the largest privacy upgrade since RingCT in 2017." | M. What it waits for is what the Updates are about, with "Audits and testing". `/future/protocol?p=fcmp` has what one review found. |
+| Nothing to press | Sixteen birds to tap, "Show me", "Another payment" and the two ways, with a count of the tries. |
+| **The old Bloodhound** (`src/protocols/metaphors.tsx`) | |
+| "MONERO ATTACKS · 13 · PRIVACY DEFENSE", "Ready", "10 yrs holding", "YEARS HOLDING 10+ since 2014" | M. |
+| "Six stations. The bloodhound loses the scent at every one." | "Where did the scent go?" One station, the ring, three times in a row. The other five are the next rows. |
+| "RING SIGS · 15 false trails" | "At each payment sixteen coins could have been spent." |
+| "STEALTH · no recurring scent", "RINGCT · amounts erased" | M. `?p=stealth`, `?p=ringct` and the tab Tech of `/monero`. |
+| "DANDELION++ · false origin" | "Who runs your node", with the way to Botanical bloom. |
+| "VIEW TAGS · scent unrelated", "View tags hide who's scanning" | Wrong, they hide nothing. "One byte tells a wallet what to skip", says the wall, and `?p=viewtags` shows it. |
+| "FCMP++ · forest smells same", "FCMP++ hides everything in a sea of 150M+ outputs" | `?p=fcmp`. "Everything" was wrong: it hides which coin is spent. |
+| "Each station erases one dimension of the trail. By station 6 there's nothing left to chase." "They create a problem that's statistically intractable." "Monero is, by construction, scentless." | It promised too much. "More than luck, and less than a trail", and the three things that a tracker has. How far the ring alone goes is worked out: 1 in 4,096 after three payments. |
+| "Chainalysis. CipherTrace. Integra Labs. They follow the trail until they hit a Monero privacy primitive — and the scent is gone.", "CHAINALYSIS" below the hound | M. The firms stand in the tabs Attacks and Bottom Line of `/monero` and in the Timeline. "Integra Labs" was wrong, it is Integra FEC. |
+| "After ten years and $1.25M in bounties, the hound is still confused.", "$1.25M failed", "ACTIVE ATTACKERS 3+", "SUCCESS RATE 0%", "LARGEST BOUNTY $625K · 2020 · IRS" | M. None had a source. The amounts stand in the tabs Attacks and Bottom Line and in the Timeline. The tab Attacks has a larger one than the "largest": $1,250,000 in 2022. |
+| "The bounties that didn't work" | M. "Government bounties & failed attempts" in the tab Bottom Line, and the tab Attacks. |
+| "Every privacy primitive masks one dimension of the trail." | M. The tab Tech has one question for each: who receives, who sends, how much, where from. |
+| "None of them can be defeated independently." "Each layer alone could be broken with effort." | M. The one says the opposite of the other. |
+| "Ring signatures hide which input was spent. Stealth addresses hide who received. RingCT hides how much. Dandelion++ hides where it came from." | The first is the picture. The others stand in the tab Tech, and in the tab Bottom Line as "Protects · Receiver", "Amount" and "Network". |
+| "TRAIL ↓", "? ?" | M. |
+| Nothing to press | "Let it run", the two kinds of trail and "Show the way", with a count of the runs. |
+
+**Two rows of the list in -68 are out of date with this.** It says that `?p=fcmp` has the term "anonymity set", and CLSAG. The new one has neither. The other places that it names, and those above, stand.
+
+**What the shared gates held on the old two, and what holds it now**
+
+- `verify-sims`: that each opens a simulator of its own, and has the chip that it is not live. `verify-p-sim` asks both, by the title and the picture.
+- `verify-reduce`: that nothing runs with reduced motion. `verify-p-sim` asks it.
+- `verify-chart-legibility`: that no label in a drawing is under 12 px, stands out of it or runs into another, and how much larger the text beside it is. The new drawings have no words in them. `verify-p-sim` has the size of every text and holds what is written over the picture. The rest has no subject any more.
+- `verify-future` §18 asked the old Murmuration for "no date set". It steps aside by name since -68. The `check.mjs` holds the words of the facts. That no month is named is still asked of the page.
+- `verify-ground` steps aside by name since -68. No line of a shared gate turned red, so none was changed.
+
+**Where they differ from the mockup, and why**
+
+*Murmuration*
+- **Which bird is real.** The mockup counts its seed on by one, and then the real bird is each time a neighbour of the last one: 5, 4, 3, 2, 1, 0, 15, 14. Who has seen that knows the next. Here the seeds come in no order. The first payment is the mockup's.
+- The scene hears which bird is real when it is shown, and forgets it when its light is out. In the mockup it knows from the start, and the words "this one" already hang on the bird, unseen.
+- The orange dot of the sixteen in the drawing is another one, because it gave the first bird away.
+- In the whole flock the light goes out by itself after 1.8 seconds. In the mockup it stays on. The handoff asks for the first.
+- With the other way begins another payment, or who saw the bird in the flock would know it in the ring.
+- **The figures** are the facts': how many coins, what a grain stands for, the state, the date, the four of the cost, and the day on which they were last looked up. The mockup has the first two typed. A missing one is a dash, and what cannot be said without it goes.
+- The state and the date stand in the protocols and in the fork. The one that was looked up last counts.
+- The flock is drawn in pieces of 2,500 grains, so that it does not hold up a slow computer, and with smaller grains on a narrow screen, where they ran into each other. Both drawings are fetched when they are seen, for the first load.
+- The four figures go into two columns or one where there is no room.
+
+*Bloodhound*
+- **The right way glowed.** In the mockup it has more grains than any other, and they shine to the horizon before the hound has chosen. Here what it has more is dark until the way is marked.
+- The seeds come in no order, for the same reason. The first trail is the mockup's.
+- Each run and each choice has a trail of its own, and the orange of the last way does not flash up on the next. The points of a new trail come in pieces, and the hound waits for them.
+- The hound sets out from the place where it waits on the still, so the picture does not jump.
+- "The orange one was right" is said where one is orange. Else it is "One of them".
+- After "Show the way" on an open ledger the card says that there is only the one, because after each button it has other words. The button shows that it is pressed.
+- **Below** stand six boxes in place of one drawing with words in it, for the words can be read out and grow with the page. They have the whole day of each upgrade. Before the first of them stands "until 22 Mar 2016" and not "2014", for which there is no source. A phone has two columns.
+- `pow()` in the shader never gets a number below zero, on no computer.
+
+*Both*
+- For a screen reader the card counts the payments and the trails, says which bird it was, and names the ways by their numbers from the left.
+- **Where the picture stands still** the card says what it shows and what it would show, the birds have rings, and the ways have their numbers in sight.
+
+**Every number that the gate compares with the mockup.** The mockup runs beside the page and gives its own.
+
+| | Murmuration | Bloodhound |
+|---|---|---|
+| The sums | the real bird of 40 payments | the hound's choice and the coin's way in 40 runs |
+| The scene | 262,728 points with 13 numbers each, the shader, the camera, the second of the still | 226,777 points on each of two trails, the shader, the camera, the second of the still |
+| The state | the 64 numbers of the shader, the light, the fog and the camera, at 4 moments in 4 states, and where the 16 birds are | the same at 3 moments in 4 states, and a run of 620 pictures on a ring and one on an open ledger, with where each ends |
+| Both | the title, the chip, the picture in motion (90 of 100 of the light at the same place), the parts and the controls by name, and at least as many labels, drawings and sources | |
+
+**The faults that were planted.** Each line of the two `check.mjs` was red at least once, on a copy with the fault. Unbroken, all are green.
+
+| Simulator | Fault → what turned red |
+|---|---|
+| Murmuration, 12 lines | another constant in the cast → the 40 birds · one blade of reed less → the scene · the scene never forgets the real bird → it is not told · a range taken for a number → the number of coins · one figure typed, and once the day → another file of facts, and the figures that were built in · the date of the fork never asked → a missing figure is a dash · twice as many grains in one piece → the drawings · every tap counts as right → a thousand taps · a space more in the name of the real bird → the page looks the same whichever is real · the picture is told at once → it hears of the bird when it is shown · in the flock the light stays on → it is lost again |
+| Bloodhound, 11 lines | another constant in the cast, and once a square for the cube → the 40 runs and the ways · the valley a little steeper → the scene · the right way glows from the start → no way has more light · a faster hound → the run · it does not wait for its points → on a new trail it waits · only a hundred trails → each way about as often, and right by luck · one right choice of three is enough → "Right, for once" · the way is marked while the hound still runs → a run is over when it stands · an open ledger counts as a guess → that is no guess · one grain too many → the six clusters · a link to another simulator → where it leads |
+| Both, a line of `verify-p-sim` | a fact without its link → "5 fixed facts, each with a link" |
+
+DECISIONS: none in this session.
+LEDGER-LINE: none.
+INFERRED: to follow
+SCOPE SWEEP: to follow
+DISCLOSED: to follow
+PR: to follow
+LOG-LINE: to follow
+NOTES: to follow
 
 ## 8 · FEEDBACK (L2 to L3, read first)
 
