@@ -22,7 +22,7 @@ Checked on 26 Dec 2026. "Was wrong" means the text of the site before V7. A fact
 | `timeline` | Timeline | `/learn/timeline` | Explore |
 | `quotes` | Quotes | `/learn/quotes` | Explore |
 | `simulators` | Simulators | `/learn/simulators` | Explore |
-| `sim` | (each simulator) | `/learn/sim?p=<id>` | Explore |
+| `sim` and the 20 of `src/sims/` | (each simulator) | `/learn/sim?p=<id>` | Explore |
 | (own mockup) | The upgrade | `/future` | Updates |
 | (own mockup) | The tree | `/future/tree` | Updates |
 | `protocols` | Protocols | `/future/protocol` | Updates |
@@ -78,3 +78,50 @@ Checked on 26 Dec 2026. "Was wrong" means the text of the site before V7. A fact
 ## Facts that irishupdates does not have yet
 
 The newest Monero version and its date, the size of the chain full and pruned with the month of the source, the versions of the six Umbrel apps, the lowest P2Pool version. They need an entry there and a rule in the server first.
+
+## The 21 simulators
+
+The name in the mockup, the `p` of its address, and what L2 checked on 26 Dec 2026. Each one says MODEL, but for Skyline, which shows the last 240 blocks. Each draws its chances with a fixed seed, so the numbers named here come out again.
+
+| Mockup id | `p` | Name | Explains |
+|---|---|---|---|
+| `sim` | `decoy` | Time tide | Decoy selection |
+| `dandelion` | `dandelion` | Botanical bloom | Dandelion++ |
+| `viewtags` | `viewtags` | Lighthouse in fog | View tags |
+| `ringct` | `ringct` | Assembly line | RingCT |
+| `stealth` | `stealth` | Two-key chamber | One-time address |
+| `fcmpsim` | `fcmp` | Murmuration | FCMP++ |
+| `bloodhound` | `bloodhound` | Bloodhound | Privacy attacks |
+| `balance` | `balance` | Balance | Hidden amounts |
+| `seraphissim` | `seraphis` | The new engine | Seraphis |
+| `jamtissim` | `jamtis` | Address loom | Jamtis |
+| `carrotsim` | `carrot` | The keyhole | Carrot |
+| `cupratesim` | `cuprate` | Twin engines | Cuprate |
+| `stressnet` | `stressnet` | Wind tunnel | Stress network |
+| `metronome` | `metronome` | Metronome | Block time |
+| `thermostat` | `thermostat` | Thermostat | Difficulty |
+| `lighthouse` | `lighthouse` | Lighthouse | Hashrate |
+| `skyline` | `skyline` | Skyline | Pools |
+| `ospead` | `ospead` | Camouflage tailor | OSPEAD |
+| `hearth` | `hearth` | Eternal hearth | Tail emission |
+| `silo` | `silo` | Grain silo | New coins |
+| `auction` | `auction` | Auction | Fees |
+
+- **Botanical bloom.** The sender always passes his own payment on. Each computer after him tells everybody in 20 of 100 cases. The alarm goes off after 39 seconds on average. 231 against 97 of 1,000.
+- **Lighthouse in fog.** One byte, so one in 256 fits by chance. A wallet needs 30 to 40% less time. 8 of 2,048.
+- **Assembly line.** The payment of block 3,836,454: 80 + 74 + 110 + 640 + 608 + 21 = 1,533 bytes.
+- **Two-key chamber.** Toy numbers, real sums: both sides find the same secret.
+- **Murmuration.** Its figures come from the daily facts, `more than 150 million` too.
+- **Bloodhound.** The smallest rings: 3 since 22 Mar 2016, 5 since 16 Sep 2017, 7 since 6 Apr 2018, 11 since 18 Oct 2018, 16 since 13 Aug 2022. Their cubes: 27, 125, 343, 1,331, 4,096.
+- **Balance.** Toy numbers, real sums. An amount lies between 0 and 2 to the power of 64 of the smallest unit, 18,446,744 XMR.
+- **The new engine, Address loom, The keyhole.** Names, lengths, levels, states and figures come from the daily facts. CLSAG has been in use since 17 Oct 2020.
+- **Twin engines.** 4 Sep 2014, block 202,612, 514 entries of which two were left out.
+- **Wind tunnel.** 300 kB free, twice the median of the last 100 blocks at most, a loss of (B / M - 1) squared of the reward, and the four fees.
+- **Metronome.** Gaps are drawn as they fall: on average 39 in 100 are under a minute, 14 over four minutes, five a day over ten. Ten blocks take 11 to 31 minutes in nine of ten cases.
+- **Thermostat.** The last 720 blocks without the newest 15, without the 60 earliest and the 60 latest times. Half the miners leave: back at two minutes after about 31 hours. Twice as many: 15 hours. Ten times: 6 hours.
+- **Lighthouse.** Hashrate 6.77 GH/s that day. 338 of 1,000 at 10 kH/s.
+- **Skyline.** Real: who found the last 240 blocks, proven, claimed or not known.
+- **Camouflage tailor.** Today's cut is the wallet's rule, the new one is OSPEAD's log-GB2 (4.462, 20.62, 0.5553, 7.957). Measured: the best guess is right in 23.5 of 100 rings since August 2022, and it would be in 7.6 with the new cut.
+- **Eternal hearth.** 0.6 XMR a block since 9 Jun 2022, 157,788 a year. The fees of the last 720 blocks came to 0.0088 XMR a block.
+- **Grain silo.** Bitcoin: 19,687,500 at the halving on 20 Apr 2024, 450 a day since then, half as much from the spring of 2028. How many coins are lost nobody knows: that is the reader's guess.
+- **Auction.** 20, 80, 320 and 4,000 nanonero a byte. A miner takes the highest fee first, and of two equal ones the older. The payments of the last 240 blocks: 66, 14, 19 and 1 of 100 at the four fees, 2,327 bytes on average.
