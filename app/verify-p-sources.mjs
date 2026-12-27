@@ -298,7 +298,7 @@ async function crowds(p, sizes) {
   R.ok(went.every(Boolean), `4 · "Pull the next one" goes through all twelve and comes back to the first: each is marked, on the card and read out (${went.filter(Boolean).length} of 12)`);
   // in the mockup two of them lay on each other at 1024, and one went under the card and read as another number
   for (const [w, h] of [[1440, 900], [1760, 1000], [1280, 720], [1024, 768]]) {
-    await p.setViewportSize({ width: w, height: h });
+    await p.setViewportSize({ width: w, height: h }); await crowded(p, 2); // the numbers find their places in the next picture
     const free = await p.$$eval('.ntag', (bs) => bs.map((b) => {
       b.scrollIntoView({ block: 'center' });
       return [...b.children].every((e) => { const r = e.getBoundingClientRect(), [l, t, x, y] = [r.x + 1, r.y + 1, r.right - 1, r.bottom - 1]; return [[l, t], [x, t], [l, y], [x, y]].every((at) => b.contains(document.elementFromPoint(...at))); });

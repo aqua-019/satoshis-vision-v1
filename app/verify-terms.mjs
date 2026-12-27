@@ -615,9 +615,10 @@ R.group(`§7 · fourteen clauses, each as it reads since ${DAY}`);
   }
 }
 
-/** Once the letters are there: where a clause's title stands below the top of what scrolls, and whether the site's header
- *  is still in the window. The header is the box beside `main` with the link home, whatever it is called. Letters that come
- *  in the moment of the jump can take a line from the text above. Then the title stands 23 px higher, and still whole.
+/** Once the letters are there: where a clause's title stands below the top of what scrolls, or below the site's header
+ *  where that stays over it, and whether the header is still in the window. The header is the box beside `main` with the
+ *  link home, whatever it is called. Letters that come in the moment of the jump can take a line from the text above. Then
+ *  the title stands 23 px higher, and still whole.
  *  Without a script the window itself scrolls past the site's notice, whose height is no whole number of pixels: hence the
  *  one pixel. Looked at twice, because the site sets the place of a page for its first 12 frames. */
 async function standing(p, id) {
@@ -626,7 +627,7 @@ async function standing(p, id) {
       const main = document.querySelector('main'), title = document.querySelector(`#${id} h3`), inside = main.scrollHeight > main.clientHeight && getComputedStyle(main).overflowY !== 'visible';
       let head = [...document.querySelectorAll('a[href="/"]')].find((a) => !main.contains(a) && a.checkVisibility());
       while (!head.parentElement.contains(main)) head = head.parentElement;
-      const it = head.getBoundingClientRect(), below = Math.round(title.getBoundingClientRect().top - (inside ? main.getBoundingClientRect().top : 0));
+      const it = head.getBoundingClientRect(), below = Math.round(title.getBoundingClientRect().top - Math.max(inside ? main.getBoundingClientRect().top : 0, it.bottom));
       return { below, top: below >= 0 && below <= 30, header: !inside || (it.height > 30 && it.top > -1), letters: document.fonts.status };
     }, id);
     if ((at.letters === 'loaded' && at.top && last === at.below) || i === 20) return at;
