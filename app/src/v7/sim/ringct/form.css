@@ -1,9 +1,0 @@
-@layer frame, page;
-
-@layer page {
-/* on a phone six places to stand need a second row */
-@media (max-width: 900px) {
-  .p-sim .seg[aria-label="Where to stand"] { flex-wrap: wrap; }
-  .p-sim .seg[aria-label="Where to stand"] button { flex: 1 0 auto; }
-}
-}

@@ -1,5 +1,4 @@
 /** The Assembly line shows what each part of a payment hides. Ported from #ringct in docs/v7-mockups/pages/src/sims. */
-import "./form.css";
 import * as React from "react";
 import { useStage } from "@/stage";
 import { dmy, dotg, useDrawing } from "@/stage/draw";

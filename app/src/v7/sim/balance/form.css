@@ -3,9 +3,4 @@
 @layer page {
 /* most locks have ten digits, and on a phone the frame's column has no room for them. A head stands over its column */
 .p-sim .lck li:not(.sum) { grid-template-columns: minmax(0, 1fr) 70px 150px; }
-/* on a phone the three senders take two rows */
-@media (max-width: 900px) {
-  .p-sim .seg[aria-label="What the sender tries"] { flex-wrap: wrap; }
-  .p-sim .seg[aria-label="What the sender tries"] button { flex: 1 0 auto; }
-}
 }
