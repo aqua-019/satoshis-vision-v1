@@ -786,7 +786,7 @@ try {
 }
 
 // ============================================================================
-// §8 · Hash-based client navigation in MoneroPage.tsx
+// §8 · Hash-based client navigation of the page at /monero (src/v7/overview)
 // ============================================================================
 R.group('§8 · the 2 fragment redirects are real, and derived from HASH_REDIRECTS');
 
@@ -816,7 +816,9 @@ R.group('§8 · the 2 fragment redirects are real, and derived from HASH_REDIREC
     '#outlook -> /future#outlook');
 
   try {
-    const src = stripComments(readFileSync(join(__dirname, 'src', 'pages', 'MoneroPage.tsx'), 'utf8'));
+    /* Since V7 the page at /monero is a folder. MoneroPage.tsx still has the same code, but it no
+     * longer runs at this address, so reading it would prove nothing. */
+    const src = stripComments(readFileSync(join(__dirname, 'src', 'v7', 'overview', 'page.tsx'), 'utf8'));
     /* Match BOTH orders. `const { hash } = useLocation()` puts the identifier
      * BEFORE the call, which an "after the call" pattern misses — this gate
      * reported a fail against correct code for exactly that reason. */
@@ -824,9 +826,9 @@ R.group('§8 · the 2 fragment redirects are real, and derived from HASH_REDIREC
       /\blocation\s*\.\s*hash\b/.test(src) ||
       /\{[^}]*\bhash\b[^}]*\}\s*=\s*useLocation\s*\(/.test(src) ||
       /useLocation\s*\([^)]*\)\s*\.\s*hash\b/.test(src);
-    R.ok(readsFragment, 'MoneroPage reads the URL fragment');
+    R.ok(readsFragment, 'the page at /monero reads the URL fragment');
     R.ok(/\bHASH_REDIRECTS\b/.test(src),
-      'MoneroPage drives the redirect from HASH_REDIRECTS, not from its own literals');
+      'the page at /monero drives the redirect from HASH_REDIRECTS, not from its own literals');
     /* The single-authority property, and the one this section exists for: the
      * page must not carry its own copy of the anchor names. `src` here is
      * comment-stripped but string-INTACT, which is the whole point — a restated
@@ -845,9 +847,9 @@ R.group('§8 · the 2 fragment redirects are real, and derived from HASH_REDIREC
     R.ok(restated.length === 0,
       restated.length === 0
         ? 'anchor names appear nowhere in the page — they are read from HASH_REDIRECTS'
-        : `anchors restated as literals in MoneroPage.tsx: ${restated.join(', ')}`);
+        : `anchors restated as literals in v7/overview/page.tsx: ${restated.join(', ')}`);
   } catch (e) {
-    R.ok(false, `MoneroPage.tsx read failed: ${e.message}`);
+    R.ok(false, `v7/overview/page.tsx read failed: ${e.message}`);
   }
   R.info('These 2 rows are absent from vercel.json BY CONSTRUCTION — a fragment never reaches a server.');
 }

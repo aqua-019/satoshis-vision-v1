@@ -1,0 +1,90 @@
+@layer frame, page;
+
+@layer page {
+.p-overview { --hue: #B99BFF; --hue2: #E6DBFF; }
+/* half way between its widest line, 4.1em, and the first that must not be, 5.6em. For a moment only one of its two fonts is there, and it must not break anew then */
+.p-overview h1.t { position: relative; margin-top: 24px; max-width: 4.8em; }
+.p-overview .lede { margin-top: 18px; max-width: 19.2em; }
+.p-overview .who { left: 28px; top: 468px; width: 236px; }
+.p-overview .much { left: 45%; top: 26px; width: 236px; --pin: #FFC46B; }
+.p-overview .whom { right: 28px; top: 70px; width: 240px; --pin: #6FE8C4; }
+/* over the picture the lower ink would fall under 4.5 to 1 in places */
+.p-overview .say { text-transform: none; letter-spacing: .02em; color: var(--mut); }
+/* in many windows the light of the picture lies behind these lines. Over this ground they stand at 4.5 to 1 and more on any picture, be it white. The title stays in front of it */
+.p-overview :is(.lede, .say, .dock noscript) { --under: rgba(5, 5, 6, .74); background: var(--under); box-shadow: 0 0 16px 16px var(--under); }
+.p-overview .told { margin: 4px 0 6px; font-size: 14px; line-height: 1.5; color: var(--mut); }
+.p-overview .chip { height: 20px; padding: 0 7px; margin-left: 9px; vertical-align: 2px; }
+
+/* the page's end, until the shell has the card for the next page there */
+.p-overview .wrap { padding-bottom: 72px; }
+.p-overview .two2 { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.35fr); gap: 64px; align-items: center; }
+.p-overview .lead { margin: 14px 0 0; max-width: 46ch; }
+.p-overview .open { margin-top: 22px; }
+.p-overview .byhand { margin-top: 18px; overflow-wrap: anywhere; }
+.p-overview .rec { margin: 0; padding: 22px 31px 24px; border-radius: 17px; background: #0F0E13; box-shadow: inset 0 0 0 1px rgba(var(--ink), .16); }
+.p-overview .rec > div { display: grid; grid-template-columns: 144px minmax(0, 1fr); align-items: center; min-height: 45px; border-top: 1px solid rgba(var(--ink), .09); }
+.p-overview .rec > div:first-child { border-top: 0; }
+.p-overview .rec dt { font: 500 15px/1.3 var(--sans); color: var(--low); }
+.p-overview .rec dd { display: flex; flex-wrap: wrap; align-items: center; margin: 0; font: 500 14px/1.45 var(--mono); overflow-wrap: anywhere; white-space: pre-wrap; }
+.p-overview .rec small { font-size: 12.5px; color: var(--mut); }
+.p-overview .ring { width: min(100%, 310px); height: 20px; margin-right: 20px; background: radial-gradient(circle, var(--hue) 5.4px, transparent 6px) 0 50% / 6.25% 20px; filter: drop-shadow(0 0 5px rgba(185, 155, 255, .9)); }
+.p-overview .dust { width: 100%; height: 26px; line-height: 26px; color: var(--mut); }
+.p-overview .dust i { font-style: normal; }
+/* once the grains lie there, the word is for those alone who do not see them */
+.p-overview .dust:has(canvas) i { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+/* a canvas that stands in its box would make the box higher, and the box the canvas */
+.p-overview :is(.dust, .coins, .grains) { position: relative; }
+.p-overview :is(.dust, .coins, .grains) canvas { position: absolute; inset: 0; }
+
+.p-overview .fung { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px 72px; }
+.p-overview figure { margin: 0; }
+.p-overview figcaption { font: 500 18px/1.3 var(--sans); }
+.p-overview .coins { margin-top: 8px; aspect-ratio: 628 / 230; }
+/* until its canvas is there, and without scripts, a box shows its grains plain */
+.p-overview .coins:empty { background: radial-gradient(circle closest-side, #CDB8FF 67%, transparent 72%) 0 0 / 5% 20%; }
+.p-overview .past:empty { background: radial-gradient(circle closest-side, #FF7A8E 45%, transparent 48%) -13.333% 0 / 25% 20%, radial-gradient(circle closest-side, #6FD8FF 45%, transparent 48%) -6.667% 0 / 25% 20%, radial-gradient(circle closest-side, #FF9A4A 45%, transparent 48%) 0 0 / 25% 20%, radial-gradient(circle closest-side, #FFD25E 45%, transparent 48%) 6.667% 0 / 25% 20%, radial-gradient(circle closest-side, #C9BFB2 45%, transparent 48%) 13.333% 0 / 25% 20%; }
+
+.p-overview .sum { text-align: right; line-height: 1.75; }
+.p-overview .years { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(13, minmax(0, 1fr)); }
+.p-overview .years li { position: relative; display: grid; grid-template-rows: 324px auto auto; align-items: end; }
+.p-overview .years li:nth-child(n + 9) { --hue: #FFC46B; }
+/* a year without a grain is as high as nothing, and the empty canvas in it must not lie over the lines below */
+.p-overview .grains { width: 100%; max-width: 86.4px; height: calc(var(--up) * 10px); overflow: hidden; }
+.p-overview .grains:empty { --k: calc(100% * (mod(var(--n) - 1, 9) + 1) / 9); background: radial-gradient(circle closest-side, var(--hue) 77%, transparent 84%) 0 100% / 11.111% 10px; clip-path: polygon(0 100%, 100% 100%, 100% 10px, var(--k) 10px, var(--k) 0, 0 0); }
+.p-overview .years b { max-width: 86.4px; border-top: 1px solid rgba(var(--ink), .25); padding-top: 8px; font: 500 15px/1.3 var(--sans); }
+.p-overview .years span { font: 500 12.5px/1.5 var(--mono); color: var(--mut); }
+.p-overview .from { position: absolute; left: 0; top: 290px; font: 500 12.5px/1.2 var(--mono); white-space: nowrap; color: #FFC46B; }
+.p-overview .years + .src { margin-top: 26px; }
+
+.p-overview .chapters { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.p-overview .chapters a { display: block; height: 100%; border-radius: 16px; overflow: hidden; text-decoration: none; background: var(--sf); box-shadow: inset 0 0 0 1px var(--line); }
+.p-overview .chapters img { display: block; width: 100%; height: 190px; object-fit: cover; }
+.p-overview .chapters div { padding: 16px 18px 20px; }
+.p-overview .chapters b { display: block; font: italic 500 27px/1.08 var(--voice); }
+.p-overview .chapters p { margin-top: 5px; font-size: 15px; color: var(--mut); }
+.p-overview .chapters a:hover b { color: var(--c); }
+
+@media (max-width: 900px) {
+  /* the buttons stand on the first screen, above the bar at its foot */
+  .p-overview .stage .dock { padding-top: clamp(170px, 100svh - var(--head, 91px) - 398px, 46svh); }
+  /* so wide that it takes as many lines in the font that stands in for its own */
+  .p-overview .lede { max-width: 20.6em; }
+  .p-overview .two2 { grid-template-columns: minmax(0, 1fr); gap: 26px; }
+  .p-overview .rec { padding: 10px 16px; }
+  .p-overview .rec > div { grid-template-columns: 82px minmax(0, 1fr); padding: 8px 0; }
+  .p-overview .ring { background-image: radial-gradient(circle, var(--hue) 4.4px, transparent 5px); }
+  .p-overview .fung, .p-overview .chapters { grid-template-columns: minmax(0, 1fr); }
+  .p-overview .sum { text-align: left; }
+  .p-overview .years { grid-template-columns: minmax(0, 1fr); }
+  .p-overview .years li { grid-template: "year grains coins" auto / 48px minmax(0, 1fr) 56px; gap: 4px 12px; align-items: center; padding: 9px 0; border-top: 1px solid var(--line); }
+  .p-overview .years b { grid-area: year; border: 0; padding: 0; }
+  .p-overview .years span { grid-area: coins; text-align: right; }
+  .p-overview .grains { --s: min(9.6px, (100vw - 172px) / 40); grid-area: grains; max-width: 384px; height: calc(var(--flat) * var(--s)); }
+  .p-overview .grains:empty { --k: calc(100% * (mod(var(--n) - 1, 40) + 1) / 40); background-position: 0 0; background-size: 2.5% var(--s); clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--s)), var(--k) calc(100% - var(--s)), var(--k) 100%, 0 100%); }
+  .p-overview .from { position: static; grid-column: 2 / 4; }
+}
+@media (max-width: 720px) {
+  /* the bar at the foot covers the last 60 px: what the Tab key reaches stops above it */
+  .p-overview :is(a, button, [tabindex]) { scroll-margin-bottom: 68px; }
+}
+}
