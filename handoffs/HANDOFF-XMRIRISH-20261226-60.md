@@ -12,7 +12,7 @@ written_by: cowork
 owner: claude-code
 ---
 
-# HANDOFF — Node and Mine
+# HANDOFF — PARTIAL: Node and Mine
 
 Base: `git fetch origin`, then look whether `origin/v7` has `handoffs/HANDOFF-XMRIRISH-20261226-54.md` with `status: done`.
 
