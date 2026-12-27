@@ -9,11 +9,12 @@ import { R } from "../../../../scripts/routes.mjs";
 import { Frame, Label, useStill } from "../frame";
 import { Choice, Part, inkOf } from "../parts";
 import { rng } from "../random";
-import { FIRST, card, colorOf, halves, need, over, part, picture, plate, read, same, spoken, stand, wallOf, type House, type Town } from "./town";
+import { FIRST, card, colorOf, halves, need, over, part, picture, plate, read, same, seats, spoken, stand, wallOf, type House, type Town } from "./town";
 
 import.meta.glob("./stills/index.ts", { eager: true });
 
-const STILL = JSON.stringify(picture(FIRST));
+/** The town of the still. */
+const THEN = picture(FIRST);
 
 /**
  * The town of the last blocks, asked for once a minute. Until the first answer it is that of 26 Dec 2026, and it
@@ -33,13 +34,14 @@ function useTown(): { town: Town; dark: boolean } {
 export default function Skyline() {
   const { town, dark } = useTown(), still = useStill(), set = useStage();
   const [{ at, join }, put] = React.useState<{ at: House | null; join: boolean }>({ at: null, join: false });
-  const { houses, level, blocks } = town, pick = at && !dark ? houses.findIndex((h) => same(h, at)) : -1, n = blocks.length;
-  const data = React.useMemo(() => picture(town), [town]), other = JSON.stringify(data) !== STILL;
-  // on the still the houses stand side by side
-  const up = +(join && !dark && !still && town.pools.length > 1), says = card(dark ? null : town, pick, join);
+  const { houses, blocks } = town, pick = at && !dark ? houses.findIndex((h) => same(h, at)) : -1, n = blocks.length;
+  const data = React.useMemo(() => picture(town), [town]), other = town !== FIRST;
+  const then = !still ? "" : dark || other ? "The picture is that of 26 Dec 2026." : join ? "The picture stands still and shows them side by side." : "", says = card(dark ? null : town, pick, join, !!then);
+  // on the still the houses stand side by side, and each name hangs over the one that its pool has there
+  const up = +(join && !dark && !still && town.pools.length > 1), shown = still ? THEN : data, seat = still ? seats(town) : null, of = (i: number) => seat?.[i] ?? i;
   React.useEffect(() => set({ join: up, pick: pick < 0 ? -9 : pick, dark: +dark }));
 
-  const front = (i: number, f: number): V3 => { const s = stand(town, i, up); return [s.x, s.foot + (s.roof - s.foot) * f, s.z + 27]; };
+  const front = (i: number, f: number): V3 => { const s = stand(shown, of(i), up); return [s.x, s.foot + (s.roof - s.foot) * f, s.z + 27]; };
 
   return (
     <Frame
@@ -48,11 +50,9 @@ export default function Skyline() {
       over={dark ? null : (
         <>
           {houses.map((h, i) => (
-            <Label key={i} at={still || i > 1 ? over(data, i) : `h${i}`} x={-0.5} y={-1}>
-              <i style={{ display: "block", font: "inherit", textAlign: "center", color: wallOf(h) }}>{plate(h)}<span>{h.n}</span></i>
-            </Label>
+            <Label key={i} at={still || i > 1 ? over(shown, of(i)) : `h${i}`} x={-0.5} y={-1} style={{ textAlign: "center", color: wallOf(h) }}>{plate(h)}<span>{h.n}</span></Label>
           ))}
-          <Label at={still ? [470, level, 46] : "half"} y={-1.2}><i style={{ font: "inherit", color: "#FF9AAA" }}>half of all blocks</i></Label>
+          <Label at={still ? [470, THEN.level, 46] : "half"} y={-1.2} style={{ color: "#FF9AAA" }}>half of all blocks</Label>
         </>
       )}
       spots={dark ? undefined : {
@@ -71,8 +71,7 @@ export default function Skyline() {
       say={
         <>
           <b>{says.head}</b>
-          {says.text ? <p>{says.text}</p> : null}
-          {still && (dark || join || other) ? <p>The picture stands still and shows {other || dark ? "the town of 26 Dec 2026" : "them side by side"}.</p> : null}
+          {says.text || then ? <p>{`${says.text} ${then}`.trim()}</p> : null}
         </>
       }
       score={<>{says.fig[0]}<b>{says.fig[1]}</b>{says.fig[2]}</>}

@@ -99,17 +99,17 @@ export function over(p: Picture, i: number, up = 0): V3 {
   return [s.x, s.roof + (p.houses[i].spire ? 100 : 12), s.z];
 }
 
-const COLORS: Record<string, string> = {
-  SupportXMR: "#FF9A4A", HashVault: "#FFD25E", MoneroOcean: "#6FD8FF", "xmrpool.eu": "#C4F0FF", P2Pool: "#2BD673",
-  Kryptex: "#B99BFF", Nanopool: "#FF7A9E", C3Pool: "#8CFFB8", SkyPool: "#DCCBFF", HeroMiners: "#D8F26A", OwnBlock: "#8FA2FF",
-};
-/** For the pools that are still to come, and which one has which since the page was opened. */
-const SPARE = ["#FF8B6B", "#4FD6C4", "#F0A6FF", "#E3C08A", "#9CC4FF", "#FFB3C6", "#B8D98B", "#FFE9A8", "#C9A6E8", "#7FE3F2"], given = new Map<string, string>();
+const COLORS = new Map([
+  ["SupportXMR", "#FF9A4A"], ["HashVault", "#FFD25E"], ["MoneroOcean", "#6FD8FF"], ["xmrpool.eu", "#C4F0FF"], [SHARED, "#2BD673"],
+  ["Kryptex", "#B99BFF"], ["Nanopool", "#FF7A9E"], ["C3Pool", "#8CFFB8"], ["SkyPool", "#DCCBFF"],
+]);
+/** For the pools that are still to come. Each keeps the one that it got first, until the page is closed. */
+const SPARE = ["#FF8B6B", "#4FD6C4", "#F0A6FF", "#E3C08A", "#9CC4FF", "#FFB3C6", "#B8D98B", "#FFE9A8", "#C9A6E8", "#D8F26A", "#8FA2FF", "#7FE3F2"];
 /** Of a pool, and without one of the blocks that no pool is named for. */
 export function colorOf(name: string | null): string {
   if (!name) return "#A9A3B8";
-  if (!COLORS[name] && !given.has(name)) given.set(name, SPARE[given.size % SPARE.length]);
-  return COLORS[name] ?? given.get(name)!;
+  if (!COLORS.has(name)) COLORS.set(name, SPARE[COLORS.size % SPARE.length]);
+  return COLORS.get(name)!;
 }
 /** The one that many share is of no colour, and its windows have those of the pools. */
 export const wallOf = ({ pools }: House): string => (pools.length > 1 ? "#E9DFCC" : colorOf(pools[0]?.name ?? null));
@@ -148,11 +148,11 @@ function about(minutes: number): string {
   const h = Math.round(minutes / 60);
   return minutes < 45 ? `${minutes} minutes` : h < 2 ? "an hour" : `${word(h)} hours`;
 }
-function opening(T: Town): Say {
-  const { blocks, when, pools, houses } = T, n = blocks.length, long = about(2 * (blocks[n - 1][0] - blocks[0][0] + 1)), top = pools[0];
+function opening(T: Town, short: boolean): Say {
+  const { blocks, when, pools, houses } = T, n = blocks.length, long = short ? "" : `, about ${about(2 * (blocks[n - 1][0] - blocks[0][0] + 1))}`, top = pools[0];
   return {
     head: "A window for each block.",
-    text: `The more blocks a pool finds, the taller its house. ${n === 1 ? (when ? `This is one block ${when}.` : "This is the last one.") : `These are ${when ? `${n} blocks ${when}` : `the last ${n}`}, about ${long}.`}`,
+    text: `The more blocks a pool finds, the taller its house. ${n === 1 ? (when ? `This is one block ${when}.` : "This is the last one.") : `These are ${when ? `${n} blocks ${when}` : `the last ${n}`}${long}.`}`,
     fig: !top ? ["", "No", " pool is known · tap the house"] : [
       houses.length === 1 ? "The only pool has " : houses.some((h) => h.n > top.n) ? "The largest pool has " : "The tallest has ", part(top.n, n), houses.length === 1 ? " · tap its house" : " · tap a house",
     ],
@@ -197,10 +197,13 @@ function joined(T: Town): Say {
   };
 }
 
-/** The card: at first, with house `pick` picked, and with the two largest in one hand. Without a town it is dark, and that is one sentence. */
-export const card = (T: Town | null, pick: number, join: boolean): Say =>
+/**
+ * The card: at first, with house `pick` picked, and with the two largest in one hand. Without a town it is dark, and that
+ * is one sentence. `short`: something else follows, and the card has to stay below the name of the first house.
+ */
+export const card = (T: Town | null, pick: number, join: boolean, short = false): Say =>
   !T ? { head: join ? "In the dark nobody can say what the two largest have together." : "The town is dark, because the list of who found the blocks doesn’t answer.", text: "", fig: join ? ["", "—", " in one hand"] : ["The tallest has ", "—", ""] }
-    : join ? joined(T) : pick >= 0 ? asked(T, pick) : opening(T);
+    : join ? joined(T) : pick >= 0 ? asked(T, pick) : opening(T, short);
 
 /** How many have half: the number in large, and what it is the number of. */
 export function halves(T: Town | null): [string, string] {
@@ -217,9 +220,17 @@ export const same = (a: House, b: House): boolean => (a.pools.length > 1 ? b.poo
 
 /* ── before the first answer ── */
 
-/** The blocks 3,836,212 to 3,836,451 of 26 Dec 2026, a letter for each: the town of the mockup and of the stills. */
-const LETTERS: Record<string, [string, "proven" | "claimed"]> = {
-  s: ["SupportXMR", "proven"], h: ["HashVault", "proven"], m: ["MoneroOcean", "proven"], x: ["xmrpool.eu", "proven"], p: ["P2Pool", "proven"],
-  k: ["Kryptex", "claimed"], n: ["Nanopool", "claimed"], c: ["C3Pool", "claimed"], y: ["SkyPool", "claimed"],
-};
-export const FIRST = build([..."ks-sskpsknspnsssscnpnhsk-kshsnpnknpksknmshpkhpnkpshsskss-ssmknsscssnspknnspkknshnkshknkhphsknsk-skhsshm-n-sss-s-snhhpshk-ksxcnshksknhhssskcsn-skkcpksknknhhskhmhknshmknskknsncspkksnynsc-csssnh-k-snnnsnmkknksnshss-kskcnsssnmhsnsskn-nnksns-sh-"].map((c, i): Block => { const [name, how] = LETTERS[c] ?? [null, "nobody"]; return [3836212 + i, name, how]; }), "of 26 Dec 2026");
+/**
+ * The blocks 3,836,212 to 3,836,451 of 26 Dec 2026, a letter for each: the town of the mockup and of the stills.
+ * The letters stand for the first nine of COLORS, and of those the first five are proven.
+ */
+export const FIRST = build([..."ks-sskpsknspnsssscnpnhsk-kshsnpnknpksknmshpkhpnkpshsskss-ssmknsscssnspknnspkknshnkshknkhphsknsk-skhsshm-n-sss-s-snhhpshk-ksxcnshksknhhssskcsn-skkcpksknknhhskhmhknshmknskknsncspkksnynsc-csssnh-k-snnnsnmkknksnshss-kskcnsssnmhsnsskn-nnksns-sh-"].map((c, i): Block => {
+  const k = "shmxpkncy".indexOf(c);
+  return [3836212 + i, [...COLORS.keys()][k] ?? null, k < 0 ? "nobody" : k < 5 ? "proven" : "claimed"];
+}), "of 26 Dec 2026");
+
+/** Which house of that town is whose now: each has the one that was his, and who had none then has one that is left over. */
+export function seats({ houses }: Town): number[] {
+  const own = houses.map((h) => FIRST.houses.findIndex((f) => same(f, h))), free = [...FIRST.houses.keys()].filter((k) => !own.includes(k));
+  return own.map((k) => (k < 0 ? free.shift()! : k));
+}

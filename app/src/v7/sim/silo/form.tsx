@@ -33,14 +33,14 @@ export default function Silo() {
       if (el && el.textContent !== says) el.textContent = says;
     }
   };
-  const plate = (x: number, name: string, color: string, ref: React.Ref<HTMLSpanElement>, first: number) => (
-    <Label at={[x, 304, 0]} x={-0.5} y={-1}><i style={{ display: "block", font: "500 15px/1.3 var(--sans)", textAlign: "center", color }}>{name}<span ref={ref}>{amount(first)}</span></i></Label>
+  const plate = (x: number, name: string, color: string | undefined, ref: React.Ref<HTMLSpanElement>, first: number) => (
+    <Label at={[x, 304, 0]} x={-0.5} y={-1} style={{ fontSize: 15, textAlign: "center", color }}>{name}<span ref={ref}>{amount(first)}</span></Label>
   );
 
   return (
     <Frame
       id="silo" scene={() => import("./scene")} title={<>What is left <em>in the end?</em></>} wide={11} card={382} past={past} onFrame={count}
-      over={<>{plate(-196, "Bitcoin", "var(--tx)", btc, r.btc[0])}{plate(196, "Monero", XMR, xmr, r.xmr[0])}</>}
+      over={<>{plate(-196, "Bitcoin", undefined, btc, r.btc[0])}{plate(196, "Monero", XMR, xmr, r.xmr[0])}</>}
       say={
         <>
           <b>{says.head}</b>

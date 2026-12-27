@@ -23,7 +23,7 @@ export default function Hearth() {
   return (
     <Frame
       id="hearth" scene={() => import("./scene")} title={<>A fire that is <em>fed for ever.</em></>} wide={11} card={372} past={past} aloud={false}
-      over={fed ? <Label at={[112, -250, 168]} x={-0.5}><i style={{ display: "block", font: "inherit", textAlign: "center", color: "#FFE1B0" }}>the next block<span>{BLOCK} XMR</span></i></Label> : null}
+      over={fed ? <Label at={[112, -250, 168]} x={-0.5} style={{ textAlign: "center", color: "#FFE1B0" }}>the next block<span>{BLOCK} XMR</span></Label> : null}
       say={
         <>
           <b>{says.head}</b>

@@ -122,11 +122,16 @@ export default async function check({ R, open, load, mock, until, ready }) {
   }));
 
   // the picture stands, and its houses are not those of the feed
-  const calm = await open({ reducedMotion: 'reduce', feeds: on(FIVE) });
-  await until(calm.waitForFunction(() => document.querySelectorAll('.spots button').length === 5, null, { timeout: 10_000 }));
-  const still = (await card(calm)).join(' ');
-  await calm.context().close();
-  R.ok(still.includes('The picture stands still and shows the town of 26 Dec 2026.') && still.includes('The tallest has 29%'), 'with reduced motion the figures are the last ones, and it says that the picture is not', still);
+  const calm = async (blocks) => {
+    const page = await open({ reducedMotion: 'reduce', feeds: on(blocks) });
+    await until(page.waitForFunction((n) => document.querySelectorAll('.spots button').length === n && document.querySelector('.stage .lab').checkVisibility(), town(blocks).houses.length, { timeout: 10_000 }));
+    const says = (await card(page)).join(' '), at = await page.$$eval('.stage .lab', (all) => Object.fromEntries(all.map((e) => { const b = e.getBoundingClientRect(); return [e.firstChild.data, [Math.round(b.left + b.width / 2), Math.round(b.bottom)]]; })));
+    await page.context().close();
+    return { says, at };
+  };
+  const [there, still] = await Promise.all([mockup, FIVE].map(calm)), hung = Object.keys(still.at);
+  R.ok(still.says.includes('The picture is that of 26 Dec 2026.') && still.says.includes('The tallest has 29%'), 'with reduced motion the figures are the last ones, and it says that the picture is not', still.says);
+  R.ok(hung.length === 6 && hung.every((k) => there.at[k]?.every((v, i) => Math.abs(v - still.at[k][i]) < 2)) && [mockup, ONE, FIVE, TWENTY].every((b) => new Set(T.seats(town(b))).size === town(b).houses.length), 'there each name hangs over the house that its pool has in the picture, and no two over one', `${JSON.stringify(still.at)}\n     ${JSON.stringify(there.at)}`);
 
   // the feed is silent, then answers, then falls silent again. `light`: how much of it the middle of the picture gives
   let answers = null;

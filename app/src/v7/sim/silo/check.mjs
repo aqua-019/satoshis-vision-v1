@@ -99,19 +99,21 @@ export default async function check({ R, open, load, mock, until, ready }) {
       await page.evaluate(() => { const e = document.querySelector('.stage .lab span'); window.__ran = [e.textContent]; new MutationObserver(() => window.__ran.push(e.textContent)).observe(e, { childList: true, characterData: true, subtree: true }); });
       await slide(page, 'Years from now', 200);
       const there = await shows(page, 'Bitcoin7.7 million', 'Monero26.9 million'), ran = await page.evaluate(() => window.__ran);
-      R.ok(there && ran.length > 1 && ran.every((t, i) => !i || parseFloat(t) <= parseFloat(ran[i - 1])), 'the coins above the silos only sink while the picture goes on, and stop at the year that was chosen', `${await plates(page)} · ${ran.slice(0, 30)}`);
+      R.ok(there && ran.length > 3 && ran.every((t, i) => !i || parseFloat(t) <= parseFloat(ran[i - 1])), 'the coins above the silos only sink while the picture goes on, and stop at the year that was chosen', `${await plates(page)} · ${ran.slice(0, 30)}`);
       await page.context().close();
     },
     async () => { // the picture stands, on a phone
       const page = await open({ reducedMotion: 'reduce', width: 390, height: 844, hasTouch: true, isMobile: true }), line = 'The picture stands still and shows the silos as they are now, with 0.5% lost each year.';
       await ready(page);
-      const first = await card(page);
+      const first = await card(page), tall = () => page.locator('.dcard p', { hasText: 'Bitcoin' }).last().evaluate((e) => e.getBoundingClientRect().height);
       await slide(page, 'Years from now', 1);
       const year = await card(page);
       await slide(page, 'Lost each year', 20); await slide(page, 'Years from now', 300);
-      const end = await card(page);
-      R.ok(first.includes('Now: Bitcoin 20.1 million, Monero 18.9 million.') && year.includes('In 1 year: Bitcoin 20.2 million, Monero 18.9 million.') && end.includes('In 300 years: Bitcoin 49,000, Monero 7.9 million.'), 'on a phone, where no words stand in the picture, the card says how many there are', `${first}\n     ${year}\n     ${end}`);
-      R.ok(!first.includes(line) && year.includes(line) && end.includes(line), 'with reduced motion the words go on, and it says that the picture does not');
+      const end = await card(page), phone = await tall();
+      await page.setViewportSize({ width: 1440, height: 900 });
+      const wide = await until(page.waitForFunction(() => document.querySelector('.stage .lab').checkVisibility())) && await tall();
+      R.ok(first.includes('Now: Bitcoin 20.1 million, Monero 18.9 million.') && year.includes('In 1 year: Bitcoin 20.2 million, Monero 18.9 million.') && end.includes('In 300 years: Bitcoin 49,000, Monero 7.9 million.') && phone > 15 && wide <= 1, 'on a phone, where no words stand in the picture, the card shows how many there are. On a wide screen that line is for the ear alone', `${phone} and ${wide} px\n     ${first}\n     ${year}\n     ${end}`);
+      R.ok(!first.includes(line) && year.includes(line) && end.includes(line), 'with reduced motion the words go on, and it says that the picture does not', `${first}\n     ${end}`);
       await page.context().close();
     },
   ].map((f) => f()));
