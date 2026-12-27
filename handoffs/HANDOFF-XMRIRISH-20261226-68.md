@@ -4,7 +4,7 @@ project: XMR.IRISH
 task_id: XMRIRISH-20261226-68
 branch: claude/nifty-lovelace-nf76y2
 base: v7
-status: in_progress
+status: blocked
 archived: false
 mode: normal
 outcome: "The wall of 21 simulators stands as approved, a simulator is a folder in one frame, and the first one in it is new: a night sea on which one light of sixteen is real."
@@ -173,7 +173,10 @@ Then, with the built site served as `verify-site.mjs` says, these one after the 
 
 ## 7 · REPORT
 
-STATUS: waits for -54. Everything in section 3 is built, tested and reviewed. -54 (#288) is finished and its CI is green, but it was not in `v7` when the three hours of looking ended, on 27 Dec 2026 at 03:17 UTC. After its merge: `origin/v7` into this branch, section 6, the draft.
+STATUS: blocked, by one thing outside this branch: -54 is not in `v7`. Everything in section 3 is built, tested and reviewed.
+- What was seen on 27 Dec 2026 at 03:18 UTC, after three hours of looking every ten minutes: `origin/v7` stands at `559c6a8`, the last commit of -54 is `e80761f`, and `git merge-base --is-ancestor` of the two exits 1. Its pull request #288 is finished and green in CI, open, and a draft.
+- Why four boxes of section 5 cannot close before that: one compares this branch with `origin/v7` after the last merge, one needs section 6 after it, one needs this section as `done`, and the last one the draft, which section 4 allows only then.
+- What lifts it: Aqua merges #288. Then the status goes back to `in_progress`, `origin/v7` comes into this branch, section 6 runs, and the draft goes up.
 MODEL: the lead for the code, the gates and the pictures; `design-reviewer` and `director-quality` as judges, each on the model pinned for its seat in CLAUDE.md's lineup.
 EFFORT: the two seats as pinned. For the lead `printenv CLAUDE_EFFORT` prints `max`.
 GATE-TALLY: evaluated 17 boxes, 4 open. All four wait for -54 in `v7`: what the branch changes after the last merge, section 6 after it, this section as `done`, and the draft. Section 6 is rehearsed in CI's browser on the tree with the whole of -54 in it, from its first line to its last, all exit 0 in one run of 18 minutes. The 39 browser gates that it leaves to CI exit 0 as well, `verify-mm-cells`, `verify-mm-insp` and `verify-mm-list` only when nothing else runs beside them. What was red on the way stands under REVIEW, and one step of `verify-contrast` that is not of these pages under NOTES. The run that counts comes after the last merge.
