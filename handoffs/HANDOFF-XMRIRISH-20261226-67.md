@@ -329,7 +329,7 @@ DISCLOSED:
 - **The script that ran the gates here printed `exit 0` for each, also for a red one,** until 03:20 UTC on 27 December. It was found on a red `verify-stage` and put right. The runs before it were read again by the last line of each log: all green. The run of section 6 that counts came after.
 - **Four findings of the first round that were Low are repaired,** though section 4 says to note them: the slider under the phone's bar and the empty box without scripts, because a Medium had the same cause, and two lines of the gates that were rewritten anyway.
 - **The fixed facts were checked again,** though L2 had read them on 26 December: eleven of them do not hold as they stood. DECISION 6 has each. Whether the repo contradicts section 2 was asked, and it does not: the sources do.
-PR: none yet: it is opened on this commit, and its number follows in a commit of its own
+PR: #302, a draft into `v7`, https://github.com/aqua-019/satoshis-vision-v1/pull/302. It was opened on `9c03a11`, and after it came this line alone. What CI said stands in its text
 LOG-LINE:
 - XMRIRISH-20261226-67 · done · v7 — Journey, Timeline and Quotes as approved, each in its folder with its scene, its still and its gate: ten stones that can be walked with the arrow keys and left at any of them, fifty events on one river with the days counted from today and the next upgrade from the facts file, and 28 letters word for word with the day and the link of the archive; every fixed fact leads to its source, and section 7 of the handoff lists what the three old pages said and the new ones do not
 NOTES:
