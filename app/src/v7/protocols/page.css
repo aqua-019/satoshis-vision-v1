@@ -5,15 +5,11 @@
 .p-protocols .lede { margin-top: 18px; max-width: 17.9em; }
 .p-protocols .unknown bdi { color: var(--tx); font-weight: 500; overflow-wrap: anywhere; }
 
-/* the still is as large as the moving picture, by its height: larger, it would push the names into the dock. Its sides are dark */
-@media (min-width: 901px) and (min-aspect-ratio: 1/1) {
-  .p-protocols .live img { inset: 0 auto 0 50%; width: calc(var(--stage) * 16 / 9); transform: translateX(-50%); mask-image: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent); }
-}
-/* the names stand at what they name: --x and --y are from the still. --n letters under a name are 8.1px each */
+/* the names stand at what they name, and over the dock: --x and --y are from the still, which covers the stage. --n letters under a name are 8.1px each */
 .p-protocols .names { position: absolute; inset: 0; pointer-events: none; }
 .p-protocols .name {
   position: absolute; pointer-events: auto; padding: 2px 0 2px 12px; border-left: 2px solid var(--c, #FFC79E); text-decoration: none; text-shadow: 0 1px 12px #000;
-  width: max-content; left: clamp(28px, calc(50% + var(--x, 0) * var(--stage) * 16 / 9), calc(100% - max(190px, var(--n, 0) * 8.1px + 34px))); top: min(calc(50% + var(--y, 0) * var(--stage)), calc(100% - var(--dock, 130px)));
+  width: max-content; left: clamp(28px, calc(50% + var(--x, 0) * max(100%, var(--stage) * 16 / 9)), calc(100% - max(190px, var(--n, 0) * 8.1px + 34px))); top: min(calc(50% + var(--y, 0) * max(100vw * 9 / 16, var(--stage))), calc(100% - var(--dock, 130px)));
 }
 .p-protocols .name b { display: block; font: italic 500 30px/1.05 var(--voice); letter-spacing: -.01em; }
 .p-protocols .name .m { color: var(--c, #FFC79E); }
@@ -33,6 +29,10 @@
 .p-protocols .gates b, .p-protocols .gates .m { color: var(--c); }
 .p-protocols .gates p { margin-top: 3px; font-size: 14px; line-height: 1.4; color: var(--mut); text-wrap: balance; }
 
+/* in a window that is wide and low the still is cut larger, and the dock pushes "Jamtis" up on its own lock: there it has the plate of the next fork */
+@media (min-width: 946px) and (min-aspect-ratio: 7/4) {
+  .p-protocols .stage:not(:has(canvas.on)) .name[data-name="jamtis"] { --dock: 146px; padding: 9px 13px 10px; border-radius: 0 11px 11px 0; background: rgba(8, 8, 10, .6); }
+}
 /* the dock has two rows */
 @media (max-width: 945px) { .p-protocols .names { --dock: 156px; } }
 /* in a column where the picture leaves no room beside it */
