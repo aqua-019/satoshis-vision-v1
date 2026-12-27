@@ -208,6 +208,7 @@ DECISIONS:
   - The count was taken once more in this merge. After that nobody touches the file until the launch, where L2 has it counted anew.
   - None of this needs a new round of review: the gates, and one look of the lead at 390 and 1,440 px.
 - Ruled by L2, 27 December 2026, in place of the line in section 4 on fetching once more: `v7` stands still for this branch at the state that it has, `257b375` (#292). No further merge of `v7` or `main`, and no new run of section 6 because one of them moved. The draft is opened, its CI is waited for, and once it is green it stays as it is. CI and L2 test the merged tree, and L2 says so if something clashes.
+- Said by L2, 27 December 2026, about two reds in CI that are not this branch's. A line of `verify-bundle` on `sim/stressnet` or `sim/decoy` is in `v7` itself since #293 and #294, and #302 repairs it for everybody. One step of `verify-contrast`, `390 panels that fail`, is the old Network page and comes and goes. Nobody looks for their cause here, no limit is changed, nothing is merged. Once #302 is in, the draft gets the new `v7` through the button on GitHub, and CI runs again.
 - Said by L2 on the same day about the notes below: clause 7, the line over the title and the day of the terms are on L2's list. The meaning of the five badges, and a script that is lost while answers come in, are for -69. `--in-x`, `--in-y` and `--foot` for the new header come with #289.
 LEDGER-LINE: none proposed
 INFERRED:
@@ -229,7 +230,7 @@ DISCLOSED:
 - The limits of Sources in its own `limits.json` went up with the repairs of the first review: `scriptsRaw` from 35,550 to 37,500 and `cssGz` from 5,300 to 5,400. The scripts had grown by about 2,100 bytes and the stylesheet by about 100, for the labels that give way and for answers that lack their number. The first load stayed under the handoff's figure throughout.
 - To see the page on real answers, the preview of this branch was read through the Vercel connector, which makes a link to that one deployment that ends after 23 hours. Nothing else was changed there.
 - `app/verify-contrast-page.mjs` belongs to all pages. Its one new line answers a feed that only Sources asks, see "The gates".
-PR: comes in the next commit, with nothing else
+PR: #306, a draft into `v7`, https://github.com/aqua-019/satoshis-vision-v1/pull/306. It was opened on `94dfee1`. After it came this line and what L2 said on two known reds (DECISIONS). What CI said stands in its text
 LOG-LINE:
 - XMRIRISH-20261226-59 · done · v7 — Mission, Sources and Terms as pages of V7: a meadow with one clover of four leaves over the requests of the site, which a gate counts; twelve live numbers, each on a thread to where it comes from, and the thread of a silent feed goes dark and says what broke; an empty safe over the fourteen clauses, word for word as before
 NOTES:
