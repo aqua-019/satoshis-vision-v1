@@ -263,12 +263,10 @@ NOTES: for L2 and the next handoffs
    - *The first load of every page grows with them,* Tech's by 2,300 bytes, and there it was at 110,688 of the 110,000 of section 4. So the three pages take their random numbers from the site's own generator now and not from the stage's helpers. That takes 1.2 kB off each, and Tech has 109,335 in that company. The gate itself allows for such growth. When the old pages go with -69, the entry gets smaller again.
    - *The gates of these three pages were green there,* `verify-stage` for them too, and nothing that was red in the shared gates named one of them.
 11. **When git merges them:** -62 and -68 change the rows beside mine in the list of `verify-chart-legibility`, so git may stop there. Each row goes that one of the three branches took out. In `verify-contrast-page` both -66 and I have an answer for `/api/xmr/emission`; git takes both, the first one counts, and it serves both pages. The other page branches merge with this one without a stop.
-12. **For the merge of -55,** whose branch of 27 Dec, 01:18 UTC, I put together with -54's and mine in a private copy:
-   - *Overview would not have compiled:* the new `nav/ia.ts` has a `line` for every page and no `note` any more. The page and its gate read either form now, and with -55 all eight chapters have their line.
-   - *The stage is lower there,* 774 px at 1,440 by 900 and not 811, so the stills of the page folders have to be taken again. `verify-stage` says so for Overview (88.8 of 100, at least 90) and Origin (86.8); Tech just passes (91.5).
-   - *The foot makes every page of a folder wider than the window,* the 404 page too: it reaches out by `--in-x`, and `.main--page` has no padding. It needs `--in-x: 0px`, as `.main--fluid` has it.
-   - *The new `theme()` in `verify-contrast-page.mjs` now and then changes nothing* (4 of 16 tries): it clicks a colour before the map has taken the focus, and the map closes. Waiting until the map holds the focus was enough (20 of 20).
-   - With that wait my three gates are green in the new shell, and the pages look right at 1,440 and 390 px.
+12. **For the merge of -55:** I put its draft (#289, as of 27 Dec, 03:06 UTC) together with -54's and mine in a private copy. 17 files clash between those two, none of them is mine. With two lines changed in files of the ground all three pages pass `verify-stage` there, and their own gates pass as they are:
+   - *`take-stills.mjs`, the size of the wide still.* The stage is lower there, 774 px at 1,440 by 900 and not 811, so it has another shape than the stills. `verify-stage` is red for the ends of the pins on all three pages, and for the still on Overview (88.8 of 100, at least 90) and Origin (86.8). Taking the stills again changes nothing, because the script always takes the wide one at 1,600 by 900. At 1,600 by 860 they fit (95.5 to 96.6). Then every page folder takes its stills again.
+   - *`frame.css`, `.main--page`.* The foot reaches out by `--in-x` and makes every page of a folder wider than the window, the 404 page too, because `.main--page` has no padding. It needs `--in-x: 0px`, as `.main--fluid` has it.
+   - Overview reads the line of a chapter in either form, `note` as today or `line` as -55 has it. Without that it would not have compiled there.
 
 ### Base
 
