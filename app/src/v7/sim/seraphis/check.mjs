@@ -38,6 +38,12 @@ export async function sameScene({ mock, load }, page, steps, { data, n = 8 } = {
   return { points: G.n, other, cards: theirs.looks.map((l) => l.card), scene };
 }
 
+/** What the page tells the shader with each picture: the numbers of the scene, and the second. For `before` of open(). */
+export const listen = (page) => page.addInitScript(() => {
+  const { uniform1fv } = WebGL2RenderingContext.prototype, all = window.__told = [];
+  WebGL2RenderingContext.prototype.uniform1fv = function (at, a, ...rest) { if (a.length === 64) all.push([performance.now(), ...a]); return uniform1fv.call(this, at, a, ...rest); };
+});
+
 /* ── the facts of another day ── */
 
 const { protocols } = JSON.parse(readFileSync(new URL('../../../updates/snapshot/updates.json', import.meta.url), 'utf8'));
@@ -50,6 +56,9 @@ export const OTHER = protocols.map((p) => ({
   tiers: Array.from({ length: 6 }, (_, i) => ({ name: `Level ${i}`, can: `do thing ${i}`, cannot: i < 5 ? `do thing ${i + 1}` : '' })),
 }));
 export const otherFacts = answer(OTHER), noFacts = answer([]);
+/** Those of the mockup, and the same as if they were today's: what is set against it stays as it is when the build's own copy changes. */
+export const MOCK = JSON.parse(readFileSync(new URL('../../../../../docs/v7-mockups/pages/facts.json', import.meta.url), 'utf8')).protocols;
+export const mockFacts = answer(MOCK);
 /** What the build's own copy says of one protocol: every text of it that is longer than a word. */
 export const oldWords = (id) => { const p = protocols.find((x) => x.id === id), all = (o) => Object.values(o).flatMap((v) => (typeof v === 'object' ? all(v) : [String(v)])); return all(p).filter((s) => / /.test(s) && !s.startsWith('https:')); };
 /** The text of the page, small letters and one space between words, so that a chip in capitals counts as well. */
