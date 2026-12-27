@@ -65,7 +65,10 @@ export interface Scene<D = undefined> {
   phone?: Partial<Cam>;
   /** void scene(float kind,float seed,float aux,inout vec3 p,vec3 q,inout vec3 c,inout float size,inout float dof) */
   glsl: string;
-  /** Once, and again when `data` changes. */
+  /**
+   * Once, and again when `data` changes. A scene that takes longer than a moment writes `*build(g, data)`,
+   * with a `yield` every few thousand points: the engine then builds it in slices, and the page answers in between.
+   */
   build(g: Geo, data: D): void;
   /** `a` is u_a[64]: zeros at first, and never cleared in between. `set` is what the page gave to useStage(). */
   state(v: View, a: Float32Array, set: Record<string, number>, data: D): Look;

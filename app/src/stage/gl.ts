@@ -81,7 +81,7 @@ export function makeStage(gl: WebGL2RenderingContext) {
   const prog = (v: string, f: string): Prog => {
     const a = sh(gl.VERTEX_SHADER, v), b = sh(gl.FRAGMENT_SHADER, f), p = gl.createProgram()!;
     gl.attachShader(p, a); gl.attachShader(p, b); gl.linkProgram(p); gl.deleteShader(a); gl.deleteShader(b);
-    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error("shader: " + (gl.getProgramInfoLog(p) ?? "").trim().split("\n")[0]);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { const why = gl.getProgramInfoLog(p) ?? ""; gl.deleteProgram(p); throw new Error("shader: " + why.trim().split("\n")[0]); }
     const U: Prog["U"] = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS) as number;
     for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(p, i)!; U[a.name.replace(/\[0\]$/, "")] = gl.getUniformLocation(p, a.name); }
     return { p, U };
@@ -142,9 +142,9 @@ export function makeStage(gl: WebGL2RenderingContext) {
       [G.L, G.T].forEach((d, i) => { gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, all[4 + i]); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(d), gl.STATIC_DRAW); });
       return { vao, all, n: G.n, nl: G.L.length, nt: G.T.length };
     },
-    /** A scene's buffers and its program go back. */
-    free(m: Mesh, p?: Prog): void {
-      gl.deleteVertexArray(m.vao); m.all.forEach((b) => gl.deleteBuffer(b));
+    /** A scene's buffers, if it got that far, and its program go back. */
+    free(m: Mesh | null, p?: Prog): void {
+      if (m) { gl.deleteVertexArray(m.vao); m.all.forEach((b) => gl.deleteBuffer(b)); }
       if (p) gl.deleteProgram(p.p);
     },
     /** No stage is open: the big textures go back, too. */

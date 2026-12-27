@@ -18,7 +18,16 @@
  * The seconds below are of the gates alone, without the ~75 s of setup. They are
  * those of run 51951201229, and ~175 for verify-contrast, which measures every
  * page since XMRIRISH-20261225-51. A shard may take 460 s.
+ *
+ * The gates of the pages in folders (app/src/v7/<id>) are in no list: any file app/verify-p-<name>.mjs
+ * runs in one more shard after these five, and in two or more when it takes longer than a shard may.
+ * Such a file says how long it runs in CI, in a line of its own: `// ci-seconds: 40`. With them run the
+ * calls of verify-stage.mjs: one for the engine, and one for each folder.
  */
+import { readdirSync, readFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { FOLDERS } from './folders.mjs';
 
 export const STATIC_SHARD = 1;
 export const VITALS_SHARD = 5;
@@ -92,3 +101,41 @@ export const CI_SHARDS = Object.freeze([
     'node verify-vitals.mjs',
   ]),
 ]);
+
+export const SHARD_LIMIT_S = 460;
+const APP = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+
+/** What a gate says it takes, or 90 if it does not say. */
+export const secondsOf = (source) => Number(/^\/\/ ci-seconds: (\d+)$/m.exec(source)?.[1] ?? 90);
+
+/** The gates of pages in folders, by their names alone. */
+export const pageGates = (files, read) => files.filter((f) => /^verify-p-.+\.mjs$/.test(f)).sort()
+  .map((f) => ({ cmd: `node ${f}`, s: secondsOf(read(f)) }));
+
+/** What verify-stage takes in CI, in seconds: for the engine with the probe, and for one folder. */
+const ENGINE_S = 120, FOLDER_S = 45;
+
+/** It looks at the engine and at every folder, each in a call of its own. */
+export const stageGates = (ids) => ['engine', ...ids].map((id) => ({ cmd: `node verify-stage.mjs ${id}`, s: id === 'engine' ? ENGINE_S : FOLDER_S }));
+
+/** As few shards as hold them, the longest gate first into the shard with the most room. One that is above the limit has a shard to itself. */
+export function pack(gates) {
+  const limit = Math.max(SHARD_LIMIT_S, ...gates.map((g) => g.s));
+  for (let n = 0; ; n++) {
+    const shards = Array.from({ length: n }, () => ({ s: 0, cmds: [] }));
+    for (const g of [...gates].sort((a, b) => b.s - a.s)) {
+      const to = shards.reduce((a, b) => (b.s < a.s ? b : a), { s: Infinity, cmds: [] });
+      to.s += g.s;
+      to.cmds.push(g.cmd);
+    }
+    if (shards.flatMap((b) => b.cmds).length === gates.length && shards.every((b) => b.s <= limit)) return shards;
+  }
+}
+
+export const PAGE_SHARDS = pack([...pageGates(readdirSync(APP), (f) => readFileSync(join(APP, f), 'utf8')), ...stageGates(FOLDERS.map((f) => f.id))]);
+
+/** All that CI runs, one list for each runner. */
+export const SHARDS = [...CI_SHARDS, ...PAGE_SHARDS.map((b) => b.cmds)];
+
+// the job `plan` of ci.yml runs this file for the numbers of the shards
+if (process.argv[1] === fileURLToPath(import.meta.url)) console.log(`shards=${JSON.stringify(SHARDS.map((_, i) => i + 1))}`);
