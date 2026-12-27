@@ -14,6 +14,7 @@
  *
  * Run against serve-dist, after `npm run build`. It never opens `/`, so it needs no word to the cold boot.
  */
+// ci-seconds: 60
 import { BASE, launchChromium } from './verify-lib.mjs';
 import { makeReporter } from './verify-reporter.mjs';
 import { R as ROUTE } from './scripts/routes.mjs';

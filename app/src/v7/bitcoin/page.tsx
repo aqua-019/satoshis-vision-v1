@@ -247,7 +247,7 @@ export default function Bitcoin() {
           <div data-side="btc">
             <h2 className="t">Where Bitcoin <em>is stronger</em></h2>
             <ul className="agst">
-              <li><b>It is everywhere</b><p>Almost every exchange has it, and buying a large amount moves the price less. Monero is on fewer of them: by some reports, 73 dropped it in {FACTS.dropped.day}.</p><span className="src"><Src of="dropped">TRM Labs, on the 73</Src></span></li>
+              <li><b>It is everywhere</b><p>More exchanges have it, and buying a large amount moves the price less. By some reports, 73 of them dropped Monero in {FACTS.dropped.day}.</p><span className="src"><Src of="dropped">TRM Labs, on the 73</Src></span></li>
               <li><b>Anyone can add it up</b><p>All coins lie in the open, so counting them is a sum. Monero needs a proof for that.</p></li>
               <li><b>It is lighter</b><p>A payment takes about a seventh of the space.</p><span className="src">222 bytes by the parts that <Src of="size" /> lists, against 1,533 in <Src of="sizeXmr" />. Each has one input and two outputs.</span></li>
             </ul>
