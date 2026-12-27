@@ -37,7 +37,7 @@ import { chromium, webkit } from 'playwright';
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, extname } from 'node:path';
-import { oldPage } from './scripts/folders.mjs';
+import { oldPage, staticPages } from './scripts/folders.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const repoRoot = join(__dirname, '..');
@@ -428,8 +428,8 @@ await b.close();
   const file = join(__dirname, 'src/v7/mission/requests.json');
   const KIND = { script: 'code', stylesheet: 'code', fetch: 'live', xhr: 'live', font: 'letters', document: 'pages', image: 'pictures' };
   const dist = join(__dirname, 'dist');
-  const pages = walk(dist, ['.html']).filter((f) => f.endsWith('/index.html'))
-    .map((f) => f.slice(dist.length, -'/index.html'.length) || '/');
+  // the addresses with a `?p=` are left out: they ask for the same scripts as the page above them
+  const pages = staticPages(dist).map(({ at }) => at).filter((at) => !at.includes('?'));
   const { browser } = await launchChromium({ gl: true });
   const now = { code: 0, live: 0, letters: 0, pages: 0, pictures: 0 }, elsewhere = [], strange = [], still = [];
   const queue = [...pages];

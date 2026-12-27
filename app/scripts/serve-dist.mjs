@@ -9,7 +9,7 @@
 // prerendering, and would keep passing if prerendering broke entirely.
 //
 // This mirrors Vercel's order:
-//   redirects[] → exact file → /api/* (501) → directory index → rewrites[] → 404.html (HTTP 404)
+//   no slash at the end (308) → redirects[] → exact file → /api/* (501) → directory index → rewrites[] → 404.html (HTTP 404)
 // AND applies every matching `headers[]` rule from `../vercel.json` to every
 // response (including 301, 404, and 501 /api), so all browser gates run under
 // the real production routing and security headers. Set `SERVE_DIST_NO_HEADERS=1`
@@ -128,17 +128,26 @@ export function compileVercelRoutePattern(source) {
   };
 }
 
-function matchVercelHas(hasList, req) {
-  if (!Array.isArray(hasList) || hasList.length === 0) return true;
-  const hostHeader = String(req.headers.host || "").split(":")[0].toLowerCase();
-  for (const cond of hasList) {
-    if (cond.type === "host") {
-      if (hostHeader !== String(cond.value || "").toLowerCase()) return false;
-    } else {
-      throw new Error(`serve-dist: unsupported vercel.json "has" condition type "${cond.type}"`);
-    }
+/**
+ * What this server can read of `has`: a host, and a plain word in the query. Vercel takes the value for a regular
+ * expression, so one that is more than a word, and any other kind of condition, throws when the rules are loaded.
+ */
+function knownHas(hasList, source) {
+  for (const { type, key, value } of hasList) {
+    if (type === "host" || (type === "query" && key && /^[a-z0-9]+$/i.test(value ?? ""))) continue;
+    throw new Error(`serve-dist: unsupported vercel.json "has" condition ${JSON.stringify({ type, key, value })} at "${source}"`);
   }
-  return true;
+  return hasList;
+}
+
+/**
+ * A query is read as Vercel read it on a preview on 27 Dec 2026: the value is decoded and compared as a whole, capitals
+ * or not. Of two with the same key the last one counts. The key itself minds capitals, and what else is asked does not matter.
+ */
+function matchVercelHas(hasList, req, query) {
+  const hostHeader = String(req.headers.host || "").split(":")[0].toLowerCase();
+  return hasList.every(({ type, key, value }) =>
+    (type === "host" ? hostHeader : query.getAll(key).at(-1)?.toLowerCase()) === String(value || "").toLowerCase());
 }
 
 function resolveDestination(template, params, incomingSearch) {
@@ -163,12 +172,12 @@ function resolveDestination(template, params, incomingSearch) {
   return `${basePath}${qs ? `?${qs}` : ""}${hashPart}`;
 }
 
-/** Load compiled `redirects[]` and non-/api `rewrites[]` from `vercel.json`. */
+/** Load compiled `redirects[]` and non-/api `rewrites[]` from `vercel.json`, and whether an address may end with a slash. */
 export function loadVercelRouteRules(vercelPath = defaultVercelPath) {
   const cfg = JSON.parse(readFileSync(vercelPath, "utf8"));
   const redirects = (Array.isArray(cfg.redirects) ? cfg.redirects : []).map((rule) => ({
     ...compileVercelRoutePattern(rule.source),
-    has: Array.isArray(rule.has) ? rule.has : [],
+    has: knownHas(Array.isArray(rule.has) ? rule.has : [], rule.source),
     destination: String(rule.destination),
     statusCode: Number(rule.statusCode) || 301,
   }));
@@ -176,10 +185,10 @@ export function loadVercelRouteRules(vercelPath = defaultVercelPath) {
     .filter((rule) => !String(rule.source).startsWith("/api/") && !String(rule.destination).startsWith("/api/"))
     .map((rule) => ({
       ...compileVercelRoutePattern(rule.source),
-      has: Array.isArray(rule.has) ? rule.has : [],
+      has: knownHas(Array.isArray(rule.has) ? rule.has : [], rule.source),
       destination: String(rule.destination),
     }));
-  return { redirects, rewrites };
+  return { redirects, rewrites, noSlash: cfg.trailingSlash === false };
 }
 
 /** Build the HTTP server (exported for direct programmatic checks if needed). */
@@ -196,7 +205,7 @@ export function createDistServer({
   } else {
     headerRules = loadVercelHeaderRules(vercelPath);
   }
-  const { redirects: redirectRules, rewrites: rewriteRules } = loadVercelRouteRules(vercelPath);
+  const { redirects: redirectRules, rewrites: rewriteRules, noSlash } = loadVercelRouteRules(vercelPath);
 
   const send = (res, rawPath, status, body, type, extraHeaders = {}) => {
     const matched = headerRules.length ? headersForPath(rawPath, headerRules) : {};
@@ -209,9 +218,9 @@ export function createDistServer({
     res.end(body);
   };
 
-  const tryMatch = (rules, rawPath, req) => {
+  const tryMatch = (rules, rawPath, req, query) => {
     for (const rule of rules) {
-      if (!matchVercelHas(rule.has, req)) continue;
+      if (!matchVercelHas(rule.has, req, query)) continue;
       const m = rule.regex.exec(rawPath);
       if (!m) continue;
       const params = {};
@@ -235,8 +244,13 @@ export function createDistServer({
     const target = join(distDir, pathname);
     if (!target.startsWith(distDir)) return send(res, rawPath, 403, "forbidden", "text/plain");
 
+    // 0a · `trailingSlash: false`: the same address without the slash
+    if (noSlash && /.\/$/.test(url.pathname)) {
+      return send(res, rawPath, 308, "", "text/plain; charset=utf-8", { location: url.pathname.slice(0, -1) + url.search });
+    }
+
     // 0 · redirects[] from vercel.json (evaluated before filesystem on Vercel)
-    const redirHit = tryMatch(redirectRules, rawPath, req);
+    const redirHit = tryMatch(redirectRules, rawPath, req, url.searchParams);
     if (redirHit) {
       const location = resolveDestination(redirHit.rule.destination, redirHit.params, url.search);
       return send(res, rawPath, redirHit.rule.statusCode, "", "text/plain; charset=utf-8", {
@@ -264,7 +278,7 @@ export function createDistServer({
     }
 
     // 3 · explicit non-/api rewrites from vercel.json (e.g. /live/mempool/tx/:txid -> /live/mempool/index.html)
-    const rewriteHit = tryMatch(rewriteRules, rawPath, req);
+    const rewriteHit = tryMatch(rewriteRules, rawPath, req, url.searchParams);
     if (rewriteHit) {
       const destPath = resolveDestination(rewriteHit.rule.destination, rewriteHit.params, "").split("?")[0].split("#")[0];
       const destTarget = join(distDir, normalize(destPath));

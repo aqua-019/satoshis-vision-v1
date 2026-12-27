@@ -15,6 +15,7 @@ import { App } from "./App";
 import { RootBoundary } from "./design/RootBoundary";
 import { preloadCurrentRoute } from "./nav/usePrefetch";
 import { pageOf } from "./routes/shell";
+import { R } from "../scripts/routes.mjs";
 
 // v6.0.2 visual system — import order is load-bearing:
 //   base      · the v5 terminal-dense identity, unchanged
@@ -82,16 +83,20 @@ if (!root) {
 
     // D1911 — hydrate exact-match prerendered HTML instead of discarding it.
     // The mempool page has one such file for all of its addresses, and opens
-    // what they name once it is taken over. Every other URL (404s, or any other
-    // page with a query) clears #root and takes createRoot unchanged.
+    // what they name once it is taken over. A page with a `?p=` of its own has
+    // one of its own, and it is taken over when the address is that and no more.
+    // Every other URL (404s, or any other query) clears #root and takes
+    // createRoot unchanged. So do the five protocols for now: their lower half
+    // is drawn anew from above while its script is on the way, and React then
+    // throws away what stands there (its error 421).
     const { pathname, search } = pageOf({
       pathname: normPath(window.location.pathname),
       search: window.location.search,
     });
     const canHydrate =
       root.childElementCount > 0 &&
-      root.getAttribute("data-prerender") === pathname &&
-      search === "";
+      root.getAttribute("data-prerender") === pathname + search &&
+      !(pathname === R.FUTURE_PROTOCOL && search);
 
     const boot: XmrBootState = {
       mode: canHydrate ? "hydrate" : "render",

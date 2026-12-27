@@ -19,8 +19,8 @@
  * Run from app/: node verify-shell.mjs (against serve-dist on :4173).
  */
 
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { dirname, join, relative } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   BASE,
@@ -31,7 +31,7 @@ import {
   assertColdBootBypassed,
 } from './verify-lib.mjs';
 import { R as Routes, REDIRECTS } from './scripts/routes.mjs';
-import { folderAt } from './scripts/folders.mjs';
+import { ASKED, SIMULATORS, folderAt, staticPages } from './scripts/folders.mjs';
 import { IA, PAGES, wordOf } from './src/nav/ia.ts';
 import { SITE_VERSION } from './src/data/siteVersion.ts';
 
@@ -52,21 +52,6 @@ const SUSPENDED_RE = (() => {
   return new RegExp(m[1], m[2]);
 })();
 
-function walkIndexHtml(dir, out = []) {
-  for (const e of readdirSync(dir, { withFileTypes: true })) {
-    const p = join(dir, e.name);
-    if (e.isDirectory()) walkIndexHtml(p, out);
-    else if (e.name === 'index.html') out.push(p);
-  }
-  return out;
-}
-
-function routeFromHtmlPath(absPath) {
-  const rel = relative(DIST_DIR, absPath).replace(/\\/g, '/');
-  if (rel === 'index.html') return '/';
-  return '/' + rel.replace(/\/index\.html$/, '');
-}
-
 function auditPrerenderHtml(route, html) {
   const rootStart = html.indexOf('<div id="root"');
   const bodyEnd = html.indexOf('</body>');
@@ -81,7 +66,7 @@ function auditPrerenderHtml(route, html) {
   const intensity = (html.match(/<div\b[^>]*\bclass="[^"]*\bart\b[^"]*"[^>]*\bdata-intensity="([^"]+)"/) || [])[1] ?? null;
   const suspended = SUSPENDED_RE.test(rootHtml);
   const folder = [...html.matchAll(/ data-v7-page="(\w+)"/g)].map((m) => m[1]).join();
-  const wantFolder = folderAt(route === '/404' ? '*' : route)?.id ?? '';
+  const wantFolder = SIMULATORS.some((s) => s.at === route) ? 'sim' : folderAt(route === '/404' ? '*' : route)?.id ?? '';
 
   const wantRail = RAIL_ROUTES.has(route) ? 1 : 0;
   const wantFluid = FLUID_ROUTES.has(route);
@@ -107,14 +92,13 @@ function auditPrerenderHtml(route, html) {
  * ═══════════════════════════════════════════════════════════════════════════ */
 R.group('§0 · prerendered HTML chrome parity (static, 28 routes + 404.html)');
 {
-  const files = existsSync(DIST_DIR) ? walkIndexHtml(DIST_DIR).sort() : [];
-  R.ok(files.length === 28, `0a · found ${files.length} prerendered dist/**/index.html files (expected 28)`);
+  const files = existsSync(DIST_DIR) ? staticPages(DIST_DIR) : [];
+  R.ok(files.length === 28 + ASKED.length, `0a · found ${files.length} prerendered files (expected 28, and one for each of the ${ASKED.length} addresses with a ?p=)`);
 
   const bad = [];
   const sampleHtml = new Map();
-  for (const f of files) {
-    const route = routeFromHtmlPath(f);
-    const html = readFileSync(f, 'utf8');
+  for (const { at: route, file } of files) {
+    const html = readFileSync(join(DIST_DIR, file), 'utf8');
     if (route === Routes.HOME || route === Routes.LIVE_MARKETS || route === Routes.LEARN) {
       sampleHtml.set(route, html);
     }

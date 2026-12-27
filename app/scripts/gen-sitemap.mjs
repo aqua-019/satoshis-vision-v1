@@ -23,6 +23,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
+import { fileOf } from "./folders.mjs";
 import { SITE_ORIGIN, absoluteUrl } from "./routes.mjs";
 
 const appDir = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -33,9 +34,9 @@ if (!existsSync(dist)) {
   process.exit(1);
 }
 
-// Every address of heads.json that has a file. One with `?p=` has none: the server answers it with that of the page above.
+// Every address of heads.json that has a file, one with a `?p=` as well.
 const heads = JSON.parse(readFileSync(join(appDir, "scripts/heads.json"), "utf8"));
-const listed = Object.keys(heads).filter((at) => existsSync(join(dist, at, "index.html")));
+const listed = Object.keys(heads).filter((at) => existsSync(join(dist, fileOf(at))));
 
 // No <lastmod>. A build timestamp is not a content-modification date, and
 // stamping every URL with "today" on every deploy is a lie that trains crawlers

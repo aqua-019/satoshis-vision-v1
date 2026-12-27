@@ -31,7 +31,7 @@ import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import { BASE, coldBootOff, launchChromium, makeReporter, mockStatus } from './verify-lib.mjs';
-import { oldPage } from './scripts/folders.mjs';
+import { fileOf, oldPage } from './scripts/folders.mjs';
 import { PAGES } from './src/nav/ia.ts';
 
 const APP = dirname(fileURLToPath(import.meta.url));
@@ -1468,7 +1468,7 @@ part('§18 · no month for the fork, on any page', async (ok) => {
   const WORDS = { fcmp: ["It needs new addresses: the curves it is moving to don't fit today's.", "Carrot was to ride the same fork. On the new curves its subaddresses don't work, and the developers lean to Jamtis in its place."],
     carrot: ['BETA · unlikely on the new curves', "Carrot was to ride the same fork. On the new curves its subaddresses don't work, and the developers lean to Jamtis in its place."] };
   const untold = Object.entries(WORDS).flatMap(([id, words]) => (old.includes(`/future/protocol?p=${id}`) ? words.filter((w) => !pages[`/future/protocol?p=${id}`].text.includes(w)) : []));
-  const listed18 = !index || read(join(APP, 'dist/future/protocol/index.html')).replace(/<[^>]+>/g, '').includes('no date set · leaning for the next fork');
+  const listed18 = !index || read(join(APP, 'dist', fileOf('/future/protocol'))).replace(/<[^>]+>/g, '').includes('no date set · leaning for the next fork');
   ok(!untold.length && listed18, `their pages say what the facts say of the addresses, of Carrot and of Jamtis (${untold})`);
   const back = [...SRC, ...DIST.filter((f) => /\.(js|html)$/.test(f)).map((f) => ({ path: `dist/${f}`, text: read(join(APP, 'dist', f)) }))].filter((f) => GONE.test(f.text)).map((f) => `${f.path}: ${f.text.match(GONE)[0]}`);
   ok(!back.length, `and what they contradict is gone (${back.slice(0, 3).join(' · ')})`);

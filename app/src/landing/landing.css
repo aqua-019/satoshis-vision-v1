@@ -908,27 +908,25 @@ html:is(.cb-pending, .cb-boot) .hm .h-hot,
   -webkit-mask-image: linear-gradient(var(--to, 180deg), #000 var(--now, 856px), transparent calc(var(--now, 856px) + 100px));
   mask-image: linear-gradient(var(--to, 180deg), #000 var(--now, 856px), transparent calc(var(--now, 856px) + 100px));
 }
-.hm .h-band svg {
+/* The upright river is drawn in pixels, over the edge of its box: a phone has no 560 px, and nothing is to be wider than the page. */
+.hm .h-river svg {
   position: absolute;
+  max-width: none;
   overflow: visible;
 }
 .hm .h-upright {
   top: 64px;
   left: var(--off);
-  width: 560px;
+  width: 280px;
   height: 792px;
 }
 .hm .h-river :is(.h-lying, .h-years, .h-side) {
   display: none;
 }
-.hm .h-river svg {
-  max-width: none;
-}
 .hm .h-stems {
-  position: absolute;
   top: 0;
   left: var(--off);
-  width: 560px;
+  width: 280px;
   height: 1042px !important;
   fill: none;
   stroke-opacity: 0.5;

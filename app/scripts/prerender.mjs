@@ -20,9 +20,9 @@
 // keeping dehydrated Suspense boundaries visible while lazy page chunks load.
 // This reverses the earlier createRoot-only rationale by fixing first-render
 // server/client divergences rather than avoiding them. The mempool page is
-// hydrated at every address it has; any other path without a file of its own
-// (404s) and any other URL with a query still clears `#root` and mounts via
-// `createRoot`.
+// hydrated at every address it has, and so is each page with a `?p=` of its own,
+// which has a file of its own; any other path without one (404s) and any other
+// URL with a query still clears `#root` and mounts via `createRoot`.
 //
 // Live numbers render as "—" because DataProvider has no data server-side and
 // the app never invents figures (the v5.0.14 all-real-data rule). That is the
@@ -36,7 +36,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { dirname, join } from "node:path";
 // v6.1.0: the route list moved to scripts/routes.mjs so the sitemap generator
 // builds from the same source. Adding a route is one edit, not two.
-import { FOLDERS } from "./folders.mjs";
+import { ASKED, FOLDERS, SIMULATORS, fileOf } from "./folders.mjs";
 import { R, ROUTES, SITE_ORIGIN, absoluteUrl } from "./routes.mjs";
 
 const appDir = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -97,7 +97,9 @@ if (links !== 1 || Object.values(own).some((sheets) => sheets.length === 0)) {
 const linked = (sheets = []) =>
   shell.replace(LINK_RE, (link) => [link, ...sheets.map((f) => `<link rel="stylesheet" crossorigin href="/assets/${f}">`)].join("\n    "));
 
-/** The sheets of the pages in folders, by address. Which files are theirs says the graph that this build wrote. */
+/** The sheets of the pages in folders, by address. Which files are theirs says the graph that this build wrote. What stands below
+ *  the picture comes as a script of its own, and its sheets are in the file as well. A simulator has those of the page that shows it, and
+ *  then its own. */
 function sheetsOfFolders() {
   const { chunks } = JSON.parse(readFileSync(join(appDir, ".perf/bundle-graph.json"), "utf8"));
   const by = Object.fromEntries(chunks.map((c) => [c.fileName, c]));
@@ -105,8 +107,11 @@ function sheetsOfFolders() {
   const all = (file, seen = new Set()) => { if (!seen.has(file) && by[file]) { seen.add(file); by[file].imports.forEach((f) => all(f, seen)); } return seen; };
   const cssOf = (files) => [...files].reverse().flatMap((f) => by[f].css.map((c) => c.replace(/^assets\//, "")));
   const site = new Set(cssOf(all(chunks.find((c) => c.isEntry).fileName)));
-  return Object.fromEntries(FOLDERS.filter((f) => f.file)
-    .map(({ id, at }) => [at, cssOf(all(chunks.find((c) => c.modules.includes(`src/v7/${id}/page.tsx`))?.fileName)).filter((f) => !site.has(f))]));
+  const of = (...modules) => [...new Set(modules.flatMap((m) => cssOf(all(chunks.find((c) => c.modules.includes(m))?.fileName))))].filter((f) => !site.has(f));
+  return Object.fromEntries([
+    ...FOLDERS.map(({ id, at }) => [at, of(`src/v7/${id}/page.tsx`, `src/v7/${id}/sections.tsx`)]),
+    ...SIMULATORS.map(({ id, at }) => [at, of("src/v7/sim/page.tsx", `src/v7/${id}/form.tsx`)]),
+  ]);
 }
 
 // ── The words and the picture of a page ─────────────────────────────────────
@@ -188,7 +193,7 @@ try {
   process.exit(1);
 }
 
-const PRERENDER_TARGETS = [...ROUTES, ...SUB_TAB_ROUTES];
+const PRERENDER_TARGETS = [...ROUTES, ...SUB_TAB_ROUTES, ...ASKED];
 
 let failed = 0;
 for (const route of PRERENDER_TARGETS) {
@@ -225,9 +230,9 @@ for (const route of PRERENDER_TARGETS) {
   page = page
     .replace(WORDS_RE, () => head)
     .replace(ROOT_RE, () => `<div id="root" data-prerender="${route}">${html}</div>`);
-  const outDir = route === "/" ? dist : join(dist, route.slice(1));
-  mkdirSync(outDir, { recursive: true });
-  writeFileSync(join(outDir, "index.html"), page, "utf8");
+  const file = join(dist, fileOf(route));
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, page, "utf8");
   console.log(`  ${route.padEnd(12)} ${(html.length / 1024).toFixed(1).padStart(6)} KB`);
 }
 
@@ -258,10 +263,9 @@ if (html404 !== undefined) {
   }
 }
 
-// What routes/heads.ts reads after a move: all the titles, and the tags of each address with `?p=`, which has no
-// file of its own.
+// What routes/heads.ts reads after a move: all the titles, and the tags of each address with `?p=`.
 const words = { titles: { ...Object.fromEntries(Object.entries(HEADS).map(([at, { title }]) => [at, title])), ...WORDS_OF, "*": NO_PAGE } };
-for (const at of Object.keys(HEADS).filter((at) => at.includes("?p="))) {
+for (const at of ASKED) {
   try {
     words[at.slice(1).replace("?p=", "/")] = tagsOf(at);
   } catch (e) {
@@ -279,7 +283,7 @@ if (failed) {
   console.error(`\n❌ prerender: ${failed} route(s) failed`);
   process.exit(1);
 }
-console.log(`\n✅ prerendered ${PRERENDER_TARGETS.length} routes (${ROUTES.length} primary + ${SUB_TAB_ROUTES.length} sub-tabs) + 404.html`);
+console.log(`\n✅ prerendered ${PRERENDER_TARGETS.length} routes (${ROUTES.length} primary + ${SUB_TAB_ROUTES.length} sub-tabs + ${ASKED.length} with a ?p=) + 404.html`);
 
 /* ── D1908 · stamp the SHA this dist was built from ───────────────────────
  *

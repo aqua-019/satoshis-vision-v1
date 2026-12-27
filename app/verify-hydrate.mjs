@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * verify-hydrate.mjs — D1911 hydrateRoot contract across all 28 prerendered routes.
+ * verify-hydrate.mjs — D1911 hydrateRoot contract across all 28 prerendered routes, and the 26 addresses with a `?p=`.
  *
  * Run against serve-dist (default real headers on :4173):
  *   node verify-hydrate.mjs
@@ -9,21 +9,22 @@
  *   §1 · Boot mode & zero recoverable errors — 28 routes × {1440, 390} × {cold, warm} = 112 loads
  *   §2 · Node reuse — pre-boot tagged main#main heading survives hydration on all 28 routes
  *   §3 · DOM equality — hydrated #root subtree equals forced createRoot #root subtree on all 28 routes
+ *   §3b · The addresses with a ?p= of their own: no other page before it, no error, the same nodes, the same DOM
  *   §4 · #421 race — 3s lazy chunk delay + immediate feed on /live/mempool, /future, /learn/sim
  *   §4a · Reading on in the static page, and following its links, before the page's script is there
  *   §4b · Chunk preload timing — current route (+ nested tab) chunk starts ≤80 ms after __XMR_BOOT__.at
- *   §5 · Guard paths — 404, query-string take createRoot; trailing-slash /live/mempool/ hydrates
+ *   §5 · Guard paths — 404 and any other query take createRoot; trailing-slash /live/mempool/ hydrates
  *   §5b · The mempool page hydrates at every address that it has, at four widths and on two hosts
  *   §6 · Planted controls — text mutation, wrong data-prerender, attribute tamper, useId swap, theme clobber, preload disabled
  */
 
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { dirname, join, relative } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeReporter, launchChromium, BASE, coldBootOff, openMap, throttle, PHONE } from './verify-lib.mjs';
 import { STATUS_FIXTURE } from './verify-fixtures.mjs';
 import { R as RT } from './scripts/routes.mjs';
-import { folderAt, oldPage } from './scripts/folders.mjs';
+import { ASKED, folderAt, oldPage, staticPages } from './scripts/folders.mjs';
 
 const APP_DIR = dirname(fileURLToPath(import.meta.url));
 const DIST_DIR = join(APP_DIR, 'dist');
@@ -36,24 +37,8 @@ const SOON = 80;
 const FIXED_TIME_ISO = '2026-12-11T12:00:00.000Z';
 const FIXED_TIME_MS = Date.parse(FIXED_TIME_ISO);
 
-function walkIndexHtml(dir, out = []) {
-  for (const e of readdirSync(dir, { withFileTypes: true })) {
-    const p = join(dir, e.name);
-    if (e.isDirectory()) walkIndexHtml(p, out);
-    else if (e.name === 'index.html') out.push(p);
-  }
-  return out;
-}
-
-function routeFromHtmlPath(absPath) {
-  const rel = relative(DIST_DIR, absPath).replace(/\\/g, '/');
-  if (rel === 'index.html') return '/';
-  return '/' + rel.replace(/\/index\.html$/, '');
-}
-
-const PRERENDER_ROUTES = existsSync(DIST_DIR)
-  ? walkIndexHtml(DIST_DIR).map(routeFromHtmlPath).sort((a, b) => (a === '/' ? -1 : b === '/' ? 1 : a.localeCompare(b)))
-  : [];
+const PAGES = existsSync(DIST_DIR) ? staticPages(DIST_DIR).map(({ at }) => at).sort((a, b) => (a === '/' ? -1 : b === '/' ? 1 : a.localeCompare(b))) : [];
+const PRERENDER_ROUTES = PAGES.filter((at) => !at.includes('?'));
 
 R.group('── 0 · preconditions ──');
 R.ok(
@@ -740,7 +725,7 @@ try {
       const page = await ctx.newPage();
       await page.clock.setFixedTime(new Date(FIXED_TIME_ISO));
       if (forceRender) {
-        await page.route((u) => u.origin === BASE && u.pathname === route, async (r) => {
+        await page.route((u) => u.origin === BASE && u.pathname + u.search === route, async (r) => {
           const resp = await r.fetch();
           let body = await resp.text();
           body = body.replace(
@@ -759,6 +744,11 @@ try {
       if (route === RT.FUTURE_TREE) await page.waitForSelector('.t-stage[data-app]', { timeout: 10_000 }).catch(() => {});
       await page.waitForLoadState('networkidle', { timeout: 2_500 }).catch(() => {});
       await page.waitForFunction(() => !document.querySelector('.sk-veil'), { timeout: 3_000 }).catch(() => {});
+      // Until the reader is near, React leaves the river's names on Home as the file has them. So the page is compared once they are React's.
+      if (route === RT.HOME) {
+        await page.locator('.h-river').scrollIntoViewIfNeeded();
+        await page.waitForFunction(() => Object.keys(document.querySelector('.h-river li') ?? {}).some((k) => k.startsWith('__reactFiber')), null, { timeout: 10_000 }).catch(() => {});
+      }
       if (route === RT.LIVE_NETWORK && !folderAt(route)) {
         try {
           await page.waitForFunction(
@@ -812,6 +802,57 @@ try {
   /* ═══════════════════════════════════════════════════════════════════════
    * §4 · #421 race — 3s lazy chunk delay + immediate feed on 3 lazy routes
    * ═══════════════════════════════════════════════════════════════════════ */
+  /* ═══════════════════════════════════════════════════════════════════════════
+   * §3b · Each address with a ?p= of its own, on a direct visit. The heading is that of the page from the first
+   * paint on. The browser takes the file over: the heading stays the same node, nothing is reported, and what stands
+   * then is what React draws from nothing. The five protocols are drawn, over their own file.
+   * ═══════════════════════════════════════════════════════════════════════════ */
+  R.group(`── 3b · the ${ASKED.length} addresses with a ?p= (1440 and 390) ──`);
+  {
+    const drawn = (at) => at.startsWith(`${RT.FUTURE_PROTOCOL}?`), failures = [], unequal = [], unstyled = [];
+    for (const width of [1440, 390]) {
+      const ctx = await browser.newContext({ viewport: { width, height: 900 } });
+      await installApiMocks(ctx);
+      await ctx.addInitScript(() => {
+        const seen = (window.__SEEN__ = []);
+        new MutationObserver(() => {
+          const h = document.getElementById('page-title');
+          if (h && h !== seen.at(-1)?.h) seen.push({ h, words: h.textContent });
+        }).observe(document, { childList: true, subtree: true });
+      });
+      await Promise.all([0, 1, 2].map(async (n) => {
+        const page = await ctx.newPage(), errs = attachErrorCollector(page);
+        for (const at of ASKED.filter((_, i) => i % 3 === n)) {
+          errs.consoleErrors.length = errs.pageErrors.length = 0;
+          await page.goto(BASE + at, { waitUntil: 'load' });
+          await waitBootSettled(page, at);
+          await page.waitForFunction(() => !document.querySelector('main .coming'), null, { timeout: 10_000 }).catch(() => {});
+          const late = await page.evaluate(async () => {
+            const file = await (await fetch(location.href)).text(), sheets = [...document.querySelectorAll('link[rel="stylesheet"]')].map((l) => l.getAttribute('href'));
+            return sheets.length > 2 ? sheets.filter((href) => !file.includes(`"${href}"`)) : ['none of its own'];
+          });
+          if (late.length) unstyled.push(`${at} [${width}]: ${late.join(' ')}`);
+          const got = await page.evaluate(() => ({ mode: window.__XMR_BOOT__.mode, recoverable: window.__XMR_BOOT__.recoverable.length, nodes: window.__SEEN__.length, words: [...new Set(window.__SEEN__.map((s) => s.words))] }));
+          const errors = [...errs.consoleErrors, ...errs.pageErrors];
+          if (got.mode !== (drawn(at) ? 'render' : 'hydrate') || got.recoverable || errors.length || got.words.length !== 1 || got.nodes !== (drawn(at) ? 2 : 1)) failures.push(`${at} [${width}]: ${JSON.stringify(got)} ${errors[0]?.slice(0, 140) ?? ''}`);
+        }
+      }));
+      await ctx.close();
+    }
+    const five = ASKED.filter(drawn).length;
+    R.ok(ASKED.length === 26 && PAGES.length === PRERENDER_ROUTES.length + ASKED.length && !failures.length,
+      `each has one heading from the first paint on and reports nothing: ${ASKED.length - five} are taken over with the node of their file, and the ${five} protocols are drawn over theirs`, failures.slice(0, 6).join('\n  '));
+    R.ok(unstyled.length === 0, 'and every stylesheet that it has once it is alive is linked in its file', unstyled.slice(0, 6).join('\n  '));
+    const rest = ASKED.filter((at) => !drawn(at));
+    await Promise.all([0, 1, 2, 3].map(async (n) => {
+      for (const at of rest.filter((_, i) => i % 4 === n)) {
+        const pair = await measureDomPair(at);
+        if (pair.hydrated.mode !== 'hydrate' || pair.rendered.mode !== 'render' || !pair.equal) unequal.push(`${at} (${pair.hydrated.mode}, ${pair.rendered.mode}): ${pair.hydrated.error || pair.rendered.error || firstDiff(pair.hydrated.tree || '', pair.rendered.tree || '')}`);
+      }
+    }));
+    R.ok(rest.length > 20 && !unequal.length, `and each of the ${rest.length} is then what React draws from nothing, to the attribute`, unequal.slice(0, 4).join('\n'));
+  }
+
   R.group('── 4 · #421 race: 3s lazy chunk delay + immediate feed ──');
   {
     const targets = [
@@ -1204,6 +1245,16 @@ try {
         checkContent: async (page) =>
           page.evaluate(() => Boolean(document.querySelector('main#main .p-fcmp h1#page-title'))),
       },
+      // The server hands out the file of a known `p` whatever else is asked, and whether it has capitals or not.
+      ...[
+        [`${RT.LEARN_SIM}?p=fcmp&a=1`, 'more behind a known p: drawn anew, the same simulator', 'Murmuration'],
+        [`${RT.LEARN_SIM}?p=FCMP`, 'a known p in capitals: it is unknown, and opens no simulator', 'There is no machine'],
+        [`${RT.LEARN_SIM}?p=nonsense`, 'an unknown p: no simulator', 'There is no machine'],
+        [`${RT.LEARN_SIM}?p=decoy&p=fcmp`, 'two of them: the first is drawn, though the server takes the last', 'Time tide'],
+      ].map(([url, label, words]) => ({
+        label: `${url}, ${label}`, url, expectMode: 'render',
+        checkContent: (page) => page.waitForFunction((words) => document.getElementById('page-title')?.textContent.startsWith(words), words, { timeout: 5_000 }).then(() => true, () => false),
+      })),
       {
         label: '/live/mempool/ (trailing slash) hydrates when serve-dist serves dist/live/mempool/index.html',
         url: `${RT.LIVE_MEMPOOL}/`,

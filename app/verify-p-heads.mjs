@@ -23,9 +23,11 @@
 
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { BASE, coldBootOffBrowser, launchChromium, makeReporter } from './verify-lib.mjs';
 import { R as AT, REDIRECTS, SITE_ORIGIN, absoluteUrl } from './scripts/routes.mjs';
+import { fileOf, staticPages } from './scripts/folders.mjs';
 import { ADDRESS } from './src/v7/ids.ts';
 import { IA } from './src/nav/ia.ts';
 import { PROTOCOL_FUTURE_META, PROTOCOL_METAPHORS_META, PROTOCOL_PRIMITIVES_META } from './src/views/protocol-meta.ts';
@@ -60,15 +62,16 @@ const router = [...readFileSync(here('src/App.tsx'), 'utf8').matchAll(/<Route pa
 const menu = IA.flatMap((s) => s.cols.flatMap((c) => c.items.map((i) => i.p.replace(/#.*/, ''))));
 const simulators = [...PROTOCOL_PRIMITIVES_META, ...PROTOCOL_FUTURE_META, ...PROTOCOL_METAPHORS_META].map(({ id }) => `${AT.LEARN_SIM}?p=${id}`);
 const known = new Set([...router, ...menu, ...simulators, ...Object.values(ADDRESS)]);
-const files = readdirSync(here('dist'), { recursive: true }).map(String).filter((f) => /(^|\/)index\.html$/.test(f))
-  .map((f) => '/' + f.replace(/\/?index\.html$/, '')).sort();
+const lie = staticPages(fileURLToPath(here('dist'))), files = lie.map(({ at }) => at).sort();
+none(lie.filter(({ at, file }) => file !== fileOf(at)).map(({ at, file }) => `${file} says it is of ${at || 'no address'}`), `each of ${files.length} static pages lies where the server looks for its address`);
 R.ok(router.length > 15 && menu.length > 20 && simulators.length > 15 && files.length > 25 && Object.keys(lent).length > 2,
   `${known.size} addresses in the router, the menu and the simulators, ${files.length} static pages, and ${Object.keys(lent).length} addresses that get the file of another`, `router ${router.length}, menu ${menu.length}, simulators ${simulators.length}`);
 none([...known, ...files].filter((at) => at !== '*' && !HEADS[wordsOf(at)]), 'every address of the router and of the menu, every simulator and every static page has words, but for the 404 page');
 R.ok(!HEADS[AT.LEARN_SIM], '/learn/sim has none of its own');
 none(all.map(([at]) => at).filter((at) => REDIRECTS.some(({ from }) => from === at)), 'no address with words is one that only leads to another');
-/** Not built yet: a path without a file, whoever names it, and a `p` that the site names nowhere. */
-const unbuilt = all.map(([at]) => at).filter((at) => (at.includes('?') ? !known.has(at) : !files.includes(at)));
+none(all.map(([at]) => at).filter((at) => at.includes('?') && !(known.has(at) && files.includes(at))), 'every address with words and a `?p=` is one that the site names, and has a file of its own');
+/** Not built yet: a path without a file, whoever names it. */
+const unbuilt = all.map(([at]) => at).filter((at) => !files.includes(at));
 R.info(`not built yet: ${unbuilt.join(' ') || 'none'}`);
 
 // ═══ §3 ═════════════════════════════════════════════════════════════════════
@@ -117,8 +120,8 @@ const differs = (said, want) => (sorted(said) === sorted(Object.entries(want)) ?
   ...said.filter(([k, v]) => want[k] !== v).map(([k, v]) => `says ${k}: ${v}`),
   ...Object.keys(want).filter((k) => said.filter(([x]) => x === k).length !== 1).map((k) => `${k} is there ${said.filter(([x]) => x === k).length} times`),
 ]);
-const fileOf = (at) => readFileSync(here(`dist${at === '/' ? '' : at}/index.html`), 'utf8');
-none(files.filter((at) => HEADS[wordsOf(at)]).flatMap((at) => differs(saidIn(fileOf(at)), headOf(wordsOf(at))).map((d) => `${at} ${d}`)),
+const textOf = (at) => readFileSync(here(`dist/${fileOf(at)}`), 'utf8');
+none(files.filter((at) => HEADS[wordsOf(at)]).flatMap((at) => differs(saidIn(textOf(at)), headOf(wordsOf(at))).map((d) => `${at} ${d}`)),
   `each of ${files.length} says its own title, line, address and picture, once each`);
 none(differs(saidIn(readFileSync(here('dist/404.html'), 'utf8')), { title: NO_PAGE, robots: 'noindex' }), 'the 404 page has its title, says noindex, and has no picture');
 const served = async (at) => { const r = await fetch(BASE + at); return [r.status, saidIn(await r.text())]; };
@@ -185,12 +188,14 @@ R.group('§7 · a page that is opened');
     const asked = asksFor(page);
     await page.goto(BASE + at, { waitUntil: 'networkidle' });
     if (!(await came(page, stands))) wrong.push(`${at} does not stand`);
-    if (asked.length) wrong.push(`${at} asks for ${asked.join(' ')}`);
+    // with a `p` in the address the titles come at once (routes/heads.ts), and nothing else does
+    const more = at.includes('?') ? asked.filter((a) => a !== '/heads/titles.json' && !a.startsWith('/assets/heads-')) : asked;
+    if (more.length) wrong.push(`${at} asks for ${more.join(' ')}`);
     const d = differs(await tagsOf(page), headOf(wordsOf(at)));
     if (d.length) wrong.push(`${at} ${d.join(', ')}`);
     page.removeAllListeners('request');
   });
-  none(wrong, `none of ${files.length} asks for a picture of cards/ or for the titles, and the script leaves each head as it is`);
+  none(wrong, `none of ${files.length} asks for a picture of cards/ or for the tags of an address, only one with a p for the titles, and the script leaves each head as it is`);
   await ctx.close();
 }
 

@@ -13,7 +13,7 @@
  *   §5 tally (18 path redirects matched / 0 drift + 1 www host redirect)
  *   §6 security.txt static RFC 9116 audit (+ planted fail-side controls)
  *   §7 live HTTP wire verification against serve-dist (404, 28 prerendered 200s, tx & tab-alias 200s,
- *      18 path 301s, www->apex host 301, security.txt 200 text/plain)
+ *      18 path 301s, www->apex host 301, security.txt 200 text/plain, and which file an address with a query gets)
  */
 
 import { existsSync, readFileSync } from 'node:fs';
@@ -21,6 +21,7 @@ import { request as httpRequest } from 'node:http';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { dirname, join } from 'node:path';
 import { makeReporter } from './verify-reporter.mjs';
+import { ASKED, fileOf } from './scripts/folders.mjs';
 
 const APP = dirname(fileURLToPath(import.meta.url));
 const BASE = process.env.VERIFY_BASE || 'http://localhost:4173';
@@ -135,6 +136,19 @@ if (!ALL_JSON_REDIRECTS || ALL_JSON_REDIRECTS.length === 0) {
   R.ok(rewrites.some((r) => r.source === '/learn/journey' && r.destination === '/learn/index.html') &&
        rewrites.some((r) => r.source === '/monero/overview' && r.destination === '/monero/index.html'),
     'vercel.json declares default-tab alias rewrites (/learn/journey, /monero/overview)');
+
+  // Each address with a `?p=` of its own, and the page at that path without one, both ways: heads.json knows
+  // which there are, and vercel.json which file each gets. The plain row takes all that is left, so it comes last.
+  const paths = [...new Set(ASKED.map((at) => at.split('?')[0]))];
+  const want = paths.flatMap((path) => [...ASKED.filter((at) => at.startsWith(`${path}?`)).sort(), path].map((at) => `${at} → /${fileOf(at)}`));
+  const rows = paths.flatMap((path) => {
+    const of = rewrites.filter((r) => r.source === path).map((r) => `${path}${(r.has ?? []).map((h) => (h.type === 'query' ? `?${h.key}=${h.value}` : JSON.stringify(h))).join('')} → ${r.destination}`);
+    return [...of.slice(0, -1).sort(), ...of.slice(-1)];
+  });
+  const off = [...want.filter((x) => !rows.includes(x)).map((x) => `no row: ${x}`), ...rows.filter((x) => !want.includes(x)).map((x) => `too many: ${x}`)];
+  R.ok(ASKED.length > 20 && rows.join() === want.join(),
+    `vercel.json leads each of the ${ASKED.length} addresses with a ?p= of their own to its file, and all else at ${paths.join(' and ')} to the page itself`,
+    off.slice(0, 4).join('\n') || 'the row without a query is not the last one of its path');
 }
 
 R.group('§5 · tally');
@@ -312,6 +326,30 @@ if (!serverUp) {
   const wwwDeep = await wireGet('/live/markets?range=90D', { Host: 'www.xmr.irish' });
   R.ok(wwwDeep.status === 301 && wwwDeep.headers.location === 'https://xmr.irish/live/markets?range=90D',
     `Host: www.xmr.irish /live/markets?range=90D -> HTTP ${wwwDeep.status} Location: ${wwwDeep.headers.location}`);
+
+  // 7g · Which file an address with a query gets. Vercel answered these forms so on a preview, 27 Dec 2026: the value is
+  // decoded and compared as a whole, capitals or not, the last of two counts, and the key and the path mind capitals.
+  const ownFile = [];
+  for (const at of ASKED) {
+    const res = await wireGet(at);
+    if (res.status !== 200 || !res.body.includes(`<div id="root" data-prerender="${at}"`)) ownFile.push(`${at} (HTTP ${res.status}, ${/data-prerender="([^"]*)"/.exec(res.body)?.[1]})`);
+  }
+  R.ok(ownFile.length === 0, `each of the ${ASKED.length} addresses with a ?p= of their own returns HTTP 200 with its own file`, ownFile.slice(0, 5).join(', '));
+  const [SIM, ONE, TWO] = ['/learn/sim', '/learn/sim?p=fcmp', '/learn/sim?p=decoy'], PROTOCOL = '/future/protocol';
+  const FORMS = {
+    [SIM]: SIM, [`${SIM}?p=nonsense`]: SIM, [`${SIM}?p=`]: SIM, [`${SIM}?p=fcmpx`]: SIM, [`${SIM}?p=xfcmp`]: SIM, [`${SIM}?P=fcmp`]: SIM, [`${SIM}?a=fcmp`]: SIM, [`${TWO}&p=nonsense`]: SIM,
+    [`${ONE}&a=1`]: ONE, [`${SIM}?a=1&p=fcmp`]: ONE, [`${SIM}?p=FCMP`]: ONE, [`${SIM}?p=%66cmp`]: ONE, [`${TWO}&p=fcmp`]: ONE, [`${ONE}&p=decoy`]: TWO,
+    [PROTOCOL]: PROTOCOL, [`${PROTOCOL}?p=nonsense`]: PROTOCOL, [`${PROTOCOL}?p=decoy`]: PROTOCOL, [`${PROTOCOL}?p=fcmp&a=1`]: `${PROTOCOL}?p=fcmp`,
+  };
+  const otherFile = [];
+  for (const [at, file] of Object.entries(FORMS)) {
+    const res = await wireGet(at), got = /<div id="root" data-prerender="([^"]*)"/.exec(res.body)?.[1];
+    if (res.status !== 200 || got !== file) otherFile.push(`${at}: HTTP ${res.status}, ${got} (want ${file})`);
+  }
+  R.ok(otherFile.length === 0, `and ${Object.keys(FORMS).length} other forms of these addresses get the file that Vercel hands out for them`, otherFile.join('\n'));
+  const slash = await wireGet(`${SIM}/?p=fcmp`), capital = await wireGet('/Learn/sim?p=fcmp');
+  R.ok(slash.status === 308 && slash.headers.location === ONE && capital.status === 404,
+    `with a slash after the path it is HTTP ${slash.status} to ${slash.headers.location}, and with a capital in it HTTP ${capital.status}`);
 
   // 7f · /.well-known/security.txt -> HTTP 200 text/plain with all 4 RFC 9116 fields
   const secRes = await wireGet('/.well-known/security.txt');

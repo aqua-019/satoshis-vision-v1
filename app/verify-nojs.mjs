@@ -22,7 +22,7 @@ import { fileURLToPath } from 'node:url';
 // Hardcoding it made this the ONE gate that ignores VERIFY_BASE, which costs
 // a rebuild the moment anyone runs the suite against a second port.
 import { BASE as base } from './verify-lib.mjs';
-import { FOLDERS, oldPage } from './scripts/folders.mjs';
+import { ASKED, FOLDERS, SIMULATORS, oldPage, staticPages } from './scripts/folders.mjs';
 import { IA, PAGES } from './src/nav/ia.ts';
 
 function findChrome() {
@@ -142,12 +142,12 @@ ok(/getmonero\.org/i.test(moneroHref), `no-JS: getmonero.org link is a real anch
     const has = list.length === 2 && [...list[1].split('</nav>')[0].matchAll(/<b>([^<]+)<\/b>(.*?)<\/div>/g)].map(([, word, links]) => [word, ...[...links.matchAll(/<a href="([^"]+)">([^<]+)<\/a>/g)].map((x) => `${x[2]} ${x[1]}`)].join(', ')).join(' | ');
     return has !== want.replace(/&/g, '&amp;');
   });
-  ok(docs.length === 29 && PAGES.length > 25 && PAGES.some((x) => x.p === '/about/terms') && wrong.length === 0,
+  ok(docs.length === 29 + ASKED.length && PAGES.length > 25 && PAGES.some((x) => x.p === '/about/terms') && wrong.length === 0,
     `no-JS: each of the ${docs.length} static files ends with all ${PAGES.length} pages by word, and those are plain links${wrong.length ? ` (not ${wrong.slice(0, 4).join(', ')})` : ''}`);
   for (const [width, height] of [[390, 844], [1440, 900]]) {
     const small = await b.newContext({ viewport: { width, height }, javaScriptEnabled: false }), page = await small.newPage();
     // pressed in every file, because a page has its own stylesheet and its own box that scrolls
-    const next = docs.map((f) => (f === '404.html' ? '/nowhere' : `/${f.replace(/\/?index\.html$/, '')}`)).values(), not = [];
+    const next = [...staticPages(DIST).map(({ at }) => at), '/nowhere'].values(), not = [];
     await Promise.all([0, 1, 2].map(async () => {
       const tab = await small.newPage();
       for (const at of next) {
@@ -201,6 +201,22 @@ for (const [r, text] of bodies) {
 }
 ok(new Set([...bodies.values()]).size === bodies.size,
    `no-JS: every route serves DISTINCT content (${new Set([...bodies.values()]).size}/${bodies.size} unique)`);
+// And so does each address with a `?p=` of its own. The server chooses the file by the query, so without a rule for it an
+// address would have the words of the page above it, or of another simulator.
+{
+  const said = new Map();
+  for (const at of ['/learn/sim', '/future/protocol', ...ASKED]) {
+    await p.goto(base + at, { waitUntil: 'load' });
+    said.set(at, await p.evaluate(() => {
+      document.querySelectorAll('main .n-door').forEach((el) => el.remove());
+      return { h1: [...document.querySelectorAll('h1')].map((h) => h.textContent.trim()).join(' + '), words: document.querySelector('main').innerText.replace(/\s+/g, ' ').trim() };
+    }));
+  }
+  const own = ASKED.map((at) => said.get(at)), thin = ASKED.filter((at) => said.get(at).words.length < 1500 || !said.get(at).h1);
+  // the page of /learn/sim is that of its first simulator
+  ok(ASKED.length === 26 && !thin.length && new Set(own.map((x) => x.h1)).size === 26 && new Set([...own, said.get('/future/protocol')].map((x) => x.words)).size === 27 && said.get('/learn/sim').h1 === said.get('/learn/sim?p=decoy').h1,
+    `no-JS: each of the ${ASKED.length} addresses with a ?p= has a heading and words of its own (${new Set(own.map((x) => x.h1)).size} headings, the shortest page ${Math.min(...own.map((x) => x.words.length))} characters${thin.length ? `; too little at ${thin.join(', ')}` : ''})`);
+}
 
 // V7-02 · the mempool has ONE page, and the no-JS document says so.
 // The prerendered /live/mempool used to carry the whole view switcher — its
@@ -251,12 +267,12 @@ ok(new Set([...bodies.values()]).size === bodies.size,
   const DIST = fileURLToPath(new URL('./dist/', import.meta.url)), OWN = 'live/mempool/index.html';
   const docs = readdirSync(DIST, { recursive: true }).map(String).filter((f) => f.endsWith('.html'));
   const sheets = new Map(docs.map((f) => [f, [...readFileSync(DIST + f, 'utf8').split('</head>')[0].matchAll(/<link rel="stylesheet"[^>]* href="([^"]+)"/g)].map((x) => x[1])]));
-  // The Updates page, the Tree and Home have a style of their own too, and so has each page in a folder. Every other document has the site's,
+  // The Updates page, the Tree and Home have a style of their own too, and so has each page in a folder, and each simulator in the one of `sim`. Every other document has the site's,
   // which is the first in each, and nothing else
-  const inFolder = new Map(FOLDERS.filter((f) => f.file).map((f) => [f.file, f.id])), text = (f) => readFileSync(DIST + f, 'utf8');
+  const inFolder = new Map([...FOLDERS.map((f) => [f.file, f.id]), ...SIMULATORS.map((s) => [s.file, 'sim'])]), text = (f) => readFileSync(DIST + f, 'utf8');
   const STYLED = { [OWN]: /^\/assets\/mm-[^/]+\.css$/, 'future/index.html': /^\/assets\/FuturePage-[^/]+\.css$/, 'future/tree/index.html': /^\/assets\/TreePage-[^/]+\.css$/, 'index.html': /^\/assets\/LandingPage-[^/]+\.css$/ };
   const site = sheets.get('index.html')[0], own = Object.keys(STYLED).map((f) => [f, sheets.get(f)?.[1] ?? '']);
-  ok(docs.length === 29 && own.every(([f, css]) => sheets.get(f)?.join() === `${site},${css}` && STYLED[f].test(css) && existsSync(DIST + css))
+  ok(docs.length === 29 + ASKED.length && own.every(([f, css]) => sheets.get(f)?.join() === `${site},${css}` && STYLED[f].test(css) && existsSync(DIST + css))
     && docs.every((f) => (Object.hasOwn(STYLED, f) || inFolder.has(f) || sheets.get(f).join() === site) && own.every(([page, css]) => f === page || !readFileSync(DIST + f, 'utf8').includes(css))),
   `the four pages with a stylesheet of their own, the mempool's, the Updates, the Tree and Home, link it in the head of their file, after the site's, and no other of the ${docs.length} documents names it (${own.map(([, css]) => css).join(', ')})`);
   const foreign = new Set([...inFolder.keys()].flatMap((f) => sheets.get(f).slice(1)));

@@ -45,6 +45,8 @@ export interface Glow {
   readonly edge?: number;
   /** How much of the bloom comes on top. */
   readonly haze?: number;
+  /** From this light on a colour turns towards white. Below 2 it does so more strongly. */
+  readonly hot?: number;
 }
 
 /** So many numbers go to the card in one slice. */
@@ -175,7 +177,7 @@ export function contextOn(canvas: HTMLCanvasElement) {
       gl.activeTexture(gl.TEXTURE0 + unit);
       gl.bindTexture(gl.TEXTURE_2D, texture);
     });
-    set(tone, { u_res: [w, h], u_c: [glow.x, glow.y], u_rad: glow.radius, u_glow: glow.much, u_edge: glow.edge ?? 0.45, u_haze: glow.haze ?? 1, u_exp: deep ? 1.25 : 1.5 });
+    set(tone, { u_res: [w, h], u_c: [glow.x, glow.y], u_rad: glow.radius, u_glow: glow.much, u_edge: glow.edge ?? 0.45, u_haze: glow.haze ?? 1, u_hot: glow.hot ?? 2.4, u_exp: deep ? 1.25 : 1.5 });
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.activeTexture(gl.TEXTURE0);
   }
