@@ -70,8 +70,12 @@ export const mockFacts = answer(MOCK);
 export const oldWords = (id) => { const p = protocols.find((x) => x.id === id), all = (o) => Object.values(o).flatMap((v) => (typeof v === 'object' ? all(v) : [String(v)])); return all(p).filter((s) => / /.test(s) && !s.startsWith('https:')); };
 /** The text of the page, small letters and one space between words, so that a chip in capitals counts as well. */
 export const textOf = (page) => page.evaluate(() => [...document.querySelectorAll('.play, .wrap section:not(:has(.more21))')].map((e) => e.textContent).join(' ').replace(/\s+/g, ' ').toLowerCase());
-/** The years and the months in it, in small letters. No date is set for the upgrade, so with other facts the only one left is that of a fixed fact. */
-export const dates = (text) => text.match(/\b(20\d\d|jan(uary)?|feb(ruary)?|mar(ch)?\.? \d+|apr(il)?|may \d+|june?|july?|aug(ust)?|sept?(ember)?|oct(ober)?|nov(ember)?|dec(ember)?)\b/g) ?? [];
+/**
+ * The years and the months in the text of a page, where words of two elements can stand together without a space.
+ * No date is set for the upgrade, so with other facts the only one left is that of a fixed fact.
+ */
+const MONTH = '(?:jan|feb|mar|march|apr|may|jun|jul|aug|sept?|oct|nov|dec)', DATE = new RegExp(`(?<!\\d)20\\d\\d(?!\\d)|january|february|april|june|july|august|september|october|november|december|${MONTH}\\.? \\d+|\\d ${MONTH}(?![a-z])`, 'g');
+export const dates = (text) => text.match(DATE) ?? [];
 export const holds = (text, words) => words.filter((w) => text.includes(w.replace(/\s+/g, ' ').toLowerCase()));
 
 /* ── The new engine ── */
