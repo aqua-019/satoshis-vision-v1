@@ -280,7 +280,38 @@ The rules are held against the program itself, in whole piconero: a block of 1, 
 - On a phone the slider has a line of its own.
 - The day of the readings is named, for each of the three that is not of today.
 
-**The faults that were planted:** to follow
+**The faults that were planted,** one for each new assertion and a few more, each on a throwaway copy that was built anew, in one browser. Every one turned its own assertion red in the end.
+
+| What the assertion holds | The fault |
+|---|---|
+| *Twin engines:* the numbers of the picture | The last tenth of the way begins a little earlier, at 0.88 and not at 0.9 |
+| the two lights, the card and the count | The program with the mistake in it says no as well |
+| the sentence of the still picture | It comes when another block comes in, and not when only one program checks |
+| where Cuprate stands, or an em-dash | "0" for a figure that is not there |
+| the fixed facts | One has no day |
+| *Wind tunnel:* the 808 storms | The median of the last 98 blocks, and not of 100 |
+| the rules, against the program | The highest fee is worked out with 100,000 and not with 96,000 |
+| what the card says | "an hour" up to three hours, and not up to two |
+| the storm at the start | The slider begins one place lower |
+| card, figures, columns and red line | The red line stands a quarter too low |
+| the numbers of the picture | The wind follows a little faster, 0.09 and not 0.08 |
+| the hours go with the picture | A change does not begin the three days again |
+| the sentence of the still picture | It comes when the slider has moved, and with nothing else |
+| the size of a payment with FCMP++ | It is always 7.6 kB. And: it is read out of any sentence with a number in it |
+| *Auction:* the numbers of section 2 | You come after nine blocks and not after ten |
+| the mockup's hall, in whole payments | The slider ends at 1,250 and not at 1,200 |
+| the count by hand | A wait is rounded down and not up |
+| what the card says | "when it gets quieter" only after 30 blocks, and not after 20 |
+| the numbers of the picture | The room grows a little faster, 0.11 and not 0.1. And: `you` stands at the edge of its row |
+| one hall for card, table and picture | The room makes no place for the payment that is one too many |
+| what stands there at the start | The share of the second fee, and not of the first |
+| other fees, another mix, another size | The four fees of the site are not read |
+| the price changes the cents alone | It changes the XMR, too |
+| with a silent feed the day is named | An old answer names no day |
+| the sentence of the still picture | It comes with another fee, and with nothing else |
+| the fixed facts | One has no link |
+
+Three did not turn red at first. **Two checks of the Wind tunnel were blind and are mended:** the one of its start moved the slider itself before it read the page, and the one of the size with FCMP++ asked for 8.2 kB, which gives the same figures as the 7.6 kB that are built in. It asks for 4.2 kB now. The third was a fault that the line about the mockup's hall allows for, half a payment. Three other lines of the Auction caught it, and the line had a fault that fits.
 
 **What went, with its subject**
 
@@ -315,7 +346,7 @@ DISCLOSED:
 PR: to follow
 LOG-LINE: to follow
 NOTES, for L2:
-- **No answer of the live feed was seen.** The Auction is held against rows that the API's own code makes, `feeRow()` and `feeEnvelope()` of `api/_record-core.js`. Look at it once on the preview.
+- **No answer of the live feed was seen.** The Auction is held against rows that the API's own code makes, `feeRow()` and `feeEnvelope()` of `api/_record-core.js`. From here a look at the real ones would have made a share link on your deployment, and nobody had ordered that. Look at it once on the preview.
 - **Section 2 names `blockchain.cpp` for the loss and for twice the median.** The loss stands in `get_block_reward()`, and that is in `cryptonote_basic/cryptonote_basic_impl.cpp`. The Wind tunnel links there. The limit of twice the median and the four fees are in `blockchain.cpp`, and the Auction links there.
 - **The Auction's hall keeps the median at 300 kB,** as section 2 counts. By the rules of the Wind tunnel it would grow after 50 full blocks. Up to 811 payments that makes one block at most, with 1,200 at the lowest fee 147 blocks and not 156.
 - **"0.5, 2, 8 and 100 of 100" are what pays best for bytes.** The program adds whole payments, one after the other, as long as the miner has more in the end, and that lets in up to half a payment more: 130, 131, 139 and 257 seats, not 129, 131, 139 and 257. 18 of the 404 waits would be one block shorter. Section 2 counts.
