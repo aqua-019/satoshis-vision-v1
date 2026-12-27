@@ -2,13 +2,15 @@
 
 @layer page {
 .p-tech { --hue: #FFC46B; --hue2: #FFE9C8; }
-.p-tech h1.t { margin-top: 24px; max-width: 5.13em; }
+.p-tech h1.t { position: relative; margin-top: 24px; max-width: 5.13em; }
 /* or "is" stands on the line above, or not, by which font is showing */
 .p-tech h1.t em { white-space: nowrap; }
 .p-tech .lede { margin-top: 18px; max-width: 17.9em; }
 .p-tech .told { margin: 4px 0 6px; font-size: 14px; line-height: 1.5; color: var(--mut); }
 .p-tech .chip { height: 20px; padding: 0 7px; vertical-align: 2px; }
-.p-tech .say { flex: 1 1 0; min-width: 0; text-transform: none; letter-spacing: .02em; line-height: 1.7; }
+.p-tech .say { flex: 1 1 0; min-width: 0; max-width: max-content; text-transform: none; letter-spacing: .02em; line-height: 1.7; }
+/* in many windows the light of the picture lies behind these lines. Over this ground they stand at 4.5 to 1 and more on any picture, be it white. The title stays in front of it */
+.p-tech :is(.lede, .say, .dock noscript) { --under: rgba(5, 5, 6, .84); background: var(--under); box-shadow: 0 0 16px 16px var(--under); }
 
 .p-tech .pin { width: 236px; }
 .p-tech .open { left: 43%; top: 24px; width: 214px; }

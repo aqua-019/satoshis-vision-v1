@@ -3,13 +3,15 @@
 @layer page {
 .p-overview { --hue: #B99BFF; --hue2: #E6DBFF; }
 /* half way between its widest line, 4.1em, and the first that must not be, 5.6em. For a moment only one of its two fonts is there, and it must not break anew then */
-.p-overview h1.t { margin-top: 24px; max-width: 4.8em; }
+.p-overview h1.t { position: relative; margin-top: 24px; max-width: 4.8em; }
 .p-overview .lede { margin-top: 18px; max-width: 19.2em; }
 .p-overview .who { left: 28px; top: 468px; width: 236px; }
 .p-overview .much { left: 45%; top: 26px; width: 236px; --pin: #FFC46B; }
 .p-overview .whom { right: 28px; top: 70px; width: 240px; --pin: #6FE8C4; }
 /* over the picture the lower ink would fall under 4.5 to 1 in places */
 .p-overview .say { text-transform: none; letter-spacing: .02em; color: var(--mut); }
+/* in many windows the light of the picture lies behind these lines. Over this ground they stand at 4.5 to 1 and more on any picture, be it white. The title stays in front of it */
+.p-overview :is(.lede, .say, .dock noscript) { --under: rgba(5, 5, 6, .74); background: var(--under); box-shadow: 0 0 16px 16px var(--under); }
 .p-overview .told { margin: 4px 0 6px; font-size: 14px; line-height: 1.5; color: var(--mut); }
 .p-overview .chip { height: 20px; padding: 0 7px; margin-left: 9px; vertical-align: 2px; }
 

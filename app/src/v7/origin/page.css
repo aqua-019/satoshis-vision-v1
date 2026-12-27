@@ -3,8 +3,10 @@
 @layer page {
 .p-origin { --hue: #7FE3D0; --hue2: #D3FFF4; }
 /* half way between its widest line, 3em, and the first that must not be, 4.6em: so it breaks in the same places whichever font is showing */
-.p-origin h1.t { margin-top: 24px; max-width: 3.8em; }
+.p-origin h1.t { position: relative; margin-top: 24px; max-width: 3.8em; }
 .p-origin .lede { margin-top: 18px; max-width: 18.55em; }
+/* in many windows the light of the picture lies behind these lines. Over this ground they stand at 4.5 to 1 and more on any picture, be it white. The title stays in front of it */
+.p-origin :is(.lede, .dock noscript) { --under: rgba(5, 5, 6, .74); background: var(--under); box-shadow: 0 0 16px 16px var(--under); }
 .p-origin .told { margin: 4px 0 6px; font-size: 14px; line-height: 1.5; color: var(--mut); }
 .p-origin .above { left: 39%; top: 60px; width: 230px; --pin: #D9F1FF; }
 .p-origin .below { right: 28px; bottom: 104px; width: 262px; --pin: #5FB6F2; }

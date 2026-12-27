@@ -187,13 +187,10 @@ try {
     R.ok(was > 45 && announced < was / 2, `in the moving picture the ice under the water goes dark (its blue goes from ${was.toFixed(0)} to ${announced.toFixed(0)} of 255)`);
     await ctx.close();
   }
-  for (const width of P.WIDTHS) {
-    // verify-contrast measures the state in which the page opens. This is the other one
-    const p = await P.openContext(browser, width), bad = [];
+  /** What is under 12 px or too faint on the stage, in each of the three themes. */
+  const weak = async (p) => {
+    const bad = [];
     let n = 0;
-    await P.visit(p, BASE, PATH);
-    await p.page.evaluate(() => document.querySelector('.p-origin .seg button').click());
-    await P.rest(p);
     for (const theme of P.THEMES) {
       await p.page.evaluate((t) => window.__text.theme(t), theme);
       await P.rest(p);
@@ -201,7 +198,26 @@ try {
       n += m.texts.length;
       for (const t of m.texts) if (P.small(t) || P.faint(t)) bad.push(`${theme} “${t.text}” ${t.fs.toFixed(1)} px, ${t.ratio?.toFixed(2)} to 1`);
     }
+    return { n, bad };
+  };
+  for (const width of P.WIDTHS) {
+    // verify-contrast measures the state in which the page opens. This is the other one
+    const p = await P.openContext(browser, width);
+    await P.visit(p, BASE, PATH);
+    await p.page.evaluate(() => document.querySelector('.p-origin .seg button').click());
+    await P.rest(p);
+    const { n, bad } = await weak(p);
     R.ok(n >= 45 && !bad.length, `${width} px: as it was announced, no text on the stage is under 12 px or under 4.5 to 1, the pin that stepped back among them (${n} in three themes)`, bad.slice(0, 5).join(' · '));
+    await p.ctx.close();
+  }
+  for (const [width, height] of [[1280, 720], [1366, 768]]) {
+    // verify-contrast opens one window that is wider than high, 1,440 by 900. In a lower one the lit ice comes up behind the opening text
+    const p = await P.openContext(browser, width, { height });
+    await P.visit(p, BASE, PATH);
+    // for a picture of more than the window shows, the browser makes the window longer for a moment: it must not take the still for a phone then
+    await p.page.evaluate(() => document.querySelectorAll('picture source').forEach((e) => e.remove()));
+    const { n, bad } = await weak(p);
+    R.ok(n >= 45 && !bad.length, `${width} by ${height} px: as the page opens, no text on the stage is under 12 px or under 4.5 to 1 (${n} in three themes)`, bad.slice(0, 5).join(' · '));
     await p.ctx.close();
   }
 
