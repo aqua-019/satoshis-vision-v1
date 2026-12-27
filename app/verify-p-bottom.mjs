@@ -29,6 +29,13 @@ const part = (title, check) => async () => {
   return [title, found];
 };
 
+/** The daily facts: the copy that is built into the site, and what the site's own server says if it has checked them again a day later. */
+const COPY = JSON.parse(readFileSync(new URL('./src/updates/snapshot/updates.json', import.meta.url), 'utf8')), FCMP = COPY.protocols.find((p) => p.id === 'fcmp');
+const LATER = new Date(Date.parse(COPY.checkedAt) + 864e5).toISOString();
+const answer = (url, facts, part = new URL(url).searchParams.get('part')) => (facts?.[part] ? { json: { status: 'live', facts: { schema: 1, checkedAt: LATER, [part]: facts[part] } } } : { status: 503, json: { error: 'no' } });
+/** The figures of FCMP++ with other values. */
+const other = (by) => [{ ...FCMP, figures: FCMP.figures.map((f) => ({ ...f, ...by[f.id] })) }];
+
 /** What moves has a browser to itself. The processor draws it here, and every other page of that browser would wait for it. */
 const [{ browser }, { browser: moving }] = await Promise.all([launchChromium(), launchChromium({ gl: true })]);
 
@@ -36,9 +43,9 @@ const [{ browser }, { browser: moving }] = await Promise.all([launchChromium(), 
  * The page as somebody has it open. What is set on a flat canvas is noted. The scene comes in a shell that
  * hands everything on, and notes each light that the page's own engine is given and which steps are lit.
  */
-async function open({ width = 1440, height = width < 700 ? 844 : 900, js = true, ...more } = {}) {
+async function open({ width = 1440, height = width < 700 ? 844 : 900, js = true, facts, ...more } = {}) {
   const ctx = await (more.reducedMotion ? moving : browser).newContext({ viewport: { width, height }, reducedMotion: 'reduce', javaScriptEnabled: js, ...more });
-  await ctx.route('**/api/**', (r) => r.fulfill({ status: 503, json: { error: 'no' } }).catch(() => {}));
+  await ctx.route('**/api/**', (r) => r.fulfill(answer(r.request().url(), facts)).catch(() => {}));
   await ctx.route(/\/bottom-scene-[^/?]+\.js$/, (r) => r.fulfill({ contentType: 'text/javascript', body: `
     import make from ${JSON.stringify(new URL(r.request().url()).pathname + '?own')};
     export default () => {
@@ -142,22 +149,49 @@ const steps = part('§2 and §3 · the steps', async (ok, same) => {
 });
 
 const today = part('§4 · the ring of today', async (ok, same) => {
-  const { fork, protocols } = JSON.parse(readFileSync(new URL('./src/updates/snapshot/updates.json', import.meta.url), 'utf8'));
-  const figure = (id) => protocols.find((p) => p.id === 'fcmp').figures.find((f) => f.id === id), page = await open();
-  const grains = async (which) => {
+  const { fork } = COPY, figure = (id) => FCMP.figures.find((f) => f.id === id), page = await open();
+  const grains = async (which, page) => {
     const box = page.locator(`${PAGE} .${which} canvas`);
     await page.locator(`${PAGE} .crowd`).scrollIntoViewIfNeeded();
     await box.waitFor({ state: 'attached' });
     return box.evaluate((cv) => window.__grains.get(cv).length);
   };
   same([figure('ring').value, figure('set').note], ['16 outputs', 'more than 150 million'], 'the daily check says a ring of 16, and more than 150 million outputs');
-  same([await grains('few'), await grains('many')], [16, 150_000_000 / 10_000], 'and so many are drawn: 16 lights, and 15,000 grains of 10,000 outputs');
+  same([await grains('few', page), await grains('many', page)], [16, 150_000_000 / 10_000], 'and so many are drawn: 16 lights, and 15,000 grains of 10,000 outputs');
   same(await page.locator(`${PAGE} .crowd`).innerText().then((t) => t.split(/\n+/).filter(Boolean)), ['16', 'today', 'more than 150 million outputs'], 'with the numbers beside them');
   same(await page.locator(`${PAGE} .crowd [role="img"]`).evaluateAll((es) => es.map((e) => e.getAttribute('aria-label'))), ['16 lights in a ring', 'A crowd of 15,000 grains'], 'and who does not see them is told');
   const start = fork.set ? fork.label : fork.label[0].toLowerCase() + fork.label.slice(1), text = (await words(page)).join(' ');
   ok(text.includes(`Its start: ${start}. `) && text.includes('Sixteen today, all of them next'), `FCMP++ starts when the daily check says: ${start}`, text.match(/Its start: [^.]*\./)?.[0]);
   ok(await page.locator(`${PAGE} .crowd + .src a[href="${ROUTE.FUTURE}"]`).count() === 1, 'and the page leads to where that is checked');
   await page.context().close();
+
+  // the site's server says something else a day later: rings of 11, 160 million outputs, and a day
+  const day = '7 May 2027', next = await open({ reducedMotion: 'no-preference', facts: { fork: { ...fork, set: true, label: day }, protocols: other({ ring: { value: '11 outputs' }, set: { note: 'more than 160 million' } }) } });
+  await next.waitForFunction(([s, day]) => document.querySelector(s).innerText.includes(day) && document.querySelector(`${s} .few b`).innerText === '11', [PAGE, day], { timeout: 15_000 }).catch(() => {});
+  const now = (await words(next)).join(' ');
+  same(['the trail splits into 11 that look the same.', '1 the payment 11 1 step back 121 2 steps back 1,331 3 steps back 14,641 4 steps back', 'One of 11 Each payment', `Its start: ${day}. `, '11 today, all of them next', '11 today more than 160 million outputs'].filter((s) => !now.includes(s)), [], 'when the daily check says a ring of 11, more than 160 million outputs and a day, each sentence and each step back says so');
+  same(now.match(/sixteen|\b16\b|\b256\b|4,096|65,536|150 million|no date set/gi), null, 'and nothing on the page keeps what was there before');
+  await next.waitForFunction(() => window.__lights?.[0] === 11, null, { timeout: 30_000 }).catch(() => {});
+  same([await next.evaluate(() => window.__lights), await grains('few', next), await grains('many', next)], [[11, 121, 1_331, 14_641], 11, 16_000], 'the scene is built again with as many lights, and the two drawings are drawn again');
+  same((await at(next)).says, 'polite: Every grain is a payment that could be the one before: 14,641, 4 steps back', 'and what is read out goes along');
+  await next.context().close();
+
+  // or it no longer has these figures, or has them in other words: then nothing is said in numbers and nothing is drawn that has none
+  const gone = async (label, facts, wait, says, has, hasNot, drawn, caption) => {
+    const page = await open({ facts });
+    await page.waitForFunction(wait, PAGE, { timeout: 15_000 }).catch(() => {});
+    const left = (await words(page)).join(' ');
+    same([has.filter((s) => !left.includes(s)), left.match(hasNot), (await at(page)).says], [[], null, `polite: Every grain is a payment that could be the one before: ${says}4 steps back`], label);
+    same(await page.locator(`${PAGE} .crowd figure`).evaluateAll((all) => all.map((f) => [f.querySelector('[role="img"]').getAttribute('aria-label'), f.innerText.trim()])), drawn, caption);
+    await page.context().close();
+  };
+  const MANY = ['the trail splits into many that look the same.', '1 the payment — 1 step back — 2 steps back — 3 steps back — 4 steps back', 'One of many Each payment', 'A ring today, all of them next'];
+  await gone('when it has no such figure, a dash stands in the list, and every sentence holds without one', { fork: { ...fork, set: false, label: '' }, protocols: [] }, (s) => document.querySelector(`${s} .steps`).innerText.includes('—'), '',
+    [...MANY, 'Its start: —. ', 'all of them next From the daily check'], /sixteen|\b16\b|\b256\b|4,096|65,536|million|no date set|each grain|\bleft,|\bright,/i, [], 'and there is no drawing without a figure');
+  await gone('when it calls the ring the whole chain, the page has no number for it either', { protocols: other({ ring: { value: 'every output on the chain' }, set: { note: 'more than 160 million outputs' } }) }, (s) => document.querySelector(s).innerText.includes('160 million'), '',
+    [...MANY, 'Each grain stands for 10,000 outputs. '], /sixteen|\b16\b|\b256\b|4,096|65,536|150 million|outputs outputs|\bleft,|\bright/i, [['A crowd of 16,000 grains', 'more than 160 million outputs']], 'and the crowd is drawn alone');
+  await gone('when it does not say how many outputs there are, the ring stands alone', { protocols: other({ ring: { value: '16 outputs, one of them real' }, set: { note: 'the whole chain' } }) }, (s) => !document.querySelector(s).innerText.includes('million'), '65,536, ',
+    ['the trail splits into sixteen that look the same.', '65,536 4 steps back', 'Sixteen today, all of them next 16 today From the daily check'], /million|each grain|\bleft,|\bright,/i, [['16 lights in a ring', '16\ntoday']], 'and it is drawn');
 });
 
 const still = part('§5 · less motion, no script, and a phone', async (ok, same) => {

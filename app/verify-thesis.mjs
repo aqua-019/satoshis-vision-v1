@@ -28,13 +28,20 @@ const part = (title, check) => async () => {
   return [title, found];
 };
 
+/** The daily facts: the copy that is built into the site, and what the site's own server says if it has checked them again a day later. */
+const COPY = JSON.parse(readFileSync(new URL('./src/updates/snapshot/updates.json', import.meta.url), 'utf8')), FCMP = COPY.protocols.find((p) => p.id === 'fcmp');
+const LATER = new Date(Date.parse(COPY.checkedAt) + 864e5).toISOString();
+const answer = (url, facts, part = new URL(url).searchParams.get('part')) => (facts?.[part] ? { json: { status: 'live', facts: { schema: 1, checkedAt: LATER, [part]: facts[part] } } } : { status: 503, json: { error: 'no' } });
+/** The figures of FCMP++ with other values. */
+const other = (by) => [{ ...FCMP, figures: FCMP.figures.map((f) => ({ ...f, ...by[f.id] })) }];
+
 /** What moves has a browser to itself. The processor draws it here, and every other page of that browser would wait for it. */
 const [{ browser }, { browser: moving }] = await Promise.all([launchChromium(), launchChromium({ gl: true })]);
 
 /** The page as somebody has it open. Every grain set on a canvas is noted, and forgotten when the canvas is wiped. */
-async function open({ width = 1440, height = { 390: 844, 1024: 768, 1536: 864, 1760: 990 }[width] ?? 900, at = DAY, js = true, dead = false, ...more } = {}) {
+async function open({ width = 1440, height = { 390: 844, 1024: 768, 1536: 864, 1760: 990 }[width] ?? 900, at = DAY, js = true, dead = false, facts, ...more } = {}) {
   const ctx = await (more.reducedMotion ? moving : browser).newContext({ viewport: { width, height }, reducedMotion: 'reduce', javaScriptEnabled: js, ...more });
-  await ctx.route('**/api/**', (r) => r.fulfill({ status: 503, json: { error: 'no' } }).catch(() => {}));
+  await ctx.route('**/api/**', (r) => r.fulfill(answer(r.request().url(), facts)).catch(() => {}));
   if (js) await ctx.clock.setFixedTime(new Date(at));
   if (js) await ctx.addInitScript(() => {
     const P = CanvasRenderingContext2D.prototype, all = (window.__grains = new WeakMap());
@@ -197,12 +204,24 @@ const picked = part('§4 · one of the seven', async (ok, same) => {
 });
 
 const seventh = part('§5 · the seventh', async (ok) => {
-  const { fork, protocols } = JSON.parse(readFileSync(new URL('./src/updates/snapshot/updates.json', import.meta.url), 'utf8'));
-  const crowd = protocols.find((p) => p.id === 'fcmp').figures.find((f) => f.id === 'set').value, page = await open(), text = await sentence(page, 'VII');
+  const { fork } = COPY, crowd = FCMP.figures.find((f) => f.id === 'set').value, page = await open(), text = await sentence(page, 'VII');
   const start = fork.set ? fork.label : fork.label[0].toLowerCase() + fork.label.slice(1);
   ok(text.endsWith(`with FCMP++ ${crowd}. Its start: ${start}.`), 'it ends with what the facts file says of FCMP++ and of its day', text);
   ok(await page.locator(`${row('VII')} .src a[href="${ROUTE.FUTURE}"]`).count() === 1, 'and leads to the page that checks it each day');
   await page.context().close();
+
+  // the site's server says something else a day later, and then it no longer has it
+  for (const [facts, end, label] of [
+    [{ fork: { ...fork, set: true, label: '7 May 2027' }, protocols: other({ set: { value: 'every second output' } }) }, 'with FCMP++ every second output. Its start: 7 May 2027.', 'when the daily check says something else, the sentence does too, and so does the card'],
+    [{ fork: { ...fork, set: false, label: '' }, protocols: [] }, 'with FCMP++ —. Its start: —.', 'and when it has no such figure, a dash stands in its place'],
+  ]) {
+    const page = await open({ facts });
+    await page.waitForFunction(([s, end]) => document.querySelector(s).innerText.endsWith(end), [`${row('VII')} p`, end], { timeout: 20_000 }).catch(() => {});
+    await page.locator(`${PAGE} .dock button`).nth(7).click();
+    const said = [await sentence(page, 'VII'), await page.locator(`${PAGE} .pin p`).innerText()];
+    ok(said.every((s) => s.endsWith(end)), label, said.join(' | '));
+    await page.context().close();
+  }
 });
 
 const picture = part('§6 · the picture', async (ok, same) => {

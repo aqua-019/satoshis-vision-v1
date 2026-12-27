@@ -10,7 +10,7 @@ import { dmy, dotg, useDrawing } from "@/stage/draw";
 import { rng } from "@/stage/geo";
 import { R } from "../../../scripts/routes.mjs";
 import { ADDRESS } from "../ids";
-import { useStanding } from "../thesis7/standing";
+import { useStanding } from "../standing";
 import { FACTS, type FactId } from "./facts";
 
 import.meta.glob("./stills/index.ts", { eager: true });

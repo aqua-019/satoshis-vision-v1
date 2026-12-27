@@ -14,7 +14,7 @@ import { R } from "../../../scripts/routes.mjs";
 import { DRAWINGS, H, W } from "./drawings";
 import { FACTS, RINGS, date, type Fact, type FactId } from "./facts";
 import { FORCES } from "./forces";
-import { useStanding } from "./standing";
+import { useStanding } from "../standing";
 
 import.meta.glob("./stills/index.ts", { eager: true });
 
