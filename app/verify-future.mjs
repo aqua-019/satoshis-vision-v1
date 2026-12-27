@@ -1398,9 +1398,10 @@ part('§18 · no month for the fork, on any page', async (ok) => {
     ['src/pages/A.tsx', 'const x = (\n  <div>\n    <p>FCMP++ may come when it is ready.</p>\n    <p>The halving comes in April 2028.</p>\n  </div>\n);'], ['src/pages/A.tsx', 'const x = [\n  { d: "April 2028", t: "Halving" },\n  { d: "", t: "FCMP++" },\n];'],
     data('fcmp', '["Trail of Bits · cryptography implementation review · Jul 2026", "…", "audit"],'), data('cuprate', 'status: "BETA · 0.1.0-preview released", eta: "0.1.0-preview · Aug 2026", etaLabel: "RELEASED",'),
   ].map(([path, text]) => ({ path, text }));
-  const wrong = monthsIn(FINE, THEN), found = monthsIn(SRC);
+  // the file that take-stills.mjs writes beside a still has the numbers of a camera and no words, and 189.2057 is no year
+  const written = SRC.filter((f) => !f.path.endsWith('/stills/index.ts')), wrong = monthsIn(FINE, THEN), found = monthsIn(written);
   ok(!wrong.length, `and a law, the halving and what has happened are not (${wrong})`);
-  ok(!found.length, `none stands in the ${SRC.length} files of app/src (${found.slice(0, 3).join(' · ')})`);
+  ok(!found.length, `none stands in the ${written.length} files of app/src (${found.slice(0, 3).join(' · ')})`);
 
   const html = DIST.filter((f) => f.endsWith('.html')), GONE = /without changing addresses|rides the same fork|merging for the FCMP\+\+ fork|ships with (?:seraphis · )?(?:fork )?v18|fork v18|working plan for the/i;
   const row = (date, title, text) => `<div><div><div>${date}</div><div>${title}</div></div><div>${text}</div></div>`;
