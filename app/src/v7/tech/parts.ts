@@ -1,5 +1,8 @@
-/** The bytes of the payment as the page counts, colours and names them. */
-import { rng } from "@/stage/geo";
+/**
+ * The bytes of the payment as the page counts, colours and names them. Its random numbers are those of the stage's
+ * rng, from the site's own generator: every page has that one already, and the stage's helpers can come with the scene.
+ */
+import { mulberry32 as rng } from "@/design/prng";
 import { KINDS, runs, towers, type Part } from "./bytes";
 import type { Payment } from "./scene";
 

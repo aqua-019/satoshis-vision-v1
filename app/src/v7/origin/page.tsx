@@ -8,7 +8,7 @@ import "./page.css";
 import * as React from "react";
 import { Pin, Stage, useStage } from "@/stage";
 import { dmy, dotg, useDrawing } from "@/stage/draw";
-import { rng } from "@/stage/geo";
+import { mulberry32 as rng } from "@/design/prng";
 import { Links } from "../overview/shared/Links";
 import { Standstill, Told, useStandstill } from "../overview/shared/Standstill";
 import { FACTS, UPGRADES } from "./facts";

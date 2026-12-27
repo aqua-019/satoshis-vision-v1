@@ -4,7 +4,7 @@
  */
 import * as React from "react";
 import { dotg, useDrawing } from "@/stage/draw";
-import { rng } from "@/stage/geo";
+import { mulberry32 as rng } from "@/design/prng";
 import { YEARS } from "../overview/shared/years";
 import { A_YEAR } from "./facts";
 

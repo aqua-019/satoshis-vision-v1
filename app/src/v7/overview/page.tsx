@@ -12,7 +12,7 @@ import { NodeProvenance } from "@/design/provenance";
 import { IA } from "@/nav/ia";
 import { Pin, Stage, useStage } from "@/stage";
 import { dotg, useDrawing } from "@/stage/draw";
-import { rng } from "@/stage/geo";
+import { mulberry32 as rng } from "@/design/prng";
 import { HASH_REDIRECTS, R } from "../../../scripts/routes.mjs";
 import { ADDRESS } from "../ids";
 import { FACTS, TAIL_BLOCK } from "./facts";

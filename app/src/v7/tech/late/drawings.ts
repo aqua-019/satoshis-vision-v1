@@ -3,7 +3,7 @@
  * docs/v7-mockups/pages/src/monero/31-tech-page.js. Their few words stand in the page.
  */
 import { dotg, lin } from "@/stage/draw";
-import { rng } from "@/stage/geo";
+import { mulberry32 as rng } from "@/design/prng";
 
 type C = CanvasRenderingContext2D;
 const WIDE = 392, HIGH = 214;
