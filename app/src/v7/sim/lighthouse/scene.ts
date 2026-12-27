@@ -4,7 +4,7 @@
  * the place of the slider: the more your computer guesses, the larger and the faster your light.
  */
 import { Camera } from "@/stage/camera";
-import { mix3, mul, noise3, rng } from "@/stage/geo";
+import { mix3, mul, rng } from "@/stage/geo";
 import type { Scene } from "@/stage/types";
 import { GX, dsc, glide, inb, stars } from "../gx";
 import { lcg } from "../random";
@@ -14,6 +14,18 @@ import { START } from "./odds";
 const PACE = 5.5;
 /** How fast your light goes round, in radians a second. */
 const pace = (k: number) => 0.16 + k * 1.1;
+/** Rough edges for the rocks: `noise3` of @/stage/geo, number for number. All simulators share that file, and from there each of them would load it before its words. */
+const noise = (seed: number) => {
+  const r = rng(seed), p = new Uint8Array(512), v = new Float32Array(256), f = (t: number) => t * t * (3 - 2 * t), l = (m: number, n: number, t: number) => m + (n - m) * t;
+  for (let i = 0; i < 256; i++) { p[i] = i; v[i] = r(); }
+  for (let i = 255; i > 0; i--) { const j = (r() * (i + 1)) | 0, t = p[i]; p[i] = p[j]; p[j] = t; }
+  for (let i = 0; i < 256; i++) p[i + 256] = p[i];
+  return (x: number, y: number, z: number): number => {
+    const X = Math.floor(x), Y = Math.floor(y), Z = Math.floor(z), u = f(x - X), w = f(y - Y), h = (i: number, j: number, k: number) => v[p[p[p[(X + i) & 255] + ((Y + j) & 255)] + ((Z + k) & 255)]];
+    const at = (k: number) => l(l(h(0, 0, k), h(1, 0, k), u), l(h(0, 1, k), h(1, 1, k), u), w);
+    return l(at(0), at(1), f(z - Z));
+  };
+};
 
 export default (): Scene => {
   const g = glide(), cam = Camera({ yaw: 0.1, pitch: 0.44, d: 1080, tx: 30, ty: 0, tz: -40, fov: 43, ox: 0.17, oy: -0.06 });
@@ -38,7 +50,7 @@ void scene(float kind,float seed,float aux,inout vec3 p,vec3 q,inout vec3 c,inou
   else { c*=.4+.6*tw; }
 }`,
     *build(G) {
-      const r = rng(204), n3 = noise3(14);
+      const r = rng(204), n3 = noise(14);
       for (let i = 0; i < 150000; i++) {
         if (i % 5000 === 0) yield;
         const a = r() * 6.2832, R = Math.pow(r(), 0.66) * 1350, x = Math.cos(a) * R * 1.15, z = Math.sin(a) * R - 160;
