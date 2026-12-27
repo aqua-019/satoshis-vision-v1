@@ -181,12 +181,12 @@ REVIEW: two rounds, both in fresh contexts that did not build it. One re-judgmen
 - Round 1, five passes: 23 findings, 1 High, 13 Medium, 9 Low. The High and Medium ones are 11 different faults, all reproduced and repaired.
 - Round 2, two passes, only on the repairs: 6 findings, 5 Medium, 1 Low. The five are reproduced and repaired. The repairs of round 1 held.
 - None was dismissed, and none came back. What is Low stands under NOTES. **What was repaired after round 2 has been seen by its gates and by me, and by no second pair of eyes.**
-- The rehearsal of section 6 found two more after that. On a phone "Point at a screen" stands on the bright line round the one who looks at the wall, and had 3.35 to 1 in a quarter of the moments. `verify-stage` looks at one, and had met better ones. The words have a ground now, 11.47 at the lowest, and the wall's gate has a line for it.
+- The rehearsal of section 6 found two more after that. On a phone "Point at a screen" stands on the bright line round the one who looks at the wall, and had 3.35 to 1 in a quarter of the moments. `verify-stage` looks at one, and had met better ones. The words have a ground now, 8.84 at the lowest by the stricter measure that -54 brought in since, and the wall's gate has a line for it.
 - The other: the frame looked every 400 ms whether its picture had come, also in a tab that nobody sees, and `verify-perf` was red. It stops there now. The same look put back what had stood at the first render, so a simulator whose data come later could not be picked with the pointer where the picture stands still. The trial with `skyline` showed that, and `verify-p-sim` asks it now.
 SCENARIO-STATUS: none, normal mode
 LOOP LOG: round 1: 23 (1 High, 13 Medium, 9 Low) · round 2: 6 (0, 5, 1) · no fingerprint twice
 
-*Base: `2903663fb3df9b7767c784abdd871e84dd9dc36f`, the branch of -54, with its later commits up to `39a44c4` merged in. to follow*
+*Base: `2903663fb3df9b7767c784abdd871e84dd9dc36f`, the branch of -54, with its later commits up to `7fd4a3a` merged in. to follow*
 
 **How a simulator is added, for -71 to -77**
 
