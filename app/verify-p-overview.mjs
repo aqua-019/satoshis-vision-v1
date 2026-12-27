@@ -16,7 +16,7 @@
    verify-mm-page's made-up node.
 
    Run against the built site: npm run build, node scripts/serve-dist.mjs, node verify-p-overview.mjs */
-// ci-seconds: 32
+// ci-seconds: 42
 import { createRequire } from 'node:module';
 import { BASE, launchChromium } from './verify-lib.mjs';
 import { makeReporter } from './verify-reporter.mjs';

@@ -18,7 +18,7 @@
    verify-mm-page's made-up node.
 
    Run against the built site: npm run build, node scripts/serve-dist.mjs, node verify-p-tech.mjs */
-// ci-seconds: 58
+// ci-seconds: 75
 import { readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
