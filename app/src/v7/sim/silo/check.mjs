@@ -106,6 +106,7 @@ export default async function check({ R, open, load, mock, until, ready }) {
     async () => { // the picture stands, on a phone
       const page = await open({ reducedMotion: 'reduce', width: 390, height: 844, hasTouch: true, isMobile: true }), line = 'The picture stands still and shows the silos as they are now, with 0.5% lost each year.';
       await ready(page);
+      await until(page.waitForFunction(() => document.querySelector('.dcard')?.textContent.includes('26 Dec 2026') === false, null, { timeout: 10_000 }));
       const first = await card(page), tall = () => page.locator('.dcard p', { hasText: 'Bitcoin' }).last().evaluate((e) => e.getBoundingClientRect().height);
       await slide(page, 'Years from now', 1);
       const year = await card(page);
