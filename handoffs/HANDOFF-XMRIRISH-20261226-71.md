@@ -4,7 +4,7 @@ project: XMR.IRISH
 task_id: XMRIRISH-20261226-71
 branch: claude/pensive-ride-sus1pn
 base: v7
-status: in_progress
+status: done
 archived: false
 mode: normal
 outcome: "Botanical bloom, Lighthouse in fog and Camouflage tailor stand as approved: a payment that grows a stem, a beam that lets 255 boats go by, and a coat of decoys that does not fit yet."
@@ -144,7 +144,7 @@ In the mockup one file holds a whole simulator: `scene` is its picture, `dock` i
 - [x] Each new or changed assertion was seen to fail once on a broken copy, listed in section 7, and each that went is named with its subject. The section 6 commands exit 0.
 - [x] The `verify` skill was run on `/learn/sim?p=dandelion`, `/learn/sim?p=viewtags` and `/learn/sim?p=ospead`, each with every control moved once, at 1,760, 1,440 and 390 px, with the steps in section 7.
 - [x] `design-reviewer` compared every section and state with the mockup, still and moving, in Classic, with one look each at Indigo and Phosphor. `director-quality` re-judged the rules against their sources, the numbers, and the list of D. Both in a fresh context. No finding of Medium or higher is left.
-- [ ] Section 7 is filled, with a `LOG-LINE:` and `NOTES:`, and `status:` is `done`.
+- [x] Section 7 is filled, with a `LOG-LINE:` and `NOTES:`, and `status:` is `done`.
 - [ ] The draft pull request into `v7` is open with Known limits in its text, the last commit is pushed, and CI is green on it.
 
 ## 6 · VERIFY COMMANDS
@@ -163,7 +163,7 @@ Then, with the built site served as `verify-site.mjs` says, these one after the 
 
 ## 7 · REPORT
 
-STATUS: in progress
+STATUS: DONE. Everything in section 3 is built, tested and reviewed, and stands on `v7` at `257b3750`, with -68 in it. L2 may want to look first at the first point of INFERRED, where section 5 and the approved curve do not agree to the letter, at the first and the last two differences of Botanical bloom, and in NOTES at what is still true and stands nowhere else now.
 MODEL: the lead for the code, the sums, the gates and the pictures; `design-reviewer` and `director-quality` as judges, each on the model pinned for its seat in CLAUDE.md's lineup.
 EFFORT: the two seats as pinned. For the lead `printenv CLAUDE_EFFORT` prints `max`.
 GATE-TALLY: evaluated 15 boxes, 1 open: it asks for a green CI on the commit that holds this report, so it cannot be ticked here. The pull request carries the result. Section 6 ran once on `c1a73bec`, with `v7`, the branch of -68 and `main` in it, from its first line to its last, in CI's browser, Chromium 148, and with the fonts that CI has: all exit 0, in 17 minutes. After it nothing but the handoff of -68 came in (`a93d3d55`), and the commands without a browser ran once more on that: all exit 0. Besides these, 16 gates were run one by one on the same tree before `main` came in, and exit 0: the 15 whose source names the address or the folder of the simulators, and `verify-coldboot-live`. In a rehearsal `verify-sims` had one red line while a second run took the processor, the speed of `carrot`, one of the old ones, and none alone. One box needs a word:
@@ -364,8 +364,9 @@ DISCLOSED:
 - The reviewer who planted faults of its own in round 1 was stopped by auto mode at `git checkout HEAD -- …` in its own copy, and did not go round it. So three of the four faults that I had asked for were planted, in one build.
 - The public repositories `monero-project/monero` and `Rucknium/OSPEAD` were read to check the rules. Nothing was copied from them.
 - My first look at Indigo and Phosphor was void: it had set the theme by a name that the site doesn't know. The one above was taken with the design panel.
-PR: to follow
-LOG-LINE: to follow
+PR: #300, a draft into `v7`, https://github.com/aqua-019/satoshis-vision-v1/pull/300. It was opened on `bba1499b`, and after that came section 7 and its boxes alone. What CI said stands in its text
+LOG-LINE:
+- XMRIRISH-20261226-71 · done · v7 — Botanical bloom, Lighthouse in fog and Camouflage tailor stand as approved, in the frame of -68: a payment that is handed on in the dark until somebody tells everybody, and the first guess is right for 97 of 1,000 instead of 231; one byte that lets a wallet pass 255 of 256 boats by; a coat of decoys that leads from 23.5 right guesses in 100 with today's cut to 7.6 with OSPEAD's. What the old three had wrong is gone, ten hops on average and a wallet 256 times faster. Each has a `check.mjs` that works its sums out beside the mockup's own code · PR #300
 NOTES:
 - **Still true, left out by the mockup, and said nowhere else on the site:** OSPEAD has not been peer-reviewed · it rests on assumptions: that the coins of a ring are independent of each other, and how many people use a wallet that has been patched · why today's cut doesn't fit: it was taken from how people spent in Monero's first three years · an attacker needs to break no cryptography for it · an old coin is better hidden than a young one · its long name, and that the community paid for it · the names of the two estimators · a computer passes stems on to two neighbours, all its own to one of them, and picks anew every ten minutes · view tags came with v15, in August 2022. L2 may want the first three back.
 - **The palette finds the three by "Dandelion++", "View tags" and "OSPEAD"** and not by their new names, as it is with Time tide. `src/nav` belongs to -69 or later.
