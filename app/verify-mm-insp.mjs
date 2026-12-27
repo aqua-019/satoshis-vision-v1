@@ -1287,6 +1287,8 @@ section(null,
     const w = world({ tip: H, mined: { [H + 1]: [id(201)] }, known: { [`block/${H + 1}/weights`]: weightsOf(H + 1, [[20_000, 30_000]]) } });
     const { ctx, page } = await open(w);
     await ready(page); await cellReady(page); await settled(page);
+    // a list that came before the first block did would take that one for a new one
+    await answers(page, w, 1);
     await press(page, `${row(201)} [data-mm-act]`);
     await press(page, row(201));
     await shows(page, 'Pending tracked 1');

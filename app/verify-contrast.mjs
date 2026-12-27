@@ -258,16 +258,18 @@ for (const width of P.WIDTHS) {
     await P.stir(p);
     await inEach(p, async (theme) => add('no data', width, theme, `${PATH.LIVE_NETWORK}, the feeds are still asked`, await P.measure(p)), still);
   }));
+  // an address with a query is drawn anew. Where React takes over what the file has, a part that throws can stop it for good
+  const anew = `${PATH.LIVE_NETWORK}?failed`;
   job(3, `${width} panels that fail`, (browser) => alone(browser, width, {}, async (p) => {
     await p.ctx.addInitScript(() => { window.__XMR_PANEL_THROW__ = Object.assign([], { includes: () => true }); });
-    await P.visit(p, BASE, PATH.LIVE_NETWORK);
+    await P.visit(p, BASE, anew);
     await p.page.waitForSelector('main [role="alert"]');
     await inEach(p, async (theme) => add('no data', width, theme, `${PATH.LIVE_NETWORK}, its panels failed`, await P.measure(p)));
   }));
   // the page's own part never comes. What is said then has one look, whatever the theme
   job(1, `${width} a page that fails`, (browser) => alone(browser, width, {}, async (p) => {
     await p.ctx.route('**/assets/NetworkPage*.js', (route) => route.abort());
-    await p.page.goto(BASE + PATH.LIVE_NETWORK, { waitUntil: 'domcontentloaded' });
+    await p.page.goto(BASE + anew, { waitUntil: 'domcontentloaded' });
     await p.page.waitForSelector('#root > [role="alert"]');
     await p.page.evaluate(P.IN_PAGE);
     add('no data', width, 'classic', `${PATH.LIVE_NETWORK}, it did not load`, await P.measure(p, '#root > [role="alert"]', true));
