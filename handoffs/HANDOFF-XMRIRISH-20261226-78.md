@@ -4,7 +4,7 @@ project: XMR.IRISH
 task_id: XMRIRISH-20261226-78
 branch: claude/hopeful-edison-w117ug
 base: v7
-status: in_progress
+status: blocked
 archived: false
 mode: normal
 outcome: "Every page has its own title, its own line for search results, and its own picture when somebody shares its link."
@@ -118,17 +118,17 @@ If the sum differs, STOP. The file itself stays out of the repo. It holds 56 fil
 
 ## 5 · DONE-CRITERIA
 
-- [ ] Each static file has the title, the line, the address and the picture that `heads.json` gives to its address, once each. Fails when: one is missing, twice, or another page's.
-- [ ] No title and no line is there twice, no title is longer than 60 characters and no line longer than 155, and none has a version number. Fails when: one is added that breaks this.
-- [ ] Every address of the router and of the menu is in `heads.json`, but for `/learn/sim` and the 404 page, and every address there leads to a page. One that is not built yet is named by the gate and is no error.
-- [ ] Every picture is there, is a JPEG of 1,200 by 630 and at most 140,000 bytes, and none lies in `cards/` that no address uses.
-- [ ] From Home through ten pages, two protocols and two simulators, forwards and with Back, the tab always says the page that stands there, and never the one before or after. Fails when: the title is set when the link is pressed.
-- [ ] With scripts blocked the tab says the page's title on every static address.
-- [ ] A payment and a block opened on the mempool page leave no trace in the title and in the tags.
-- [ ] A page that is opened asks for no picture of `cards/`, and for the titles only as B says.
-- [ ] The sitemap holds each address that has a static file, once, and none that leads elsewhere.
-- [ ] The head of three files was read by a second program that knows the rules for shared links, made for this check and not added to the site, and it found title, line and picture.
-- [ ] `make.mjs` makes three of the pictures again, and they are the same.
+- [x] Each static file has the title, the line, the address and the picture that `heads.json` gives to its address, once each. Fails when: one is missing, twice, or another page's.
+- [x] No title and no line is there twice, no title is longer than 60 characters and no line longer than 155, and none has a version number. Fails when: one is added that breaks this.
+- [x] Every address of the router and of the menu is in `heads.json`, but for `/learn/sim` and the 404 page, and every address there leads to a page. One that is not built yet is named by the gate and is no error.
+- [x] Every picture is there, is a JPEG of 1,200 by 630 and at most 140,000 bytes, and none lies in `cards/` that no address uses.
+- [x] From Home through ten pages, two protocols and two simulators, forwards and with Back, the tab always says the page that stands there, and never the one before or after. Fails when: the title is set when the link is pressed.
+- [x] With scripts blocked the tab says the page's title on every static address.
+- [x] A payment and a block opened on the mempool page leave no trace in the title and in the tags.
+- [x] A page that is opened asks for no picture of `cards/`, and for the titles only as B says.
+- [x] The sitemap holds each address that has a static file, once, and none that leads elsewhere.
+- [x] The head of three files was read by a second program that knows the rules for shared links, made for this check and not added to the site, and it found title, line and picture.
+- [x] `make.mjs` makes three of the pictures again, and they are the same.
 - [ ] `git diff --name-only origin/v7...HEAD`, after the last merge, names nothing outside YOURS.
 - [ ] Each new or changed assertion was seen to fail once on a broken copy, listed in section 7, and each that went is named with its subject. The section 6 commands exit 0.
 - [ ] `director-quality` re-judged A to D in a fresh context: what is escaped, what a page that comes late does to the title, what a shared link shows today at `?p=`. No finding of Medium or higher is left.
@@ -151,17 +151,19 @@ Then, with the built site served as `verify-site.mjs` says, these one after the 
 
 ## 7 · REPORT
 
-STATUS: in progress. Everything in section 3 is built, tested and reviewed. Open: the merge of `v7` with -54 in it, section 6 on that tree, and the draft pull request. What depends on them says so below.
+STATUS: BLOCKED, by one thing outside this branch: -54 is not in `v7`. On 27 Dec 2026 at 03:06 UTC `origin/v7` stood at `559c6a8`, and -54 was #288, an open draft with a green CI. This handoff wants it in `v7` before section 6 and the draft pull request, and three hours of looking for it are over. Everything in section 3 is built, tested and reviewed. What depends on the merge says so below.
 
 **What is left, in this order:**
-1. When -54 (#288) is in `v7`: merge `origin/v7` with `--no-ff`, and `origin/main` too if it has moved.
+1. When -54 (#288) is in `v7`: `status: in_progress` again, and merge `origin/v7` with `--no-ff`, and `origin/main` too if it has moved.
 2. One commit with the two things that this branch turns red there. Four limits of `verify-bundle.mjs`, measured first: `lazyJsRaw` and `totalJsRaw` by 500 each, `/monero` to 116,500, `/operate/node` to 93,750. And in `app/probe/vite.config.mjs`, in `generateBundle`: `this.emitFile({ type: "asset", fileName: "heads/titles.json", source: "{}" });`. Both were tried in a copy on -54's `e80761f`: `verify-bundle`, `verify-stage` and `verify-p-heads` are green there. All of section 6 and CI's other browser gates were run, and were green, on its `39a44c4`; since then it has changed `frame.css` and `verify-stage` alone.
 3. Section 6 and `verify-stage`, then this section, the boxes and `status: done`, then the draft pull request into `v7`.
 
 MODEL: the lead on the session's configured model, which wrote the code and the gate; `director-quality` on the model pinned for its seat, no override. Both of its returns name that model. No fallback, no other seat.
 EFFORT: `director-quality` xhigh, as pinned in its agent file, no per-call override. The lead at `max`. `printenv CLAUDE_EFFORT` printed `max`.
-GATE-TALLY: the boxes are ticked on the merged tree. One needs a word already:
-- **The three pictures made again are the same to the eye, not byte for byte.** `legality`, `sim-decoy` and `terms` differ from the archive's by 1.0 to 1.3 of 255 per pixel on average, in the grain of the light, and by about 30 bytes in size. Two runs on this machine gave the same bytes, so what differs is the browser that made them. The files of the archive stay.
+GATE-TALLY: evaluated 16 boxes, 5 open. The 11 were closed on this branch at `fd97ede`, and are run again on the merged tree. The diff and section 6 (12 and 13) need that tree. The review (14) stays open, because nobody but its author has judged the last repair and Aqua is asked about a third look. The report and the pull request (15 and 16) come last.
+- **Boxes 1 to 9:** `verify-p-heads`, 39 assertions, green in Chromium 159 and in 148. In the order of the boxes: its §4, §1, §2, §3, §8 with §9, §6, §11, §7 and §5.
+- **Box 10:** `open-graph-scraper` 6.14.2 read `/monero/legality`, `/learn/simulators` and what `/learn/sim?p=decoy` gets, and found title, line and picture, without a fault. At an address without a page it found nine faults, so it can say no.
+- **Box 11: the three pictures made again are the same to the eye, not byte for byte.** `legality`, `sim-decoy` and `terms` differ from the archive's by 1.0 to 1.3 of 255 per pixel on average, in the grain of the light, and by about 30 bytes in size. Two runs on this machine gave the same bytes, so what differs is the browser that made them. The files of the archive stay.
 REVIEW: one home, `director-quality`, in a fresh context, two rounds, as section 4 allows.
 - Round 1, on `ad91f00`: FAIL, three Medium and four Low.
 - Round 2, on `703d307`, only what had changed: the three are gone, each checked with the reviewer's own probes. FAIL, one new Medium, which the repair had brought in: whoever left a first page while its own script was still on its way kept its title in the tab.
