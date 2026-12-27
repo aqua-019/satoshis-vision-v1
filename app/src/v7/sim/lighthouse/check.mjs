@@ -88,7 +88,7 @@ export default async function check({ R, open, load, mock, until, ready }) {
       const { W, grains, words } = await box.evaluate((e) => { const c = e.querySelector('canvas'); return { W: c?.clientWidth, grains: c?.__grains ?? [], words: c?.__words ?? [] }; }), at = (y) => grains.filter((g) => g[1] === y).map(([x]) => x / W), near = (list, x, far) => list.some((o) => Math.abs(o - x) * W < far), t = theirs.rows[v];
       if (!(at(80).every((x) => near(t.alone, x, 0.01)) && t.alone.every((x) => near(at(80), x, 0.51)) && t.parts.every((x, i) => Math.abs(x - at(180)[i]) * W < 0.01) && words.includes('nothing this year') === !t.alone.length)) wrong.push(`${v}: ${at(80).length} blocks and ${at(180).length} parts, and there ${t.alone.length} and ${t.parts.length}; ${words}`);
     }
-    R.ok(!wrong.length, `the year is drawn as in the mockup: ${[0, 40, 60, 100].map((v) => theirs.rows[v].alone.length).join(', ')} blocks alone, at their days, and a grain for each part with P2Pool`, wrong.join('\n     '));
+    R.ok(!wrong.length, `the year is drawn as in the mockup: ${[0, 40, 60, 100].map((v) => theirs.rows[v].alone.length).join(', ')} blocks alone, at their days, and the grains of P2Pool below them`, wrong.join('\n     '));
     await page.context().close();
   }, async () => {
     // another network changes every figure that hangs on it, and at both ends of the slider they are figures
@@ -98,6 +98,16 @@ export default async function check({ R, open, load, mock, until, ready }) {
     R.ok(['title', 'score', 'lit', 'xmr'].every((k) => m[k] !== t[k]) && [m.title, m.score, m.xmr].join(' · ') === 'Every 15 months. · 1 guess in 318,000 is yours · 0.50 XMR' && low.title === 'Every 121 years.' && low.xmr === '0.0050 XMR' && high.title === 'Every 11 hours.' && high.xmr === '496 XMR' && high.lit === '1,000',
       `at 3.18 GH/s all of them are others: ${[m.title, m.score, `${m.lit} of 1,000`, m.xmr].join(' · ')}. At the ends of the slider: ${[low.title, low.xmr, high.title, high.xmr].join(' · ')}`, JSON.stringify(mine));
     await page.context().close();
+  }, async () => {
+    // so large a network that a slow computer has no chance, or next to none
+    const says = await Promise.all([90, 200].map(async (ghs) => {
+      const page = await open({ still: true, feeds: net(ghs) });
+      await until(page.waitForFunction((rate) => document.querySelector('.lab span')?.textContent === rate, `${ghs}.00 GH/s`, { timeout: 15_000 }));
+      const [m] = await page.evaluate(READ, [0]);
+      await page.context().close();
+      return `${m.lit} ${m.find}. ${m.drawn}`;
+    }));
+    R.ok(says[0].startsWith('1 of 1,000 finds at least one. 1,000 dots, one for each. 1 of them is lit.') && says[1].startsWith('0 of 1,000 find at least one. 1,000 dots, one for each. 0 of them are lit.') && says.every((s) => s.includes('One year alone: no blocks.')), 'the words hold for one of the thousand and for none of them, and for a year without a block', says.join('\n     '));
   }, async () => {
     // no answer, one that says nothing, and one that never comes
     const states = await Promise.all([{ feeds: () => null }, { feeds: net(0) }, { wait: true }].map(async ({ feeds, wait }) => {
