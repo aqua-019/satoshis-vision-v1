@@ -229,6 +229,7 @@ DISCLOSED:
 - **Three sources could not be reached from here,** see part C below.
 - **Shared lines touched beyond the two gates that F names:** four lines of `verify-contrast-page.mjs`, see SCOPE SWEEP.
 - **A wrong number in a commit message:** `2be68ff` says 27 more assertions. In the code they are 29, and 37 more ran than before it, 169 in place of 132. Now it is 172.
+- **Changed after the second review, and seen by no reviewer:** the repairs of that round, one line of `verify-contrast-page.mjs` that moved up, and the import of NOTES 10. The generator gives the same numbers as the stage's, compared over 340,000 of them, and the stills came out byte for byte the same. All gates of the three pages ran again after each.
 PR: none yet
 LOG-LINE:
 - XMRIRISH-20261226-64 · done · v7 — Overview, Origin and Tech stand on the new ground: one payment and what the world sees of it, an iceberg with seven lanterns, and 1,533 bytes one by one; every live figure comes from its feed, every fact has its link, and 172 assertions hold them
@@ -255,8 +256,11 @@ NOTES: for L2 and the next handoffs
    - *Older than this branch:* a row of the palette that is chosen with the mouse adds two entries to the history.
 8. **For whoever owns the feed** (`data/xmrirish-feed.ts`), and `/live/network` has it too: when the node was silent and answers again at the same block, the badge says `stale` until the next block comes, five minutes at most, although the figures are right. And the request for the tip carries no signal that ends it, so a node that keeps it open and never answers does not count as silent: the badge goes on saying `NODE`. The coins hardly move in that time, the block falls behind.
 9. **For the frame, or 7.1:** on a phone the site's bar covers what the Tab key reaches at the foot of the window. The three folders have the rule for it that Updates and the mempool have (`scroll-margin-bottom`). Every other page folder will need it, so it belongs in `frame.css`.
-10. **Tech is close to its limit, and every new folder brings it closer.** Its first load is 108,402 of 110,000 bytes. A folder costs every first load about 70 bytes, by -54's measure, so 22 more folders use up what is left, and `ids.ts` has 26 to come. `verify-bundle` allows for that (100 bytes a folder), the 110,000 of section 4 does not. When the old pages go with -69, the entry gets smaller again.
-11. **When the pages of the other handoffs come together with these,** seen on their branches of 27 Dec, 00:40 UTC: -62 and -68 change the rows beside mine in the list of `verify-chart-legibility`, so git may stop there. Each row goes that one of the three branches took out. In `verify-contrast-page` both -66 and I have an answer for `/api/xmr/emission`; git takes both, the first one counts, and it serves both pages. The other page branches merge with this one without a stop.
+10. **What no branch can see alone: the sum of all page folders.** On 27 Dec 2026, about 1:00 UTC, I put the branches of -52, -60 to -63 and -65 to -68, as they stood, together with -54's and mine in a private copy. That makes 27 folders, and nothing of it was pushed.
+   - *All folders together, with the engine, are 714,112 bytes raw, and `verify-bundle` allows 600,000.* No page is out of line: about 22,000 bytes each, mine 27,059, 18,036 and 17,814, and 112,000 for the engine and what they share. Each branch alone stays far below, so the one that is merged when the sum passes the limit turns red, whoever it is.
+   - *The first load of every page grows with them,* Tech's by 2,300 bytes, and there it was at 110,688 of the 110,000 of section 4. So the three pages take their random numbers from the site's own generator now and not from the stage's helpers. That takes 1.2 kB off each, and Tech has 109,335 in that company. The gate itself allows for such growth. When the old pages go with -69, the entry gets smaller again.
+   - *The gates of these three pages were green there,* `verify-stage` for them too, and nothing that was red in the shared gates named one of them.
+11. **When git merges them:** -62 and -68 change the rows beside mine in the list of `verify-chart-legibility`, so git may stop there. Each row goes that one of the three branches took out. In `verify-contrast-page` both -66 and I have an answer for `/api/xmr/emission`; git takes both, the first one counts, and it serves both pages. The other page branches merge with this one without a stop.
 
 ### Base
 
@@ -433,9 +437,9 @@ First load is gzip, as `verify-bundle` adds it up: what every page takes in, and
 | | Overview | Origin | Tech | Limit |
 |---|---|---|---|---|
 | First load before | 116,294 | 116,294 | 116,294 | |
-| First load after | 105,002 | 102,916 | 108,252 | 110,000 |
-| The page's scripts, raw | 12,750 | 12,270 | 33,988 | |
-| Its stylesheet, gzip | 4,613 | 4,196 | 4,812 | |
+| First load after | 103,938 | 101,852 | 107,193 | 110,000 |
+| The page's scripts, raw | 12,719 | 12,239 | 33,929 | |
+| Its stylesheet, gzip | 4,655 | 4,232 | 4,841 | |
 | Its scene, gzip | 2,776 | 2,776 | 1,944 | 5,500 |
 | Still, wide | 78,346 | 84,540 | 89,048 | 90,000 |
 | Still, tall | 38,554 | 40,218 | 43,094 | 45,000 |
