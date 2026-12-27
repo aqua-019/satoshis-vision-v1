@@ -115,9 +115,11 @@ const seams = window as unknown as Seams;
 const WIDE = 760; // from here on a screen gets the whole storm
 const DESK_GRAINS = 1_600_000;
 const PHONE_GRAINS = 400_000;
-const LEAST_GRAINS = 24_000;
-/** Nor is the storm drawn any coarser than this, against what the screen could show. */
-const COARSE = 0.3;
+/** The storm is thinned out to so few grains, and drawn so coarse against what the screen could show. Where even that comes too slowly, to the second. */
+const LEAST = [
+  { grains: 24_000, scale: 0.3 },
+  { grains: 12_000, scale: 0.22 },
+] as const;
 /** So many of them make the ring of 16, as a share of the whole. */
 const RING_SHARE = 0.02;
 /** So much of the orb's points a narrow screen gets. */
@@ -602,10 +604,11 @@ export function drawHome(stage: Stage, first: Live, how: { readonly boots: boole
     smooth = lerp(smooth, Math.min(raw, 0.2), 0.14);
     if (now - paced < 0.3 || T < 0.02 || T > 0.9) return;
     if (smooth > SLOW) {
+      const least = LEAST[grains > LEAST[0].grains || scale > LEAST[0].scale ? 0 : 1];
       most = grains * 0.8;
-      if (grains > full * 0.12) grains = Math.max(LEAST_GRAINS, grains * clamp(SLOW / smooth, 0.4, 0.9));
-      else if (scale > COARSE) scale = Math.max(COARSE, scale * 0.82);
-      else grains = Math.max(LEAST_GRAINS, grains * 0.8);
+      if (grains > full * 0.12) grains = Math.max(least.grains, grains * clamp(SLOW / smooth, 0.4, 0.9));
+      else if (scale > least.scale) scale = Math.max(least.scale, scale * 0.82);
+      else grains = Math.max(least.grains, grains * 0.8);
       paced = now;
       smooth = SLOW * 0.9;
     } else if (smooth < FAST && grains < most) {
@@ -751,8 +754,11 @@ export function drawHome(stage: Stage, first: Live, how: { readonly boots: boole
     share = clamp(ORB_MS / (each * ORB_POINTS + 1e-9), Math.min(0.15, share), share);
     if (bare + each * grains <= CARD_MS) return;
     const fits = (s: number) => (CARD_MS - bare * s * s) / Math.max(each, 1e-9);
-    scale = [1, 0.8, 0.65, 0.5].find((s) => fits(s) >= grains * 0.35) ?? (fits(0.5) >= full * 0.04 ? 0.5 : 0.4);
-    grains = clamp(fits(scale), LEAST_GRAINS, grains);
+    const [least, last] = LEAST;
+    scale =
+      [1, 0.8, 0.65, 0.5].find((s) => fits(s) >= grains * 0.35) ??
+      (fits(0.5) >= full * 0.04 ? 0.5 : ([0.4, least.scale].find((s) => fits(s) >= least.grains) ?? last.scale));
+    grains = clamp(fits(scale), last.grains, grains);
   }
   /** The picture of the landing takes less than the storm did, so it is weighed by itself. A slow machine draws it coarser. */
   async function weighRest(): Promise<void> {
