@@ -4,7 +4,7 @@ project: XMR.IRISH
 task_id: XMRIRISH-20261226-73
 branch: claude/charming-mayer-g2ufs5
 base: v7
-status: in_progress
+status: done
 archived: false
 mode: normal
 outcome: "Murmuration and Bloodhound stand as approved: sixteen birds or the whole flock, and a hound that has to choose sixteen ways three times."
@@ -133,11 +133,11 @@ In the mockup one file holds a whole simulator: `scene` is its picture, `dock` i
 - [x] Every fixed fact has a link, and a day or at least a year, and the gate counts them. Fails when: one has none.
 - [x] Every control works with the keyboard alone and by touch alone, and what it changes is read out once. With reduced motion every state can still be reached. Leaving the simulator stops it: no frame, no timer, no worker.
 - [x] The list of D stands in section 7, and L2 can tick it off without opening the old two.
-- [ ] `git diff --name-only origin/v7...HEAD`, after the last merge, names nothing outside YOURS.
-- [ ] Each new or changed assertion was seen to fail once on a broken copy, listed in section 7, and each that went is named with its subject. The section 6 commands exit 0.
+- [x] `git diff --name-only origin/v7...HEAD`, after the last merge, names nothing outside YOURS.
+- [x] Each new or changed assertion was seen to fail once on a broken copy, listed in section 7, and each that went is named with its subject. The section 6 commands exit 0.
 - [x] The `verify` skill was run on `/learn/sim?p=fcmp` and `/learn/sim?p=bloodhound`, each with every control moved once, at 1,760, 1,440 and 390 px, with the steps in section 7.
 - [x] `design-reviewer` compared every section and state with the mockup, still and moving, in Classic, with one look each at Indigo and Phosphor. `director-quality` re-judged the rules against their sources, the numbers, and the list of D. Both in a fresh context. No finding of Medium or higher is left.
-- [ ] Section 7 is filled, with a `LOG-LINE:` and `NOTES:`, and `status:` is `done`.
+- [x] Section 7 is filled, with a `LOG-LINE:` and `NOTES:`, and `status:` is `done`.
 - [ ] The draft pull request into `v7` is open with Known limits in its text, the last commit is pushed, and CI is green on it.
 
 ## 6 · VERIFY COMMANDS
@@ -156,10 +156,13 @@ Then, with the built site served as `verify-site.mjs` says, these one after the 
 
 ## 7 · REPORT
 
-STATUS: in progress
+STATUS: done. Both simulators are built, tested and reviewed. `v7` at `430d9ee1` (#288), the finished branch of -68 at `445b544b` (#292) and `main` at `a451c2d7` (#286) are in the branch, and the pull request is to be merged after that of -68. L2 may want to look first at NOTES 1, which is a question, at the last point of REVIEW, and at the changed line of `verify-future`.
 MODEL: the lead for the code, the gates and the pictures; `design-reviewer` and `director-quality` as judges, each on the model pinned for its seat in CLAUDE.md's lineup.
 EFFORT: the two seats as pinned. For the lead `printenv CLAUDE_EFFORT` prints `max`.
-GATE-TALLY: to follow, after the last merge
+GATE-TALLY: evaluated 15 boxes, 1 open: it asks for a green CI on the commit that holds this report, so it cannot be ticked here. The pull request carries the result. Three boxes need a word:
+- The one about files outside YOURS is measured against the branch of -68, as L2 ruled (DECISIONS). `git diff --name-only origin/claude/nifty-lovelace-nf76y2...HEAD` names the two folders, this file and `app/verify-future.mjs`, one line of which had turned red because of Murmuration, and nothing else. None of them is a file that -68 has changed. No merge had a clash.
+- The one on the commands of section 6: they ran on the tree with `v7`, -68 and `main` in it, and each exits 0. After them came only the last five commits of -68, which change nothing here but its handoff. `verify-p-sim` is green in CI's browser as well. And the 45 other gates of CI's browser shards were green on the rehearsal of this merge, whose `app/src` is the same but for the number in `siteVersion.ts`.
+- The one on the review is closed with a reservation: the last two repairs came after the last round, and no fresh pair of eyes has seen them (REVIEW).
 REVIEW: two rounds, the two judges in a fresh context each time, and neither wrote any of it. `director-quality` for the rules, the numbers, the checks and the list of D, `design-reviewer` for the look and the use. Nothing was dismissed, and nothing came back.
 - `design-reviewer`, round 1, on `09b6187`: REQUEST CHANGES, no High, 3 Medium (it called one of them a blocker), 5 Low. The three: "The orange one was right" over a picture with nothing orange in it but the hound · on the still "where the coin went" hung over no way · there "and it is marked" with nothing marked. Repaired in `b32df65`.
 - `director-quality`, round 1, on `09b6187`: FAIL, no High, 6 Medium, 12 Low. Three were sentences: "that is all that a guesser has" · "What you do after that it can't see" · the same "and it is marked". Three were lines of the checks that held less than they say: that nothing gives the real bird away looked only at the stage · the run was compared on one trail alone · "no figure is typed" looked only for whole sentences. Repaired in `f7ac107`.
@@ -174,7 +177,7 @@ LOOP LOG:
 - Design round 2 of 2 · REQUEST CHANGES · High 0, Medium 1, Low 2 · `bloodhound/scene.ts`: one-of-them-with-the-orange-way-in-view · Low: NOTES 2 and 3
 - After it, found on a rehearsed merge by a gate that section 6 leaves to CI: `verify-future.mjs`: camera's-number-taken-for-a-year, repaired in `5f9c4cb`
 
-*Base: `c5afca0383670d8092d6c7b5215db3300c5ce8c8`, the head of the branch of -68 when this one began. to follow*
+*Base: `c5afca0383670d8092d6c7b5215db3300c5ce8c8`, the head of the branch of -68 when this one began. Merged into it at the end, each with a merge commit: `origin/v7` at `430d9ee1`, the branch of -68 at `3fec5114`, `origin/main` at `a451c2d7`, and then the finished branch of -68 at `445b544b`. The frame had changed since the stills were taken. Taken again they are the same, byte for byte.*
 
 **The list of D: what the old two say and the new ones do not.** `M` = left out by the mockup. "Elsewhere" is the site as it stands on `v7` today: other sessions are writing `/monero`, `/future` and the other simulators anew.
 
@@ -289,7 +292,7 @@ Not in the table, because they say nothing of their own: the headings of the pan
 | Both, a line of `verify-p-sim` | a fact without its link → "5 fixed facts, each with a link" |
 | `verify-future` §18, the changed line | "until March 2027 when FCMP++ comes" typed into Murmuration → red, and it names the file. As it was before: red on 189.2057, with nothing wrong |
 
-**The size of each script, scene and still,** in bytes, on the rehearsed tree. The gate adds 100 to a first load for each folder of a page and of a simulator, six today.
+**The size of each script, scene and still,** in bytes, on the merged tree. The gate adds 100 to a first load for each folder of a page and of a simulator, six today.
 
 | | Murmuration | Bloodhound |
 |---|---|---|
@@ -298,7 +301,7 @@ Not in the table, because they say nothing of their own: the headings of the pan
 | Scene, gzip | 2,530 of 5,500 | 3,674 of 5,500 |
 | Stills, wide and tall | 89,282 and 44,180 | 86,856 and 44,910 |
 
-**The `verify` skill,** on the built site of the rehearsed tree, at 1,760, 1,440 and 390 px (there by touch), local `/api` at 501
+**The `verify` skill,** on the built site of the merged tree, at 1,760, 1,440 and 390 px (there by touch), local `/api` at 501
 
 - `?p=fcmp`, at 1,760 px from the list of the 21, at 1,440 from the palette, at 390 by its address: bird 7 tapped, "No. It was the orange one.", one bird turns orange, 0 right of 1. Then "Today: a ring of 16", "With FCMP++: the whole flock", "Show me" and "Another payment", each once. The card has other words each time, the count stays, and in the flock one bird lights up and is lost again.
 - `?p=bloodhound`, by the same three ways: after "Let it run" the hound chooses three times and stands, "The orange one was right", and the orange way is in the picture at all three widths. Then "A ring at each payment", "An open ledger" and "Show the way", each once: a new trail, one way, and that one lights up and is named.
@@ -315,15 +318,16 @@ INFERRED: 0 of 4 corrected so far; the handoff leaves these open.
 - **"Within a third"** is 42 to 83 of a thousand taps. **"About equally often"** is 35 to 90 of a thousand runs for each way at each payment, where 62.5 is even.
 - **How many coins there are** stands in the facts as a note, "more than 150 million", and not as a number. The page reads the number out of it. From a note without one, with two or with a range it reads none, and shows a dash.
 - **What the facts say of the state and the date** stands in two places, the protocols and the fork. The one that was looked up last counts.
-SCOPE SWEEP: the two folders, this file, and one line of `app/verify-future.mjs` that had turned red. Nothing in `src/stage`, `frame.css`, `ids.ts`, `standing.ts`, `src/nav`, `src/layout`, the site's stylesheets, `protocol-meta.ts`, the old simulators or `api/`. No package was added.
+SCOPE SWEEP: the two folders, this file, and one line of `app/verify-future.mjs` that had turned red. No file of -68, and nothing in `src/stage`, `frame.css`, `ids.ts`, `standing.ts`, `src/nav`, `src/layout`, the site's stylesheets, `protocol-meta.ts`, the old simulators or `api/`. No package was added.
 DISCLOSED:
 - **The work began on the branch of -68,** before that was in `v7`, as the head of this file allows. The branch was pushed as a backup several times before the last gates had run, as section 4 allows.
 - **The last two repairs were seen by no fresh pair of eyes** (REVIEW). Neither was the line of `verify-future`, which was changed after the second round. It was seen to pass and to fail.
 - **`bloodhound/check.mjs` takes the comparison with the mockup from `fcmp/check.mjs`.** Whoever takes the one folder away has to move it.
 - **One planted fault stayed in a throwaway copy** after its run, and the next one was judged on top of it. It was seen because two lines were red and not one. The copy was put right, and that fault planted again.
 - **One browser beside the container's own** was loaded into the scratch folder: 148.0.7778.96, which CI has.
-PR: to follow, once -68 is in `v7`
-LOG-LINE: to follow, with the number of the draft
+PR: a draft into `v7`, opened on the commit that holds this line. Its number comes with the next one, which changes this section alone.
+LOG-LINE:
+- XMRIRISH-20261226-73 · done · v7 — Murmuration (`/learn/sim?p=fcmp`) and Bloodhound (`/learn/sim?p=bloodhound`) in the new frame of the simulators: sixteen birds of which one paid, and with FCMP++ the whole flock, with every figure of the upgrade out of the daily facts; and a hound that has to choose one of sixteen ways at three payments, which by luck is right once in 4,096; nothing on the page gives the real one away before it is shown; sums, scenes and runs are held against the approved mockup, point by point and picture by picture; with reduced motion, saved data or no graphics card a still stands there and every state can be reached; first loads 110,297 and 107,322 bytes · PR to follow
 NOTES: for L2. 1 is a question, 2 to 9 are what the reviews called Low and nobody repaired, the rest was seen on the way.
 
 1. **May the camera of Bloodhound follow the hound further?** As in the mockup it goes with it 0.62 of the way, and to the sides no further than 330. So at the end of 1,000 runs the hound is outside the picture in 405 at 1,440 px, in 396 at 1,760 and in 741 at 390, while the card says "It stands in the snow." or, on an open ledger, "There it is." If the camera followed the whole way it would be none at all three. Section 4 wants the camera one to one, so it stayed.
