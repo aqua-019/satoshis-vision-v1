@@ -178,7 +178,7 @@ LEDGER-LINE:
 INFERRED:
 - "Off by more than a tenth" (Mission): a kind may also be off by five, because a tenth of two pictures is nothing. The sum has to be within a tenth.
 - "The ways to support are today's, character for character": their labels and addresses. The words round them are the mockup's.
-- **The branch of -54 came in three times before it was in `v7`,** at `a414522`, `e5dc013` and `9fe8a4e`, each with `--no-ff` and without a conflict. The handoff speaks of `v7` alone, but `useStanding`, `limits.json` and `verify-stage` were ready there, so no stand-in was ever needed. The merge of `v7` itself still follows.
+- **The branch of -54 came in four times before it was in `v7`,** at `a414522`, `e5dc013`, `9fe8a4e` and `7fd4a3a`, each with `--no-ff` and without a conflict. The handoff speaks of `v7` alone, but `useStanding`, `limits.json` and `verify-stage` were ready there, so no stand-in was ever needed. The merge of `v7` itself still follows.
 - **When an answer counts as too old** (Sources), measured by the time that the answer itself gives: the pools after 30 minutes, GitHub after 3 hours, the census after 24, our daily checks after 36. Each is some of the job's own rounds. Then the number stands on with STALE and its age.
 - **The census is good while monero.fail's own time is young** (Sources), whether `/api/nodes` says `live` or `stale`. For half an hour our server hands out its own copy and calls that `stale`, mostly without having asked anybody. On 26 December the site's own server answered so. Taken for a broken thread, it would have said "No good answer from monero.fail" to nearly every reader.
 - **An answer without the number is no good answer** (Sources). The site's feed takes every 200 for one, also a list of blocks with nothing in it, fees without a step, payments that nobody could count, and a price without bitcoin. Here each of these breaks the thread of what is missing. So does a census without a node, without a time, or without its half on Tor.
@@ -189,6 +189,7 @@ SCOPE SWEEP:
 DISCLOSED:
 - One command printed two environment values, `CHROME_PATH` and `PLAYWRIGHT_BROWSERS_PATH`, while I looked for the browser. Both are plain folder names of this machine, no token. The handoff allows only `CLAUDE_EFFORT`.
 - One read of the pull requests 146 and 145 asked for their merge fields, too, and was denied by a rule that is there to stop merging. I read day, title and text of 111 and 146 without those fields. Later a second read was denied for the same reason. I did not ask again and looked into the history here.
+- `app/verify-contrast-page.mjs` belongs to all pages. Its one new line answers a feed that only Sources asks, see "The gates".
 PR:
 LOG-LINE:
 NOTES:
@@ -198,7 +199,8 @@ NOTES:
 - `Stage` cannot be told by a page how the reader came to it, so a scene cannot open anything on entry (see "Where it differs").
 - For L2: `verify-origins` opens every page and counts, which takes about 50 seconds more than before. With it the slowest shard in CI is close to its limit of 460 seconds.
 - For -69: the badges NODE, COINGECKO, NETWORK, SESSION and MODEL had their legend on the old Sources page. The new one explains the ends in plain words and not these five. Whoever takes the old pages out has to look whether a badge is left without its meaning.
-- For -54 or whoever builds next: `verify-stage` takes every chunk that holds a `src/v7/<id>/<word>.ts` for a scene, so a part that loads later may hold none: `facts.ts` belongs into the page's own script, or the file gets a hyphen in its name. And a width given in `ch` moves the page when its letters arrive; `em` does not.
+- For whoever builds next: a width given in `ch` moves the page when its letters arrive; `em` does not.
+- For whoever builds next: `verify-hydrate` loads a page twice and compares every word. A figure that the browser measures itself is another one each time, so it may be written down only when somebody can see it.
 - **React can miss that a script is lost while feeds answer.** When the script of a part that loads later never came, and answers changed the page meanwhile, 7 of 60 pages kept that part as the file had it, with buttons that do nothing. Sources asks for the script itself now and puts the plain words there: 60 of 60. Every page with a part that loads later and live figures above it can have this.
 - **For L2, the day of the terms.** Clause 4 says "Fourteen font files" since -54. On `origin/v7` it still says "Twelve". The page goes on saying "last updated 25 December 2026", because section 3 leaves that day to L2. Whoever sets the day of the launch should count this word as a change of the terms.
 - For whoever owns `src/data`: `note("fees", …)` and `note("blocks", …)` in `xmrirish-feed.ts` count an answer with nothing in it as good. The page sees through that, but only from its own opening on. A reader who comes from another page of the site while no node answers reads the time of arriving as "since".
@@ -297,7 +299,7 @@ Also give: the base commit · the list of D · every live figure with its feed �
 | how many nodes are asked in turn | `/api/status` |
 | the state of each thread, and since when | the answers above, as L2 ruled |
 | 2,016 trips a day, by job | the jobs in `vercel.json`, counted by the build |
-| how long each address took | the browser's own record of the requests of this page |
+| how long each address took | the browser's own record of the requests of this page, written down while the table can be seen |
 | what changed lately | `/api/releases?src=ledger` by `useReleaseLedger` |
 
 `1 in 16`, a lucky guess, is a model and says MODEL.
@@ -318,11 +320,11 @@ Also give: the base commit · the list of D · every live figure with its feed �
 
 | Page | First load before | after | limit | Scene, gzip | Points | Still, wide / tall |
 |---|---|---|---|---|---|---|
-| `/about/terms` | 98,279 | 96,487 | 97,600 | 2,607 | 228,493 | 87,660 / 43,426 |
-| `/about/site` | 99,128 | 97,182 | 98,400 | 2,578 | 256,452 | 88,518 / 43,078 |
-| `/about/sources` | 99,541 | 97,354 | 98,800 | 3,888 | 72,194 | 75,568 / 35,844 |
+| `/about/terms` | 98,279 | 96,612 | 97,600 | 2,607 | 228,493 | 87,620 / 43,480 |
+| `/about/site` | 99,128 | 97,310 | 98,400 | 2,578 | 256,452 | 88,518 / 43,078 |
+| `/about/sources` | 99,541 | 97,484 | 98,800 | 3,888 | 72,194 | 75,568 / 35,844 |
 
-Of Sources, 11,942 bytes come after the first picture: the twelve numbers and all below the stage.
+Of Sources, 12,004 bytes come after the first picture: the twelve numbers and all below the stage.
 
 ### Where it differs from the mockup, and why
 
@@ -376,7 +378,7 @@ Each fault was planted in a copy of the built site. Each check that is new or wa
 | the button puts a ring round it | the ring stands beside the clover |
 | every word stays when the script of the lower part is lost | nothing is kept |
 
-**`verify-p-sources`, new, 98 checks**
+**`verify-p-sources`, new, 99 checks**
 
 | Red are | when |
 |---|---|
@@ -401,7 +403,7 @@ Each fault was planted in a copy of the built site. Each check that is new or wa
 | the picture follows, and a broken thread goes dark | the picture hears nothing |
 | trips, names, rhythms and grains, in the file and on the running page | the count is typed, a job has no name, grains are missing |
 | a job more is a row more | a job of one weekday counts for every day |
-| the table: addresses, times, a dash for the failed one, where it was measured | one address is missing, the times are typed, the failed one has a time |
+| the table: addresses, times, a dash for the failed one, where it was measured, and nothing written while nobody sees it | one address is missing, the times are typed, the failed one has a time · the times are written from the start |
 | no error | the console has one |
 
 A real build of a copy with one job more in `vercel.json` (every 30 minutes) says 2,064 trips and has a row more.
@@ -450,6 +452,10 @@ Gone with its subject: §2 to §4, the overlay with its clover (the meadow is ju
 
 One check has another subject: "no picture on the page" is "no picture in the clauses", because the stage has one.
 
+**`verify-contrast-page`, one line more**
+
+It answers `/api/feeds?src=codebase`, which no page asked before. Without the line `verify-contrast` is red at "every feed that a page asks has an answer made for it". The branch of -57 answers the same feed, in the server's whole form. This line stands behind theirs, so theirs counts once both are in `v7`, and this one can go.
+
 **`verify-origins`, part 3 is new**
 
 | Red are | when |
@@ -474,6 +480,7 @@ One check has another subject: "no picture on the page" is "no picture in the cl
 - `/about/sources`, with a made-up API: 1,760, 1,440 and 768 with the mouse, 390 by touch, classic, every section; indigo and phosphor at 1,440. The button goes on from number to number, a number itself can be pulled, the card, the light in the picture and the words for a screen reader follow. No side scrolling, nothing in the console.
 - `/about/sources` with CoinGecko silent, 1,760, 1,440 and 390. From the start: price, bitcoin and fee show a dash, their drops are dark, the card says "No good answer since you opened this page. A dash until one comes." After a good answer: the three numbers stay, each with STALE, and the card says since when and how old they are. The other nine do not change.
 - `/about/sources` after the repairs of the first review, again at 1,760, 1,440, 768 and 390, and at 1,280 by 1,024, where two labels had lain on each other: every number stands free. The line "The list did not come" and the like stand beside the heading.
+- `/about/sources`, the table, 1,760, 1,440 and 390: dashes as long as nobody sees it, then all twelve times at once. The quick ones are new after seven seconds. Also after a long visit elsewhere, when the browser's own record of requests is full, no row stays empty.
 - `/about/terms#identity`, 1,760, 1,440 and 390: clause 2 stands at the top and open. At 390 the navigation scrolls away with the page, as on every page. Clauses 4, 9 and 10 have their new plain sentences, and clause 4 unfolds by mouse and by touch.
 - With Tab alone: button, the twelve numbers, the day of the ring, the table, `All of them`, the six changes, each with its outline and in view.
 - From the command palette: the page opens at its top with all twelve numbers. Back and forward work. `/about/sources#release-notes` at 390: the list stands at the top.

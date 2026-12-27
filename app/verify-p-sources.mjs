@@ -368,6 +368,8 @@ R.group('§5 · a grain for each trip');
 R.group('§6 · look for yourself');
 {
   const p = await open(without('/api/nodes'), { slow: '/api/feeds?src=codebase' }); await stand(p, GOOD.map((g, k) => ([5, 6].includes(k) ? 'none' : g)));
+  const blank = await p.$$eval('.tb1 tbody tr', (rs) => rs.filter((r) => r.lastElementChild.textContent !== '—').map((r) => r.textContent));
+  await p.$eval('.tb1', (t) => t.scrollIntoView());
   await p.waitForFunction(() => [...document.querySelectorAll('.tb1 tbody tr')].filter((r) => r.lastElementChild.textContent === '—').length === 1, null, { timeout: 10_000 }).catch(() => {});
   const rows = await p.$$eval('.tb1 tbody tr', (rs) => rs.map((r) => [...r.children].map((c) => c.textContent))), asked = [...new Set([...p.asked].map(short))].sort().join(' '), head = await p.locator('section:has(.tb1) .src').innerText();
   R.ok(rows.map((r) => r[0]).sort().join(' ') === asked, `6 · the table has the ${rows.length} addresses that the page asks, and no other`, `asked: ${asked}`);
@@ -376,6 +378,7 @@ R.group('§6 · look for yourself');
   const ms = (a) => Number(took[a]?.replace(/\D/g, ''));
   R.ok(ms('/api/feeds?src=codebase') >= 600 && ms('/api/status') < 600, `6 · measured and not made up: an answer held back for 600 ms took ${ms('/api/feeds?src=codebase')}, another ${ms('/api/status')}`);
   R.ok(/^Measured in your browser, \d\d:\d\d UTC$/.test(head), `6 · "${head}"`);
+  R.ok(!blank.length, '6 · they stand there as soon as the table can be seen, also of what was asked before, and nothing is written while nobody sees it', blank.join('\n     '));
   await close(p);
 }
 

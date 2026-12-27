@@ -12,6 +12,7 @@ import { useApiStatus } from "@/data/useApiStatus";
 import { useReleaseLedger } from "@/data/useCachedFeed";
 import { useNodePopulation } from "@/data/useNodePopulation";
 import { usePolling } from "@/data/usePolling";
+import { observeDrawable } from "@/design/usePageActive";
 import { useStage } from "@/stage";
 import { dotg, useDrawing } from "@/stage/draw";
 import { rng } from "@/stage/geo";
@@ -225,22 +226,28 @@ function Strand({ k }: { k: number }) {
   return <div ref={box} className="strand" aria-hidden="true" />;
 }
 
-/** How long each address took, by the reader's own browser and on the requests that this page makes anyway. */
+/**
+ * How long each address took, by the reader's own browser and on the requests that this page makes anyway.
+ * They are collected from the start, and written down only while the table can be seen: every few seconds one comes.
+ */
 function Answered() {
-  const [{ ms, at }, see] = React.useState<{ ms: Record<string, number>; at: number }>({ ms: {}, at: 0 });
+  const [{ ms, at }, see] = React.useState<{ ms: Record<string, number>; at: number }>({ ms: {}, at: 0 }), box = React.useRef<HTMLElement>(null);
   React.useEffect(() => {
+    let all = { ms: {}, at: 0 }, on = false;
     const eye = new PerformanceObserver((list) => {
       // one that failed took no time to answer, and neither did one that the browser had kept
-      const all = (list.getEntries() as PerformanceResourceTiming[]).filter((e) => e.initiatorType === "fetch" && (e.responseStatus ?? 200) === 200 && e.transferSize > 0);
-      if (!all.length) return;
-      const now = Object.fromEntries(all.map((e) => { const u = new URL(e.name); return [T.short(u.pathname + u.search), Math.round(e.duration)]; }));
-      see((was) => ({ ms: { ...was.ms, ...now }, at: performance.timeOrigin + all[all.length - 1].responseEnd }));
+      const good = (list.getEntries() as PerformanceResourceTiming[]).filter((e) => e.initiatorType === "fetch" && (e.responseStatus ?? 200) === 200 && e.transferSize > 0);
+      if (!good.length) return;
+      const now = Object.fromEntries(good.map((e) => { const u = new URL(e.name); return [T.short(u.pathname + u.search), Math.round(e.duration)]; }));
+      all = { ms: { ...all.ms, ...now }, at: performance.timeOrigin + good[good.length - 1].responseEnd };
+      if (on) see(all);
     });
     eye.observe({ type: "resource", buffered: true });
-    return () => eye.disconnect();
+    const off = observeDrawable(box.current!, (is) => { on = is; if (is) see(all); });
+    return () => { off(); eye.disconnect(); };
   }, []);
   return (
-    <section className="b">
+    <section className="b" ref={box}>
       <div className="sh">
         <div><h2 className="t">Look <em>for yourself</em></h2><p>These are the addresses that this page reads, and how long each one took.</p></div>
         <span className="src">Measured in your browser{at ? `, ${T.time(at)} UTC` : ""}</span>
