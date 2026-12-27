@@ -4,7 +4,7 @@ project: XMR.IRISH
 task_id: XMRIRISH-20261226-60
 branch: claude/dazzling-planck-ticf7h
 base: v7
-status: blocked
+status: in_progress
 archived: false
 mode: normal
 outcome: "Node and Mine stand as approved: the chain as a tower, the processor as a city, and every command can be copied and works."
