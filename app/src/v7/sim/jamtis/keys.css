@@ -16,7 +16,7 @@
 
 /* the parts of an address, each in the colour that it has in the cloth */
 .p-sim .parts { margin-top: 30px; }
-.p-sim .parts > * { border-color: var(--part); }
+.p-sim .three.parts > div { border-color: var(--part); }
 .p-sim .parts .fig { color: var(--part); }
 .p-sim .parts span { color: var(--tx); }
 /* one dot for each character: 124 in a line, and 50 where it is narrow. loom.ts says how high that makes it */

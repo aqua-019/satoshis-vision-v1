@@ -3,32 +3,33 @@ import * as React from "react";
 import { useStage } from "@/stage";
 import { Frame, Label, useStill } from "../frame";
 import { Btn, Choice, Part, Source } from "../parts";
-import { FIRST, QUESTIONS, RING, STILL_S, card, change, choose, picture } from "./engine";
-import { clsag } from "./facts";
+import { FIRST, QUESTIONS, STILL_S, card, change, choose, picture, type Engine } from "./engine";
+import { clsag, ring } from "./facts";
 import { Figures } from "./figures";
 import { State, now, useProtocol } from "./now";
 
 import.meta.glob("./stills/index.ts", { eager: true });
 
 export default function Seraphis() {
-  const [e, put] = React.useState(FIRST);
+  // `clock`: it is as it is because time went by, and not because of a control
+  const [{ e, clock }, put] = React.useState({ e: FIRST, clock: false }), press = (to: (was: Engine) => Engine) => put((was) => ({ e: to(was.e), clock: false }));
   const set = useStage(), still = useStill(), facts = useProtocol("seraphis");
   const { head, text, score } = card(e, facts?.state), past = e.kind === "one" || e.changed;
   React.useEffect(() => set(picture(e)));
   React.useEffect(() => {
     if (!e.tries) return;
-    const t = window.setTimeout(() => put((was) => choose(was, "one")), STILL_S * 1000);
+    const t = window.setTimeout(() => put((was) => ({ e: choose(was.e, "one"), clock: true })), STILL_S * 1000);
     return () => window.clearTimeout(t);
   }, [e.tries]);
 
   return (
     <Frame
       id="seraphis" scene={() => import("./scene")} title={<>One engine, <em>three parts.</em></>} wide={9} card={352} past={past}
-      // that it runs again after a while is not read out, only what follows a control is
-      aloud={false}
+      // what follows a control is read out, and that it runs again after a while is not
+      aloud={!clock}
       over={
         <>
-          <Over at="chain" asks={QUESTIONS[0]}>{e.changed && !still ? "every one of them" : `one of ${RING}`}</Over>
+          <Over at="chain" asks={QUESTIONS[0]}>{e.changed && !still ? "every one of them" : `one of ${ring.size}`}</Over>
           <Over at="yours" asks={QUESTIONS[1]}>the key image</Over>
           <Over at="sum" asks={QUESTIONS[2]}>the amounts</Over>
         </>
@@ -43,8 +44,8 @@ export default function Seraphis() {
       score={score}
       dock={
         <>
-          <Choice label="Which engine" list={["Today: one piece", "Seraphis: three parts"]} at={+(e.kind === "three")} pick={(i) => put((was) => choose(was, i ? "three" : "one"))} />
-          <Btn pri onClick={() => put(change)}>Change the first part</Btn>
+          <Choice label="Which engine" list={["Today: one piece", "Seraphis: three parts"]} at={+(e.kind === "three")} pick={(i) => press((was) => choose(was, i ? "three" : "one"))} />
+          <Btn pri onClick={() => press(change)}>Change the first part</Btn>
         </>
       }
     >
@@ -57,7 +58,7 @@ export default function Seraphis() {
       >
         <div className="three">
           {[
-            `Today the ring says it: one of these ${RING}. A full-chain proof says it for every coin there is.`,
+            `Today the ring says it: one of these ${ring.size}. A full-chain proof says it for every coin there is.`,
             "Each coin leaves a mark when it is spent, the same one every time. A second mark is refused.",
             "As much goes in as comes out, and no amount is shown. That none lies below zero has a proof of its own, today as well.",
           ].map((says, i) => <div key={says}><b>{QUESTIONS[i]}</b><p>{says}</p></div>)}

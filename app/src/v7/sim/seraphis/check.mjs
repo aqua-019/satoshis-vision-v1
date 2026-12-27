@@ -94,13 +94,16 @@ export default async function check({ R, open, load, mock, until, ready }) {
   // the card: the page's own clock is stopped, and goes on as far as it is told to
   const page = await open({ reducedMotion: 'reduce', before: (p) => p.clock.install({ time: 0 }) });
   await ready(page);
+  // the facts of the mockup may have another state than the build's own copy, and when they come the card says so by itself
+  await until(page.waitForFunction((state) => document.querySelector('.wrap .chip.on').textContent === state, 'Off the path to the fork', { timeout: 8000 }));
   await page.clock.pauseAt(3_600_000);
-  const press = (name) => page.evaluate((name) => [...document.querySelectorAll('.dock button')].find((b) => b.textContent === name).click(), name), heard = () => page.evaluate(() => window.__heard.length);
+  const press = (name) => page.evaluate((name) => [...document.querySelectorAll('.dock button')].find((b) => b.textContent === name).click(), name), heard = () => page.evaluate(() => window.__heard.length), listened = () => page.evaluate(() => document.querySelector('.dcard').getAttribute('aria-live') === 'polite');
   const head = async (says) => await until(page.waitForFunction((says) => document.querySelector('.dcard b').textContent === says, says, { timeout: 2000 }));
-  const run = [];
+  const run = [await listened()];
   await press('Today: one piece');
   run.push(await head('One piece.'));
   await page.clock.runFor(2000);
+  run.push(await listened());
   const before = await heard();
   await press('Change the first part');
   run.push(await head('It stands still.'), await heard() === before + 1);
@@ -111,7 +114,7 @@ export default async function check({ R, open, load, mock, until, ready }) {
   run.push(await head('It stands still.'), await heard() === before + 2);
   await page.clock.runFor(20);
   run.push(await head('One piece.'), await heard() === before + 2);
-  R.ok(E.STILL_S === 4 && run.every(Boolean), 'the one piece stands still for four seconds after the last press. Each press is read out once, and that it runs again is not', run.join(', '));
+  R.ok(E.STILL_S === 4 && run.every(Boolean), 'the one piece stands still for four seconds after the last press. Each press is read out once, by a card that is listened to before it, and that it runs again is not', run.join(', '));
   await page.context().close();
 
   // on the page: the card, and the questions over the wheels with what answers each, but none over the one piece

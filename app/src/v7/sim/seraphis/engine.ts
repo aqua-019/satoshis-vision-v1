@@ -2,13 +2,11 @@
  * The rule of The new engine, without React: which proof answers which question, and what stands still when
  * the one behind the first question is to be changed. The words of the card follow from it.
  */
-import { clsag } from "./facts";
+import { clsag, ring } from "./facts";
 import { within } from "./words";
 
 /** What every payment has to answer. */
 export const QUESTIONS = ["Is the coin on the chain?", "Is it yours, and unspent?", "Does it add up?"] as const;
-/** So many coins a ring shows, and one of them is the real one. */
-export const RING = 16;
 /** So many seconds the one piece stands still when somebody wants to change a part of it. */
 export const STILL_S = 4;
 
@@ -42,8 +40,8 @@ export function card(e: Engine, state?: string): { head: string; text: string; s
   }
   const now = state ? ` · ${within(state)}` : "";
   return e.changed
-    ? { head: "One part changed, two still run.", text: `The ring of ${RING} is gone, and a proof about the whole chain stands in its place. The other two never noticed.`, score: `every coin on the chain${now}` }
-    : { head: "Three parts on one shaft.", text: "Seraphis answers each question with a proof of its own. A better one can take the place of the old one.", score: `1 of ${RING}${now}` };
+    ? { head: "One part changed, two still run.", text: `The ring of ${ring.size} is gone, and a proof about the whole chain stands in its place. The other two never noticed.`, score: `every coin on the chain${now}` }
+    : { head: "Three parts on one shaft.", text: "Seraphis answers each question with a proof of its own. A better one can take the place of the old one.", score: `1 of ${ring.size}${now}` };
 }
 
 /** What the scene is told: 1 for three parts, for another first one, and for standing still. */

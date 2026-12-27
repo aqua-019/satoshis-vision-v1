@@ -20,7 +20,9 @@ const colour = (i: number) => COLOURS[i % COLOURS.length];
 
 export default function Jamtis() {
   const { facts, keys, at, pick } = useKeys("jamtis", 0), parts = facts?.parts ?? [], lengths = parts.map((p) => p.length), of = characters(lengths), n = of.length, id = mark(lengths);
-  const [rows, weave] = React.useState(0), names = React.useRef<HTMLDivElement>(null);
+  const [rows, weave] = React.useState(0), [news, tell] = React.useState(false), names = React.useRef<HTMLDivElement>(null);
+  /** The card speaks of a new row until a key is picked. */
+  const to = (i: number) => { tell(false); pick(i); };
   const many = keys.length ? big(count(keys.length, "key")) : "More than one key";
   const set = useStage(), still = useStill(), says = keys.length ? card(keys, at, facts?.state) : null, lv = keys.length ? sees(at, keys.length, 4) : 0, past = lv > 0 || rows > 0;
   React.useEffect(() => set({ lv, weave: rows }));
@@ -39,18 +41,18 @@ export default function Jamtis() {
       say={
         <>
           <b>{says?.head ?? "Each row is an address."}</b>
-          <p>{says?.text ?? "A wallet makes as many as it likes, and only its keys show that they belong together."}{rows ? <span className="sr-only"> New row number {rows} is being woven.</span> : null}</p>
+          <p>{says?.text ?? "A wallet makes as many as it likes, and only its keys show that they belong together."}{news ? <span className={still ? undefined : "sr-only"}> New row number {rows} is being woven.</span> : null}</p>
           {(still && past) || other ? <p>The picture stands still. It shows the cloth before any new row, to someone who sees no payment in it.{other ? " Its parts had other lengths." : ""}</p> : null}
         </>
       }
       score={says ? <>{says.score[0]}<b>{says.score[1]}</b>{says.score[2]}</> : null}
-      dock={<><Which keys={keys} at={at} pick={pick} /><Btn pri onClick={() => weave((k) => k + 1)}>Weave another</Btn></>}
+      dock={<><Which keys={keys} at={at} pick={to} /><Btn pri onClick={() => { weave((k) => k + 1); tell(true); }}>Weave another</Btn></>}
     >
       <Part
         title={<>{many}, <em>one wallet</em></>} side={<State of={facts} />}
         text={<>Whoever looks after a shop, a tax return or a wallet on a phone needs to see something, and not everything.{keys.length === 1 ? "" : " In Jamtis there is a key for each."}</>}
       >
-        <KeyTable keys={keys} at={at} pick={pick} table={TABLE} />
+        <KeyTable keys={keys} at={at} pick={to} table={TABLE} />
       </Part>
       <Part
         title={n ? <>{nf(n)} <em>{n === 1 ? "character" : "characters"}</em></> : <>What an address <em>is made of</em></>}

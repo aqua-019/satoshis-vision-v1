@@ -15,6 +15,12 @@ const tableIn = (page) => {
   if (page) App.go(page);
   return [...(page ? App.cur.root : document).querySelector('.tb5').rows].map((r) => [...r.cells].map((c) => [c.querySelector('i')?.className, c.textContent].filter(Boolean).join(' ')));
 };
+/** The parts of an address as they stand below, on our page or in the mockup: the colour of the line over each, that of its number, and its words. With `due`: are they these? */
+const partsIn = ([page, due]) => {
+  if (page) App.go(page);
+  const all = JSON.stringify([...(page ? App.cur.root.querySelector('#ja-l') : document.querySelector('.parts'))?.children ?? []].map((e) => [getComputedStyle(e).borderTopColor, getComputedStyle(e.querySelector('.fig')).color, e.textContent]));
+  return due ? all === due : all;
+};
 /** The cells in which two such tables are not the same. */
 export const apart = (ours, theirs) => (ours.length !== theirs.length || ours[0].join() !== theirs[0].join() ? [`${JSON.stringify(ours)}, and there ${JSON.stringify(theirs)}`]
   : theirs.flatMap((r, i) => r.flatMap((says, j) => (ours[i][j] === says ? [] : [`${r[0]} · ${theirs[0][j]}: ${ours[i][j]}, and there ${says}`]))));
@@ -33,8 +39,8 @@ export async function sameCards({ load }, tiers, state, cards) {
   const K = await load('../jamtis/keys.ts');
   return tiers.flatMap((_, i) => { const { head, text, score } = K.card(tiers, i, state), ours = [head, text, score.join('')].join(' | '); return ours === cards[i] ? [] : [`${ours} — and there ${cards[i]}`]; });
 }
-/** A key can be picked where the table is, too: with the keyboard on its name, and with a finger anywhere in its row. Each time the card says it once. And the tables that stood there, at both widths. */
-export async function picksInTable({ open, ready, until }, { tiers, state }, cards, from) {
+/** A key can be picked where the table is, too: with the keyboard on its name, and with a finger anywhere in its row. Each time the card says it once, and nothing of what `first` did before. And the tables that stood there, at both widths. */
+export async function picksInTable({ open, ready, until }, { tiers, state }, cards, from, first) {
   const bad = [], tables = [];
   for (const touch of [false, true]) {
     const page = await open({ reducedMotion: 'reduce', before: listen, ...(touch ? { width: 390, height: 844, hasTouch: true, isMobile: true } : {}) });
@@ -42,6 +48,7 @@ export async function picksInTable({ open, ready, until }, { tiers, state }, car
     // the facts of the mockup may have another state than the build's own copy, and when they come the card says so by itself
     await until(page.waitForFunction((state) => document.querySelector('.wrap .chip.on').textContent === state, state, { timeout: 8000 }));
     tables.push(await page.evaluate(tableIn));
+    if (first) { await page.getByRole('button', { name: first }).click(); await until(page.waitForFunction(() => window.__heard.length, null, { timeout: 3000 })); }
     for (const k of [from + 2, from + 1]) {
       const heard = await page.evaluate(() => window.__heard.length), row = page.locator('.tb5 tbody tr').nth(k);
       if (touch) await row.locator('td').last().tap(); else { await row.getByRole('button').focus(); await page.keyboard.press(k % 2 ? 'Enter' : 'Space'); }
@@ -83,15 +90,17 @@ export default async function check(gate) {
       `parts of ${parts.join(', ')} characters: their widths in the cloth stand in the same ratio, the name of each hangs over its middle, and each has as many dots below`, `the widths are off by ${off.map((o) => o.toFixed(3)).join(', ')} · the names by ${hang.map((o) => o.toFixed(1)).join(', ')}`);
   }
 
-  const { bad, tables } = await picksInTable(gate, their, scene.cards, 1), odd = tables.map((t) => apart(t, same.table));
+  const { bad, tables } = await picksInTable(gate, their, scene.cards, 1, 'Weave another'), odd = tables.map((t) => apart(t, same.table));
   R.ok(odd.every((o) => o.join() === 'Find received · Make addresses: n no, and there y yes'), 'on the page, at 1,440 and 390 px, the table has the dots and the words of the mockup, but for that one cell', odd.map((o) => o.join(' · ')).join('\n     '));
-  R.ok(!bad.length, 'a key can be picked in the table as well, by its name with the keyboard and by touch anywhere in its row. The card says what the mockup says for it, and that is read out once', bad.join('\n     '));
+  R.ok(!bad.length, 'a key can be picked in the table as well, by its name with the keyboard and by touch anywhere in its row. The card says what the mockup says for it and no more of the row that was woven before, and that is read out once', bad.join('\n     '));
 
   // the picture hears of both controls, in its own time: one that rests between two rows does not while more were asked for
   const live = await open({ pace: 60, before: listen });
   await live.waitForSelector('.stage canvas.on', { timeout: 60_000 });
   const hang = (p, names, timeout) => until(p.waitForFunction((names) => window.__names() === names && +getComputedStyle(document.querySelector('.stage .names')).opacity === 1, names.join(' | '), { timeout }));
   const over = await hang(live, their.parts.map((p) => p.name + p.length), 20_000);
+  const below = await mock.evaluate(partsIn, ['jamtissim']), alike = await until(live.waitForFunction(partsIn, [null, below], { timeout: 8000 }));
+  R.ok(alike && below.length > 200, 'the parts below have the lengths, the words and the colours of the mockup, and each has its colour in the line over it, too', `${await live.evaluate(partsIn, [])} — and there ${below}`);
   const from = await live.evaluate(([key, more]) => { const b = [...document.querySelectorAll('.dock button')], press = (t) => b.find((e) => e.textContent === t).click(); press(key); for (let i = 0; i < 4; i++) press(more); return window.__told.length; }, [names[3], 'Weave another']);
   const wove = await until(live.waitForFunction((n) => { const t = window.__told, a = t[n + 2]; return a && t.at(-1)[2] > a[2] + 2.2 && t.at(-1)[1] > 2.9; }, from, { timeout: 60_000 }));
   const rows = (await live.evaluate((n) => window.__told.slice(n + 2).map((a) => a[2]), from)), rests = rows.filter((v, i) => i && v < rows[0] + 2.2 && v === rows[i - 1]).length;
