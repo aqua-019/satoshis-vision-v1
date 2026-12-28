@@ -38,6 +38,35 @@ page is L2's own work and may be taken over; `verify-landing` opens it and holds
 | `home-timeline/desktop.jpg` | 450,545 | `56e036df1438abd7b9c70014a51087033a89d478ea72af88a2d3e2c3ccbb5398` | How it looks at 1,440 px |
 | `home-timeline/phone.jpg` | 269,645 | `3e6a94f08dc738ef80325cab75a3007ce633c25c495af5ce6f3c1db9334fc34e` | How it looks at 390 px |
 
+## The card of the code on Home, in `home-code/`
+
+Added by XMRIRISH-20261228-86. Aqua approved it on 28 Dec 2026, as version B, in the place of the column "Codebase" on Home,
+beside "Community". It is L2's own work and may be taken over; the site's card is `app/src/landing/Code.tsx`. The releases and
+merges in it are a snapshot of the site's own feed of 28 Dec 2026. The site shows what `/api/feeds?src=codebase` says.
+
+| File | Bytes | SHA-256 | Authoritative for |
+|---|---|---|---|
+| `home-code/home-code.html` | 22,486 | `a966b7e9533f29d40a31287f0eddd017e925cfabe58c515e51e118d00c03cb76` | The card: form, places, colours and words |
+| `home-code/desktop.jpg` | 122,534 | `f46ff949793be343f172027731d5c8f980a7e95a062c44f776744f027e27e680` | How it looks at 1,440 px |
+| `home-code/phone.jpg` | 171,385 | `36497eb4f535b5d7a19c160e5715b0e4c6f27d293e2aad43d4185546d0ea416b` | How it looks at 390 px |
+
+## The storm behind the mempool's ribbon, in `fee-storm/`
+
+Added by XMRIRISH-20261228-86. Aqua approved it on 28 Dec 2026, in the place of the fine streaks behind the ribbon. It is L2's
+own work and may be taken over; on the site it is `storm.ts` and `Storm.tsx` in `app/src/moneromempool/`. The numbers in the
+mockup's tiles are made up, and its two sliders and two buttons are there to try it out. `node build.mjs`, run in that folder,
+puts `storm.js` and `ribbon.css` into `page.html` and writes `fee-storm.html`.
+
+| File | Bytes | SHA-256 | Authoritative for |
+|---|---|---|---|
+| `fee-storm/storm.js` | 21,695 | `001bb5830c2c9b57e85a6643f66485e695ca1c724d27b4ee070cab2db79e0c48` | The storm: what the pool and the fee make of it, light and wind |
+| `fee-storm/ribbon.css` | 645 | `bc470bbc23497f9bc986aa5af09ba2b3bd8ef0e7544133855c9b6a52550f9f2f` | What changes in the ribbon's own colours |
+| `fee-storm/page.html` | 7,536 | `839201ddda583ae83bda0a033bf3b120339a365c97c5fc70da89af52c2bcbe87` | Nothing: the page around it |
+| `fee-storm/build.mjs` | 309 | `4abb7c6a9328a1887bffbb62121d42b15958d3e3082b738c4b5574e58d3520e4` | Nothing: it puts the page together |
+| `fee-storm/fee-storm.html` | 29,855 | `4268b95cc98fa2651e7b5863764c6cd4ddb80a60538dca182fd016133c76a85f` | The whole page, to open in a browser |
+| `fee-storm/desktop.jpg` | 265,146 | `42bc4909b9930aca903b3e6b16409b9da731cc511c4f2d87ee1bc957d19347db` | How it looks at 1,440 px, from a calm pool to a full one, and with a new block |
+| `fee-storm/phone.jpg` | 39,298 | `27d33357094d4140678e1443c9a0c3fd3fe9ec54f9ee7262b33a1115dcd3eb8d` | How it looks at 390 px |
+
 ## The five files
 
 Each file is the artifact's page source, saved unchanged from the version named in the table.

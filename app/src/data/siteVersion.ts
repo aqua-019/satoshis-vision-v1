@@ -85,7 +85,7 @@ export const SITE_ERA = "v7";
 
 /** The repo-owned release number (`r<k>`). The last release line of
  *  `handoffs/LOG.md` carries the same number. */
-export const SITE_REL = 1;
+export const SITE_REL = 2;
 
 /** The rendered version label (`Footer.tsx`, linking to
  *  `/about/sources#release-notes`).

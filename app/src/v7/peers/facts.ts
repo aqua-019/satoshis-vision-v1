@@ -65,8 +65,8 @@ export const PROJECTS: Record<PeerId, Project> = {
   },
   kathie: {
     name: "Kathie", kind: "Artist", head: "Stickers, on XMR Bazaar.",
-    text: "She sells stickers as kafi, under a bio of three words: “i sell art”.",
-    links: [["xmrbazaar.com", "https://xmrbazaar.com/user/kafi", "2026-08-23"], ["xmrchat.com, for tips", "https://xmrchat.com/kath"], ["@kathiful on X", "https://x.com/kathiful"]],
+    text: "She makes stickers, and sells them as kafi. The shop is on a break right now.",
+    links: [["xmrbazaar.com", "https://xmrbazaar.com/user/kafi", "2026-12-28"], ["xmrchat.com, for tips", "https://xmrchat.com/kath"], ["@kathiful on X", "https://x.com/kathiful"]],
     picture: { src: kathie, w: 1133, h: 879, alt: "Kathie’s own promotional artwork: three cartoon animals on a pink striped ground under the hand-lettered word KATHIE. Two cats and a rabbit, the middle cat holding a Monero logo and the outer two each holding a heart.", is: "Her own artwork" },
   },
   cakewallet: {

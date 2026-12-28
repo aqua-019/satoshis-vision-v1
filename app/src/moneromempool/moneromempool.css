@@ -200,7 +200,7 @@
 .mm .mm-stale {
   color: var(--ac);
 }
-/* The fee weather (Weather.tsx), behind everything in its cell. What is read over it has 4.5:1 or more also where two
+/* The fee weather (Weather.tsx) and the storm (Storm.tsx), behind everything in their cells. What is read over it has 4.5:1 or more also where two
    streaks cross: neither --i35 nor --d has that there, --i42 and --ac do. */
 .mm .mm-vit,
 .mm .mm-tiers,
@@ -221,6 +221,36 @@
 .mm .mm-vit .mm-sky {
   width: 1408px;
   max-width: none;
+}
+
+/* the storm (Storm.tsx). Behind a word it is dark enough for 4.5:1, and the ribbon's words are light for that */
+.mm .mm-storm canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.mm .mm-vit {
+  background: #0d0a09;
+  box-shadow: inset 0 1px 0 #3a2f24, inset 0 -1px 0 #3a2f24;
+}
+.mm .mm-vit .mm-vt {
+  box-shadow: inset -1px 0 0 rgba(255, 190, 130, 0.16), inset 0 -1px 0 rgba(255, 190, 130, 0.16);
+  text-shadow: 0 0 2px #0b0a09, 0 0 4px #0b0a09, 0 0 8px #0b0a09, 0 0 14px #0b0a09;
+}
+.mm .mm-vit .mm-l,
+.mm .mm-vit .mm-l > *,
+.mm .mm-vit .mm-s,
+.mm .mm-vit .mm-v small {
+  color: #d8cfc3;
+}
+.mm .mm-vit .mm-v {
+  color: #ff8a2a;
+  font-weight: 600;
+}
+.mm .mm-vit .mm-v--voice,
+.mm .mm-vit .mm-v--na {
+  color: #f3ece4;
+  font-weight: 400;
 }
 
 /* ── the chrome row ────────────────────────────────────────────────────── */
@@ -2330,6 +2360,11 @@
 .mm .mm-ib h2 .mm-voice {
   color: var(--i60);
   font-size: inherit;
+  line-height: 0; /* the other face would make the line 2 px higher, once a transaction is tracked */
+}
+/* as wide with "stop" as with "track", so that neither moves the two buttons beside it */
+.mm [data-mm-i-track] {
+  min-width: 54px;
 }
 .mm .mm-ib h3 {
   margin: 16px 0 6px;

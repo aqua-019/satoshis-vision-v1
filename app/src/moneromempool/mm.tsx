@@ -28,7 +28,8 @@
  *
  * ── MOTION ──────────────────────────────────────────────────────────────
  * One CSS animation exists: the settle stroke, run when the newest height moves.
- * (The projected block moves on its canvas, by the rules at the top of Field.tsx.)
+ * (The projected block moves on its canvas, by the rules at the top of Field.tsx, and the
+ * storm behind the vitals on its own, by those of Storm.tsx.)
  * It is a FLIP over each ribbon item's `data-key` — a mined block keeps its
  * height as its key, the projected slab's key is the height it projects, so
  * when that block arrives the projected slab's key becomes a mined slab's and
@@ -62,7 +63,8 @@ import type { Facts } from "./Sheet";
 import { Strata } from "./Strata";
 import { Table } from "./Table";
 import { Tiers } from "./Tiers";
-import { Sky, fullness } from "./Weather";
+import { Storm, type StormProps } from "./Storm";
+import { fullness } from "./Weather";
 import { MARK_WORDS, whoMined, whoWords, type Who } from "./who";
 import {
   DASH,
@@ -74,6 +76,7 @@ import {
   freshFeed,
   ageNote,
   partOf,
+  pendingMedianRate,
   pendingWeight,
   poolNote,
   queueNote,
@@ -117,10 +120,10 @@ function useNow(): number {
 /** One element for good: the projected cell is memoised on its props. */
 const MODEL_CHIP = <Chip src="model" />;
 
-function Strip({ cells }: { cells: StripCell[] }) {
+function Strip({ cells, ...air }: Omit<StormProps, "cells"> & { cells: StripCell[] }) {
   return (
     <div className="mm-vit" role="list" aria-label="Vitals">
-      <Sky seed={1} />
+      <Storm cells={cells} {...air} />
       {cells.map((c) => (
         <div className="mm-vt" role="listitem" key={c.key} data-mm-fig={c.key} data-src={c.src}>
           <div className="mm-l">
@@ -660,6 +663,7 @@ export default function MoneroMempool({ unlock }: { unlock: number }) {
 
   const pool = React.useMemo(() => answer && { txs: answer.total, weight: pendingWeight(answer), part: partOf(answer) }, [answer]);
   const sums = poolNote(qs);
+  const ids = React.useMemo(() => answer && answer.rows.map((r) => r.txid), [answer]);
   /** A gauge without a needle says why, and one with a needle how old its list is. */
   const gauge = sums || (sn.phase !== "loading" && !(data.blockWeightMedian > 0) ? "the median is not known" : "");
 
@@ -704,7 +708,7 @@ export default function MoneroMempool({ unlock }: { unlock: number }) {
     </h1>
     <div className="mm" data-mm-root="" data-queue={page.queue.kind}>
     <div className="mm-main" ref={main}>
-      <Strip cells={page.strip} />
+      <Strip cells={page.strip} full={fullness(qs, facts.median)} rate={answer && pendingMedianRate(answer)} ids={ids} newest={newest} />
 
       <div className="mm-chr">
         <span className="mm-chip">

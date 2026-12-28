@@ -22,6 +22,7 @@
      §17 the missing times — the record is read again, three times at most and never twice within a minute
      §18 `fast` — its colour in every place that has a tier's
      §19 what a frame of the weather takes, with the machine to itself
+     §20 the storm behind the ribbon — how much, how fast, what makes it stand, and the words over it
      §15 hygiene over every load
 
    The world and the page helpers are shared (`verify-mm-page.mjs`). A shape is judged by where the
@@ -1721,6 +1722,171 @@ section('§19 · what a frame of the weather takes', alone(async ({ ok }) => {
   })); while ((runs.at(-1).mid > 1 || runs.at(-1).long.length) && runs.length < 3);
   const { mid, most, cells, long } = runs.at(-1);
   ok(cells === 3 && mid <= 1 && long.length === 0, `1,760 px, two pixels for one and a full block: a frame of all three takes ${mid.toFixed(2)} ms in the middle of 60 (most ${most.toFixed(2)}), and no task of the page over 50 ms`, say(runs));
+  await ctx.close();
+}));
+
+/* ══ §20 · the storm behind the ribbon ════════════════════════════════════ */
+/** Notes each picture of the storm, when it is on the screen: how many streaks it has, how far they went on the whole, px, and how many lights: comets, and those of an arc.
+ *  One that is only laid down once more, because words stand elsewhere, is no new picture and is counted by itself.
+ *  `__blown`: how long the storm has blown by its own clock, ms. A picture takes it on by 50 ms at the most, so on a slow machine it goes slower than the one on the wall. */
+const gale = () => {
+  const P = WebGL2RenderingContext.prototype, { drawArrays, bufferData } = P, all = (window.__gale = []);
+  let last, now = { n: 0, far: 0, lights: 0 }, made = false;
+  window.__relaid = 0; window.__blown = 0;
+  P.bufferData = function (to, list, ...a) { last = list; return bufferData.call(this, to, list, ...a); };
+  P.drawArrays = function (mode, from, n) {
+    window.__gl = this;
+    if (mode === this.LINES) { let far = 0; for (let i = 0; i < n * 6; i += 12) far += last[i + 6] - last[i]; Object.assign(now, { n: n / 2, far: far / (n / 2) }); }
+    if (mode === this.POINTS) now.lights = n;
+    const r = window.__undrawn ? undefined : drawArrays.apply(this, arguments);
+    if (mode === this.TRIANGLES && this.getParameter(this.FRAMEBUFFER_BINDING) !== null) made = true;
+    else if (mode === this.TRIANGLES) { if (made) { const t = Number(document.timeline.currentTime); window.__blown += Math.min(50, t - (all.at(-1)?.t ?? t)); all.push({ ...now, t }); } else window.__relaid++; now = { n: 0, far: 0, lights: 0 }; made = false; }
+    return r;
+  };
+};
+const halfway = (xs) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
+const STORM = '[data-mm-storm="on"]', pictures = (page) => page.evaluate(() => window.__gale.length);
+/** `gov=off`: on a slow machine the page would take away up to half of the streaks, and here they are counted. */
+const storm = async (w, o = {}) => { const p = await open(w, { init: gale, qs: '?tier=high&gov=off', gl: true, ...o }); p.page.setDefaultTimeout(15_000); return p; };
+/** A pool of `n` hundredths of a block, all at one rate. */
+const poolOf = (n, rate, from = 1) => rowsOf(n, 1, from, 3_000, rate, 'fast').map((r) => ({ ...r, rate }));
+/** The last `n` pictures from now on. */
+const next = async (page, n) => { const from = await pictures(page); await page.waitForFunction(([from, n]) => window.__gale.length >= from + n, [from, n]); return page.evaluate(([from, n]) => window.__gale.slice(from, from + n), [from, n]); };
+/** How many streaks a ribbon of `w` by `h` px is due while `n` % of a block are pending, reckoned here. */
+const gust = (n, w, h) => { const full = Math.min(1, Math.max(0, (n - 3) / 597)) ** (1 / 2.2), k = Math.min(1, Math.max(0, (full - 0.04) / 0.91)), s = k * k * (3 - 2 * k); return Math.min(9_000, (67 * w * h) / 1_000) * (0.04 + 0.96 * s ** 1.15); };
+/** How many streaks it is due, and how many it has once the wind has come up or gone down, which takes some seconds. The three lines of each comet are none:
+ *  a list with many new payments sends 60 of them, and when the wind has gone down since they need a quarter of a minute and more to come by. */
+const due20 = async (page, n) => {
+  const [w, h] = await page.$eval('.mm-vit', (e) => [e.scrollWidth, e.clientHeight]), want = gust(n, w, h);
+  await page.waitForFunction((want) => { const l = window.__gale.slice(-5); return l.length === 5 && l.every((p) => p.n - 3 * p.lights > want * 0.86 && p.n - 3 * p.lights < want * 1.02 + 9); }, want, { timeout: 45_000 }).catch(() => {});
+  return [Math.round(want), halfway((await next(page, 5)).map((p) => p.n - 3 * p.lights))];
+};
+/** The words of the ribbon and what is behind them in `shots` pictures: how bright it gets beside them, the lowest contrast, and the words with less than 4.5:1. Their dark halo is taken away, which makes it better than this. */
+const behind = async (page, dpr, shots) => {
+  const ill = [], words = await page.evaluate(() => {
+    const out = [], o = document.querySelector('.mm-vit').getBoundingClientRect(), walk = document.createTreeWalker(document.querySelector('.mm-vit'), NodeFilter.SHOW_TEXT);
+    while (walk.nextNode()) { const e = walk.currentNode.parentElement, r = document.createRange(); r.selectNodeContents(walk.currentNode); if (!e.closest('.sr-only')) for (const q of r.getClientRects()) if (q.width > 2 && q.right < innerWidth) out.push([walk.currentNode.textContent.trim(), getComputedStyle(e).color, q.left - o.left, q.top - o.top, q.width, q.height]); }
+    return out;
+  });
+  const veil = await page.addStyleTag({ content: '.mm .mm-vit * { color: transparent !important; text-shadow: none !important } .mm .mm-vit .mm-pv i { visibility: hidden }' });
+  let least = 99, bright = 0;
+  for (let i = 0; i < shots; i++) {
+    const shot = (await page.locator('.mm-vit').screenshot()).toString('base64');
+    const got = await page.evaluate(async ([shot, words, dpr]) => {
+      const img = new Image(); img.src = `data:image/png;base64,${shot}`; await img.decode();
+      const c = Object.assign(document.createElement('canvas'), { width: img.width, height: img.height }), x = c.getContext('2d'); x.drawImage(img, 0, 0);
+      const lin = (v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4), lum = ([r, g, b]) => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+      const all = x.getImageData(0, 0, c.width, c.height).data; let most = 0; for (let i = 0; i < all.length; i += 4) most = Math.max(most, all[i]);
+      return [most, words.map(([text, colour, l, t, w, h]) => {
+        const d = x.getImageData(Math.floor(l * dpr), Math.floor(t * dpr), Math.ceil(w * dpr), Math.ceil(h * dpr)).data, own = lum(colour.match(/[\d.]+/g).map(Number)); let worst = 99;
+        for (let i = 0; i < d.length; i += 4) worst = Math.min(worst, (own + 0.05) / (lum([d[i], d[i + 1], d[i + 2]]) + 0.05));
+        return [text, worst];
+      })];
+    }, [shot, words, dpr]);
+    bright = Math.max(bright, got[0]);
+    for (const [text, worst] of got[1]) { least = Math.min(least, worst); if (worst < 4.5) ill.push(`${text}: ${worst.toFixed(2)}`); }
+    if (i < shots - 1) await page.waitForTimeout(500);
+  }
+  await veil.evaluate((e) => e.remove());
+  return { words, ill, least, bright };
+};
+section('§20 · the storm behind the ribbon, where the browser has WebGL', ...[1440, 1024, 390].map((width) => moving(async ({ ok, same }) => {
+  const w = world({ rows: poolOf(43, 80_000) }), { ctx, page } = await storm(w, { width });
+  await ready(page); await page.waitForSelector(STORM);
+  const got = [await due20(page, 43)];
+  // the words stand still from here on, so that what is behind them can be looked at
+  const stands = await page.evaluate(() => { const e = document.querySelector('.mm-vit'), c = e.querySelector(':scope > .mm-storm > canvas'), [r, q] = [c, e].map((x) => x.getBoundingClientRect()); return [[r.left - q.left, r.top - q.top, c.clientWidth - e.scrollWidth, c.clientHeight - e.clientHeight].map(Math.round).join(), getComputedStyle(c.parentElement).pointerEvents, c.parentElement.getAttribute('aria-hidden'), document.querySelectorAll('.mm-vit [data-mm-sky]').length, document.querySelectorAll('[data-mm-sky]').length]; });
+  same(stands, ['0,0,0,0', 'none', 'true', 0, 2], `${width} px: it is as large as the ribbon with all of its tiles, takes no pointer and is told to no screen reader, and the ribbon has no other streaks; the tiers and the next block keep theirs`);
+  const lies = await page.evaluate(() => {
+    document.head.append(Object.assign(document.createElement('style'), { textContent: '.mm .mm-storm { pointer-events: auto !important }' }));
+    const e = document.querySelector('.mm-vit'), r = e.getBoundingClientRect(), c = e.querySelector('canvas'), out = [0, 0];
+    for (let x = 6; x < Math.min(r.width, innerWidth - r.left); x += 12) for (let y = 6; y < r.height - 2; y += 12) { const l = document.elementsFromPoint(r.left + x, r.top + y), i = l.indexOf(c); out[i >= 0 && l[i + 1]?.matches('.mm-storm') && l[i + 2] === e && l.slice(0, i).every((o) => e.contains(o)) ? 0 : 1]++; }
+    return out;
+  });
+  w.rows = poolOf(600, 80_000); got.push(await due20(page, 600));
+  w.rows = poolOf(4, 80_000); got.push(await due20(page, 4));
+  ok(lies[0] > 60 && lies[1] === 0 && got.every(([want, n]) => n > want * 0.86 && n < want * 1.02 + 9), `${width} px: it lies on the ribbon's ground and under everything else in it, and has as many streaks as 43, 600 and 4 % of a block are due (${got.map(([want, n]) => `${n} of ${want}`).join(', ')})`, `${say(lies)} ${say(got)}`);
+  await ctx.close();
+})), moving(async ({ ok, same }) => {
+  const w = world({ rows: poolOf(43, 20_000) }), { ctx, page } = await storm(w);
+  await ready(page); await page.waitForSelector(STORM);
+  /** How far a streak goes in a second. One picture takes it on by 0.05 s at the most. */
+  const pace = async () => { const l = await next(page, 41); return halfway(l.slice(1).map((p, i) => (p.far * 1000) / Math.min(50, p.t - l[i].t))); };
+  await due20(page, 43); await page.waitForTimeout(1_500); const slow = await pace(), before = await page.evaluate(() => Math.max(...window.__gale.map((p) => p.lights)));
+  w.rows = poolOf(43, 900_000); await page.waitForTimeout(4_000); const fast = await pace();
+  ok(fast > 4 * slow && slow > 5, `a median fee of 900,000 blows more than four times as fast as one of 20,000 (${Math.round(fast)} and ${Math.round(slow)} px a second)`);
+  // three payments more: three comets at the most at once, and one at the least
+  w.rows = [...w.rows, ...poolOf(3, 900_000, 501)];
+  await page.waitForFunction((until) => window.__blown > until || (window.__gale.some((p) => p.lights) && !window.__gale.at(-1).lights), (await page.evaluate(() => window.__blown)) + 15_000, { timeout: 150_000 }).catch(() => {});
+  const came = await page.evaluate(() => window.__gale.map((p) => p.lights)), most = Math.max(...came);
+  ok(before === 0 && most >= 1 && most <= 3 && came.at(-1) === 0, `the first list brings no comet, and one with three new payments one to three at a time, which are gone after that (${before}, ${most}, ${came.at(-1)})`);
+  // a new block: the arc, and behind it the air clears
+  const n = halfway((await next(page, 5)).map((p) => p.n)), from = await pictures(page);
+  w.head = H + 1; await page.waitForFunction((from) => window.__gale.slice(from).some((p) => p.lights > 20), from); await page.waitForTimeout(1_600);
+  const least = Math.min(...(await next(page, 20)).map((p) => p.n));
+  ok(least < 0.75 * n, `a new block sends an arc through it, and clears the air: ${least} streaks after ${n}`);
+  // and every way to make it stand
+  const stands = async (ms = 700) => { await page.waitForTimeout(250); const a = await pictures(page); await page.waitForTimeout(ms); return (await pictures(page)) - a; }, run = [];
+  await press(page, STOP); run.push(['stopped', await stands()]); await press(page, STOP); await next(page, 5);
+  await setHidden(page, true); run.push(['in a hidden tab', await stands()]); await setHidden(page, false); await next(page, 5);
+  await page.evaluate(() => document.querySelector('.mm-pay').scrollIntoView()); run.push(['out of view', await stands()]); await page.evaluate(() => document.querySelector('.mm-vit').scrollIntoView()); await next(page, 5);
+  same(run, [['stopped', 0], ['in a hidden tab', 0], ['out of view', 0]], 'it stands while a reader has stopped it, in a hidden tab and out of view, and goes on after each');
+  // a list that is too old has no weather
+  w.queue = 'malformed'; await again(page); await at(page, 45); await page.waitForSelector('[data-mm-storm="still"]');
+  const empty = async () => { const l = await page.evaluate(() => window.__gale.at(-1)); return [l.n, l.lights]; };
+  await page.waitForTimeout(400); same([await empty(), await stands(500)], [[0, 0], 0], 'a list that is over 30 s old has no storm');
+  const bare = await page.addStyleTag({ content: '.mm .mm-vit { box-shadow: none !important } .mm .mm-vit .mm-vt { visibility: hidden }' }), { bright } = await behind(page, 1, 1); await bare.evaluate((e) => e.remove());
+  ok(bright <= 16, `and no trail of the one before stays: without the words the ribbon is nowhere brighter than its ground, which is 13 of 255 and has a grain of 1 (${bright})`);
+  w.queue = undefined; await page.waitForSelector(STORM); await next(page, 5);
+  // the context goes back when the page is left, here for one that asks for nothing
+  await page.evaluate(() => { window.__was = window.__gl; }); await page.evaluate(() => { history.pushState(null, '', '/about/terms'); dispatchEvent(new PopStateEvent('popstate')); }); await page.waitForFunction(() => window.__was.isContextLost(), null, { timeout: 6_000 }).catch(() => {});
+  const back = await page.evaluate(() => window.__was.isContextLost()); await page.goBack(); await page.waitForSelector(STORM); await next(page, 5);
+  await page.evaluate(() => window.__gl.getExtension('WEBGL_lose_context').loseContext()); await page.waitForSelector('.mm-vit > [data-mm-sky="1"]').catch(() => {});
+  same([back, await page.$$eval('.mm-vit > .mm-sky', (es) => es.map((e) => e.dataset.mmSky ?? 'storm'))], [true, ['1']], 'the page gives its context back when it is left, and when the browser takes it away the streaks of the fee weather stand there');
+  await ctx.close();
+}), async ({ ok, same }) => {
+  const w = world({ rows: poolOf(43, 80_000) }), { ctx, page } = await storm(w, { reduce: true });
+  await ready(page); await page.waitForSelector('[data-mm-storm="still"]'); await page.waitForFunction(() => window.__gale.length >= 90);
+  const run = [], count = async (ms = 900) => { await page.waitForTimeout(ms); run.push((await pictures(page)) / 90); };
+  await count(); w.rows = poolOf(45, 80_000); await told(page, '.mm-wx span', pending(45)); await count(); w.rows = poolOf(300, 80_000); await told(page, '.mm-wx span', pending(300)); await count();
+  same(run, [1, 1, 2], 'under reduced motion one picture stands. It stays when the pool changes a little, and there is another one when it changes much');
+  await ctx.close();
+}, ...[[1440, 1], [390, 2]].map(([width, dpr]) => async ({ ok }) => {
+  // the wildest storm there is, and what is behind the words of the ribbon at its brightest
+  const w = world({ rows: poolOf(700, 1_000_000) }), { ctx, page } = await storm(w, { width, dpr });
+  await ready(page); await page.waitForSelector(STORM); await due20(page, 600);
+  const { words, ill, least, bright } = await behind(page, dpr, 6);
+  ok(words.length >= (width === 390 ? 7 : 28) && bright > 200 && ill.length === 0, `${width} px: in the wildest storm, which is as bright as ${bright} of 255 beside them, each of ${words.length} words has 4.5:1 or more, at each of its points and in six pictures (lowest ${least.toFixed(2)})`, ill.slice(0, 4).join(' | '));
+  await ctx.close();
+}), async ({ ok }) => {
+  // words that come while the picture stands: no block for a while, so the tip says how old it is, and the next block that it is late
+  const w = world({ rows: poolOf(700, 1_000_000) }), { ctx, page } = await storm(w, { reduce: true });
+  await ready(page); await page.waitForSelector('[data-mm-storm="still"]'); await page.waitForFunction(() => window.__gale.length >= 90); await page.waitForTimeout(400);
+  const first = await behind(page, 1, 1), made = await pictures(page), had = new Set(first.words.map(([text]) => text));
+  // half a minute at a time, so that the list is never too old
+  w.chain = 'down'; for (let s = 25; s <= 200; s += 25) { await at(page, s); await again(page); await page.waitForTimeout(200); }
+  await page.waitForFunction(() => /past the .* old/.test(document.querySelector('.mm-vit').textContent));
+  // they change a few times, as one feed after the other is too old
+  await page.waitForFunction(() => { const is = document.querySelector('.mm-vit').textContent, now = performance.now(); if (window.__is !== is) { window.__is = is; window.__since = now; } return now - window.__since > 1_500; });
+  const then = await behind(page, 1, 1), came = then.words.filter(([text]) => !had.has(text)).map(([text]) => text);
+  ok(came.length >= 2 && (await pictures(page)) === made && first.bright > 200 && then.bright > 200 && first.ill.length + then.ill.length === 0, `where the picture stands it gets dark behind words that come later too (${came.join(', ')}), and it stays the same picture (lowest ${first.least.toFixed(2)} and ${then.least.toFixed(2)} to 1)`, `${[...first.ill, ...then.ill].slice(0, 4).join(' | ')} · ${say([made, await pictures(page), first.bright, then.bright])}`);
+  await ctx.close();
+}, alone(async ({ ok }) => {
+  const { ctx, page } = await storm(world({ rows: poolOf(700, 1_000_000) }), { width: 1760, dpr: 2 });
+  await ready(page); await page.waitForSelector(STORM); await page.evaluate(() => { window.__undrawn = true; });
+  await due20(page, 600);
+  // from the first sum of a picture to its last call, by the browser's own clock. Drawing is left out: this machine has no graphics card, and with one it is not the page's work
+  const runs = [];
+  do runs.push(await page.evaluate(async () => {
+    const F = Float32Array.prototype, P = WebGL2RenderingContext.prototype, { fill } = F, { drawArrays } = P, took = [];
+    let from = 0;
+    F.fill = function (...a) { from ||= window.__now(); return fill.apply(this, a); };
+    P.drawArrays = function (mode, ...a) { drawArrays.call(this, mode, ...a); if (from && mode === this.TRIANGLES && this.getParameter(this.FRAMEBUFFER_BINDING) === null) { took.push(window.__now() - from); from = 0; } };
+    while (took.length < 60) await new Promise((r) => { window.__nextFrame(r); });
+    Object.assign(F, { fill }); Object.assign(P, { drawArrays });
+    return took.sort((a, b) => a - b)[30];
+  })); while (runs.at(-1) > 4 && runs.length < 3);
+  ok(runs.at(-1) <= 4, `1,760 px and the most streaks: the page's own work on a picture takes ${runs.at(-1).toFixed(2)} ms in the median of 60`, say(runs));
   await ctx.close();
 }));
 

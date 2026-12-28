@@ -62,7 +62,15 @@ const normPath = (p: string): string => (p.length > 1 && p.endsWith("/") ? p.sli
 
 const root = document.getElementById("root");
 
-if (!root) {
+/** No page of the site has a capital letter in its address, and an id is as good in small ones. The router would find the page
+ *  all the same, but not its folder (v7/folders.ts), and an old page came. So such an address is asked for once more. */
+const { pathname: asked, search: query, hash } = window.location;
+const small = asked.toLowerCase();
+
+if (small !== asked) {
+  // with the site's own name before it: a path that begins with two slashes would lead to another site
+  window.location.replace(window.location.origin + small + query + hash);
+} else if (!root) {
   // No container at all. Nothing to render into, so surface the static
   // fallback immediately rather than throwing into a blank page.
   console.error("[xmr.irish] Missing #root element in index.html");

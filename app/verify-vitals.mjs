@@ -399,7 +399,7 @@ const PROBE = () => {
   }, { durationThreshold: 16 });
 };
 
-/** For a page in a folder, which has a picture that moves. This browser has no graphics card: it draws each picture with the
+/** For a page in a folder, which has a picture that moves, and for the mempool, which has its storm. This browser has no graphics card: it draws each picture with the
  *  processor and the main thread waits for it, 60 to 130 ms, on every such page. With a card there is no wait. So the calls that
  *  draw do nothing here. The scene is fetched, built, handed over and worked out for each frame as ever, and the row judges that. */
 const UNDRAWN = () => { const G = window.WebGL2RenderingContext?.prototype; if (G) G.drawArrays = G.drawElements = () => {}; };
@@ -441,7 +441,7 @@ async function measure(route) {
     deviceScaleFactor: PHONE.deviceScaleFactor,
   });
   await ctx.addInitScript(PROBE);
-  if (folderAt(route)) await ctx.addInitScript(UNDRAWN);
+  if (folderAt(route) || route === RT.LIVE_MEMPOOL) await ctx.addInitScript(UNDRAWN);
   await mock(ctx);
   const page = await ctx.newPage();
   await throttle(ctx, page);

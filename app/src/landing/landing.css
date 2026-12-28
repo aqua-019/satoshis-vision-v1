@@ -1394,7 +1394,6 @@ html:is(.cb-pending, .cb-boot) .hm .h-hot,
 .hm .h-cols {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
-  align-items: start;
   gap: 16px;
 }
 .hm .h-col {
@@ -1441,18 +1440,147 @@ html:is(.cb-pending, .cb-boot) .hm .h-hot,
   color: var(--tx3);
   font: 400 12.5px/1.4 var(--f-mono);
 }
-.hm .h-mile {
-  display: block;
-  height: 6px;
-  margin-top: 8px;
-  overflow: hidden;
-  border-radius: 3px;
-  background: var(--ln);
+/* the card beside it can be higher: then the entries share the room */
+.hm .h-col:not(.h-code) {
+  display: flex;
+  flex-direction: column;
 }
-.hm .h-mile i {
-  display: block;
+.hm .h-col ul {
+  display: grid;
+  flex: 1;
+  grid-auto-rows: 1fr;
+}
+/* the card of the code (Code.tsx) */
+.hm .h-code {
+  position: relative;
+  container: code / inline-size;
+  padding: 0;
+  overflow: hidden;
+}
+.hm .h-code h3 {
+  position: absolute;
+  z-index: 1;
+  inset: 13px 20px auto;
+  margin: 0;
+}
+.hm .h-code .h-tag {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: 500 12px/1 var(--f-mono);
+  letter-spacing: 0.06em;
+}
+.hm .h-line {
+  position: relative;
+  height: 256px;
+  border-bottom: 1px solid var(--ln);
+  background: var(--bg);
+  touch-action: pan-y;
+}
+.hm .h-line canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
   height: 100%;
+}
+.hm .h-line em {
+  position: absolute;
+  color: var(--tx);
+  font: italic 500 13.5px/1 var(--f-serif);
+  white-space: nowrap;
+}
+.hm .h-line .is-test {
+  color: #9fe8c8;
+}
+.hm .h-line time {
+  position: absolute;
+  bottom: 9px;
+  color: var(--tx3);
+  font: 400 12px/1 var(--f-mono);
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+.hm .h-code :is(a, .h-merge) {
+  color: inherit;
+  text-decoration: none;
+}
+.hm .h-merge {
+  display: block;
+  min-height: 41px;
+  padding: 11px 20px;
+  border-bottom: 1px solid var(--ln);
+  font: 400 12.5px/1.45 var(--f-mono);
+  overflow-wrap: anywhere;
+}
+.hm .h-code .h-merge {
+  color: var(--tx2);
+}
+.hm .h-code .h-merge:hover {
+  color: var(--tx);
+}
+.hm .h-merge b {
+  color: #ffb24a;
+  font-weight: 500;
+}
+.hm .h-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.hm .h-facts > * {
+  padding: 18px 20px 20px;
+}
+.hm .h-facts > :nth-child(even) {
+  border-left: 1px solid var(--ln);
+}
+.hm .h-facts > :nth-child(n + 3) {
+  border-top: 1px solid var(--ln);
+}
+.hm .h-facts b {
+  display: block;
+  margin: 9px 0 5px;
+  font: 500 25px/1.15 var(--f-serif);
+  overflow-wrap: anywhere;
+}
+.hm .h-facts a:hover b {
+  color: #ffb24a;
+}
+.hm .h-facts span:not(.h-k) {
+  display: block;
+  color: var(--tx2);
+  font: 400 14.5px/1.45 var(--f-sans);
+  overflow-wrap: anywhere;
+}
+.hm .h-facts small {
+  display: block;
+  margin-top: 7px;
+  color: var(--tx3);
+  font: 400 12.5px/1.4 var(--f-mono);
+}
+.hm .h-facts span.h-items {
+  display: grid;
+  grid-template-columns: repeat(21, 1fr);
+  gap: 5px 4px;
+  margin: 8px 0 1px;
+}
+.hm .h-items i {
+  aspect-ratio: 1;
+  border-radius: 50%;
   background: var(--or);
+}
+.hm .h-items .is-open {
+  border: 1px solid #7a6650;
+  background: none;
+}
+@container code (max-width: 519px) {
+  .hm .h-facts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hm .h-facts > :nth-child(even) {
+    border-left: 0;
+  }
+  .hm .h-facts > * + * {
+    border-top: 1px solid var(--ln);
+  }
 }
 .hm .h-post {
   padding: 12px 0;

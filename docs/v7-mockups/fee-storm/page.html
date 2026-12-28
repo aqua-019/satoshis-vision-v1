@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>V7 mockup: the storm behind the mempool's ribbon</title>
+<style>
+/* The ribbon as it stands on the site, from moneromempool.css: sizes, places and words are not new. */
+:root { --fm: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, monospace; --fv: "Newsreader Variable", Newsreader, Georgia, serif; --fs: "Geist Variable", Geist, system-ui, sans-serif; }
+* { box-sizing: border-box; } body { margin: 0; background: #0d0d0f; color: #f5efe6; }
+.mm { container: mm / inline-size; }
+.mm .mm-vit { position: relative; isolation: isolate; display: flex; overflow-x: auto; scrollbar-width: none; }
+.mm .mm-sky { position: absolute; z-index: -1; inset: 0; width: 1408px; height: 100%; pointer-events: none; }
+.mm .mm-vt { flex: 0 0 176px; min-width: 0; min-height: 110px; padding: 9px 10px 8px; }
+.mm .mm-l { display: flex; justify-content: space-between; gap: 6px; margin-bottom: 4px; font: 12px var(--fm); letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
+.mm .mm-l i { font-style: normal; } .mm .mm-l i::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 5px; background: #ff6600; vertical-align: 1px; } .mm .mm-l i.o::before { background: none; box-shadow: inset 0 0 0 1px currentColor; } .mm .mm-l i.w::before { background: currentColor; }
+.mm .mm-v { display: flex; align-items: baseline; gap: 5px; min-height: 20.7px; font: 500 18px/1.15 var(--fm); white-space: nowrap; font-variant-numeric: tabular-nums; } .mm .mm-v small { font-size: 12px; font-weight: 400; } .mm .mm-v--voice { font: italic 400 20px var(--fv); }
+.mm .mm-s { margin-top: 4px; font: 12px/1.35 var(--fm); text-wrap: balance; }
+@container mm (min-width: 640px) { .mm .mm-vit { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); overflow: hidden; } .mm .mm-sky { width: 100%; } .mm .mm-vt { min-height: 94px; } }
+@container mm (min-width: 1160px) { .mm .mm-vit { grid-template-columns: repeat(8, minmax(0, 1fr)); } .mm .mm-l { flex-direction: column; gap: 2px; } }
+@container mm (min-width: 1400px) { .mm .mm-l { flex-direction: row; gap: 6px; } .mm .mm-vt { min-height: 110px; } }
+/*RIBBON*/
+/* What tries it out. Not a part of the design. */
+.try { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px 28px; align-items: end; max-width: 900px; padding: 24px 16px; font: 14px/1.4 var(--fs); color: #cfc6ba; }
+.try label { display: flex; justify-content: space-between; } .try output { font-family: var(--fm); color: #ffb24a; } .try input { width: 100%; margin: 8px 0 0; accent-color: #ff6600; } .try button { height: 36px; border: 1px solid #3a332b; border-radius: 6px; background: none; color: #ffb24a; font: inherit; }
+</style>
+</head>
+<body>
+<div class="mm"><div class="mm-vit" role="list" aria-label="Vitals"><canvas class="mm-sky" aria-hidden="true"></canvas></div></div>
+<div class="try">
+  <div><label for="full">Pool, in % of one block <output id="full-is"></output></label><input id="full" type="range" min="0" max="100" value="32"></div>
+  <div><label for="fee">Median fee rate, pcn/wt <output id="fee-is"></output></label><input id="fee" type="range" min="0" max="100" value="36"></div>
+  <button id="pay">A payment comes in</button><button id="hit">A block is found</button>
+</div>
+<script>
+/*STORM*/
+
+/* ---- this page only: eight tiles, made-up numbers, two sliders and two buttons ------------------------------------------ */
+const $ = (q) => document.querySelector(q), int = (n) => Math.round(n).toLocaleString("en-US");
+const still = matchMedia("(prefers-reduced-motion: reduce)").matches, box = $(".mm-vit"), canvas = $(".mm-sky");
+let height = 3837445, found = Date.now() - 41e3;
+const share = () => (3 + 597 * ($("#full").value / 100) ** 2.2) / 100, rate = () => Math.round((20000 * 45 ** ($("#fee").value / 100)) / 10) * 10;
+const tiles = () => {
+  const s = share(), r = rate(), ago = Math.floor((Date.now() - found) / 1000), clock = `${Math.floor(ago / 60)}:${String(ago % 60).padStart(2, "0")}`;
+  return [["height", "", "node", int(height), "", `tip · ${ago < 60 ? `${ago} s` : `${Math.floor(ago / 60)} m`} ago`], ["mempool", "", "node", int(Math.max(1, s * 100)), "tx", `${(s * 300).toFixed(1)} KB · old 1 m`],
+    ["fee · median", "", "node", int(r), "pcn/wt", `${((r * 2200) / 1e12).toFixed(6)} XMR / 2,200 wt`], ["next block", "o", "model", clock, "elapsed", "of a 2:03 mean", " mm-v--voice"], ["hashrate", "w", "derived", "6.77", "GH/s", "= difficulty ÷ 120 s"],
+    ["weight", "w", "network", "300.0", "KB", "median · max 600.0 KB"], ["block fill", "o", "model", int(s * 100), "% full", "of the 300.0 KB median"], ["peers", "w", "network", "—", "", "restricted RPC", " mm-v--na"]];
+};
+const write = () => {
+  $("#full-is").textContent = `${int(share() * 100)} %`; $("#fee-is").textContent = int(rate());
+  tiles().forEach(([label, chip, src, value, unit, sub, more = ""], i) => {
+    const tile = box.children[i + 1] ?? box.appendChild(Object.assign(document.createElement("div"), { className: "mm-vt" }));
+    const html = `<div class="mm-l"><span>${label}</span><i class="${chip}">${src}</i></div><div class="mm-v${more}"><span>${value}</span>${unit ? `<small>${unit}</small>` : ""}</div><div class="mm-s">${sub}</div>`;
+    if (tile.dataset.is !== html) { tile.dataset.is = html; tile.innerHTML = html; }
+  });
+};
+/** Where words stand, each line of them by itself. A block that is wider than its words would darken more than it has to. */
+const lines = (el) => {
+  const from = canvas.getBoundingClientRect(), walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), out = [];
+  while (walk.nextNode()) { const r = document.createRange(); r.selectNodeContents(walk.currentNode); for (const q of r.getClientRects()) if (q.width > 1) out.push({ x: q.left - from.left + q.width / 2, y: q.top - from.top + q.height / 2, w: q.width / 2 + 3, h: q.height / 2 - 1 }); }
+  return out;
+};
+const around = (list) => { const l = Math.min(...list.map((o) => o.x - o.w)), r = Math.max(...list.map((o) => o.x + o.w)), t = Math.min(...list.map((o) => o.y - o.h)), b = Math.max(...list.map((o) => o.y + o.h)); return { x: (l + r) / 2, y: (t + b) / 2, w: (r - l) / 2, h: (b - t) / 2 }; };
+const room = () => wind.room([...document.querySelectorAll(".mm-v")].map((e) => around(lines(e))), [...document.querySelectorAll(".mm-l, .mm-s")].flatMap(lines));
+
+const wind = storm(canvas);
+const set = () => { write(); room(); wind.set(share(), rate()); if (still) wind.still(); };
+if (wind) {
+  set();
+  let last = 0, told = 0;
+  const tick = (now) => {
+    const dt = Math.min(0.034, (now - last) / 1000) || 0.016; last = now;
+    if (!document.hidden) wind.step(dt);
+    if (now - told > 6000) { told = now; wind.pay(Math.round(1 + share() * 6), 6); } // on the site: as many as came in since the last answer
+    requestAnimationFrame(tick);
+  };
+  if (!still && !window.__manual) { requestAnimationFrame(tick); setInterval(() => { write(); room(); }, 1000); }
+  for (const q of ["#full", "#fee"]) $(q).oninput = set;
+  $("#pay").onclick = () => wind.pay(1, 0.1);
+  $("#hit").onclick = () => { height++; found = Date.now(); write(); if (!still) wind.block(); };
+  new ResizeObserver(room).observe(canvas); document.fonts.ready.then(room);
+  window.__storm = wind; // for a test: set window.__manual before the page loads, then room, set and step by hand
+} else write();
+</script>
+</body>
+</html>

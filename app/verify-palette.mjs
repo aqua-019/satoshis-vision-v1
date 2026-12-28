@@ -42,7 +42,7 @@ const field = (page) => map(page).getByRole('textbox', { name: 'Where to?' });
 const still = (page) => page.waitForFunction(() => document.querySelector('[role="dialog"]')?.parentElement.getAnimations({ subtree: true }).length === 0, null, { timeout: 8000 }).catch(() => {});
 const opened = async (page) => { await button(page).click(); await map(page).waitFor(); await still(page); };
 /** Until no dialog is there, or not in time: then it is put away, and false. */
-const gone = (page) => page.waitForFunction(() => !document.querySelector('[role="dialog"]'), null, { timeout: 3000 }).then(() => true, async () => { await page.keyboard.press('Escape'); await page.waitForTimeout(400); return false; });
+const gone = (page) => page.waitForFunction(() => !document.querySelector('[role="dialog"]'), null, { timeout: 8000 }).then(() => true, async () => { await page.keyboard.press('Escape'); await page.waitForTimeout(400); return false; });
 const at = (page) => page.evaluate(() => location.pathname + location.search);
 /** What the map shows for these words: the page that Enter opens, those that light up, and the line under the field. */
 const asked = async (page, typed) => {

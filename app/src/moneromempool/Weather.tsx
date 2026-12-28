@@ -1,6 +1,7 @@
 /**
- * moneromempool/Weather.tsx — the fee weather: fine streaks behind the vitals, the fee tiers and the next block,
- * more of them, longer and faster the fuller the pool is (MM-5c, XMRIRISH-20261224-42).
+ * moneromempool/Weather.tsx — the fee weather: fine streaks behind the fee tiers and the next block, more of them,
+ * longer and faster the fuller the pool is (MM-5c, XMRIRISH-20261224-42). Behind the vitals stands the storm of
+ * Storm.tsx, and these only where the browser gives no WebGL 2 (XMRIRISH-20261228-86).
  *
  * IT SAYS ONE THING, and the tiers' last line says it in words: how much of one block is pending. Without a list that
  * counts there is no weather: not from none, from an empty one, or from one that is over 30 s old.
@@ -60,6 +61,12 @@ const tell = () => {
   turns++;
   ears.forEach((ear) => ear());
 };
+
+/** Whether a reader has stopped them, for the storm behind the vitals too. */
+export function useStopped(): boolean {
+  React.useSyncExternalStore(hear, () => turns, () => 0);
+  return stopped;
+}
 
 /** One cell's streaks. Always the same ones by `seed`: each has its place, its size and what it takes to be orange. */
 export function Sky({ seed }: { seed: number }) {
