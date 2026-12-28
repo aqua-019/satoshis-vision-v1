@@ -1,4 +1,6 @@
 /** What a page in a folder says to the engine. Types only: nothing here is in a build. */
+import type { Lens } from "./camera";
+import type { Moment } from "./engine";
 
 /** A point, or a colour. */
 export type V3 = [number, number, number];
@@ -74,6 +76,16 @@ export interface Scene<D = undefined> {
   state(v: View, a: Float32Array, set: Record<string, number>, data: D): Look;
   /** Points that the page can hang something on. Null: there is nothing to point at now. */
   places?: Record<string, (t: number) => V3 | null>;
+}
+
+/**
+ * A scene that draws itself, with the one context of the site: for a picture that is more than points. It gets the same moments and
+ * numbers as the engine and answers with its camera. What it made it gives back in `free`, and leaves the context as it found it.
+ */
+export interface Own {
+  still: number;
+  places?: Scene["places"];
+  own(gl: WebGL2RenderingContext): Promise<{ draw(m: Moment, set: Record<string, number>): Lens; free(): void }>;
 }
 
 /** One place of the scene by its name, for `onFrame`. */

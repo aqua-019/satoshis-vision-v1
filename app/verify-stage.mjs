@@ -34,10 +34,10 @@ const APP = fileURLToPath(new URL('.', import.meta.url)), DIST = join(APP, 'dist
 const R = makeReporter('verify-stage');
 const read = (f) => readFileSync(f, 'utf8');
 const url = (f) => BASE + (f.at === '*' ? '/no/such/page' : f.at);
-/** The files that hold the stage, the engine or a scene, as this build named them. A scene is known by its shader: pages may share other files, too. */
+/** The files that hold the stage, the engine or a scene, as this build named them. A scene is known by its shader, `scene` in a scene of points and `main` in one that draws itself: pages may share other files, too. */
 const { chunks } = JSON.parse(read(join(APP, '.perf/bundle-graph.json')));
 const holding = (re, text = /^/) => chunks.filter((c) => !c.isEntry && c.modules.some((m) => re.test(m)) && text.test(read(join(DIST, c.fileName)))).map((c) => `/${c.fileName}`);
-const ENGINE = holding(/^src\/stage\/engine\.ts$/), OURS = holding(/^src\/(stage|v7\/\w+)\//), SCENES = holding(/^src\/v7\//, /\bvoid\s+scene\s*\(/);
+const ENGINE = holding(/^src\/stage\/engine\.ts$/), OURS = holding(/^src\/(stage|v7\/\w+)\//), SCENES = holding(/^src\/v7\//, /\bvoid\s+(?:scene|main)\s*\(/);
 
 const PHONE = { width: 390, height: 844, deviceScaleFactor: 3, isMobile: true, hasTouch: true };
 
@@ -300,8 +300,25 @@ for (const f of asked) {
 const tmp = mkdtempSync(join(tmpdir(), 'v7-')), mockups = join(tmp, 'mockups.html');
 if (asked.length) execFileSync(process.execPath, [join(MOCKUPS, 'build.mjs'), mockups]);
 
+/** What has been redrawn since then has a mockup of its own, in one file, and its scene draws one exact picture by `at`. */
+const NEWER = { peers: ['peers-galaxies/peers-galaxies.html', '__peers'] };
+async function newer([file, name], [w, h], t) {
+  const page = await browser.newPage({ viewport: { width: w, height: h + 90 }, deviceScaleFactor: 2 });
+  await page.addInitScript(() => { window.__manual = true; });
+  await page.goto(String(pathToFileURL(join(MOCKUPS, '..', file))));
+  const got = await page.evaluate(async ([name, [w, h], t, fields]) => {
+    const c = document.querySelector('canvas'); c.style.cssText = `width:${w}px;height:${h}px`;
+    await document.fonts.ready;
+    for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame);
+    window[name].sky.at(t);
+    return { ...new Function(`return ${fields}`)()(c), ends: [] };
+  }, [name, [w, h], t, String(fields)]);
+  await page.close();
+  return got;
+}
 /** The mockup's page on a stage of w by h, at second t: its fields and the ends of its pins. */
 async function mockup(id, [w, h], t) {
+  if (NEWER[id]) return newer(NEWER[id], [w, h], t);
   const page = await browser.newPage({ viewport: { width: w, height: h + 90 } });
   await page.addInitScript(() => { window.__manual = true; window.__pr = 2; });
   await page.goto(`${pathToFileURL(mockups)}#${id}`);
@@ -323,7 +340,8 @@ for (const f of asked) {
   const to = url(f);
   const [calm, one] = await Promise.all([
     visit(to, { reducedMotion: 'reduce', still: true }),
-    visit(to, { before: [[() => { window.__still = { pr: 2 }; }]] }),
+    // its camera stands otherwise on a stage of another shape, so it is looked at on one with the shape of its still
+    visit(to, { ...(NEWER[f.id] ? { height: 864 } : {}), before: [[() => { window.__still = { pr: 2 }; }]] }),
   ]);
 
   // §2
