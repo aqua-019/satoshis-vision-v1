@@ -41,6 +41,8 @@ const TAGS = SKY.map(([id, hue]) => ({ "--c": hue, ...spot(id) }) as React.CSSPr
 function Out({ href, children, ...rest }: { href: string } & React.AnchorHTMLAttributes<HTMLAnchorElement>) {
   return href.startsWith("/") ? <Link to={href} {...rest}>{children}</Link> : <a href={href} target="_blank" rel="noopener noreferrer" {...rest}>{children}{" ↗"}</a>;
 }
+/** Whether the focus is nowhere. A press on the picture leaves it on the page's main part, which is as good as nowhere. */
+const adrift = () => { const at = document.activeElement; return !at || at === document.body || at.id === "main"; };
 const host = (href: string) => new URL(href).host.replace(/^www\./, "");
 
 const Day = ({ on }: { on: string }) => <time dateTime={on}>{dmy(Date.parse(on), true)}</time>;
@@ -67,8 +69,13 @@ export default function Peers() {
   const hands = React.useRef<Hands>({ spots: [], moving: false, peer: k, planet: j, fly() {}, out() {}, set });
   Object.assign(hands.current, {
     peer: k, planet: j,
-    // a click on a galaxy is a pick, as one on its name. Who steps on by the buttons stays on them
-    fly(peer: number, n: number, by?: "click") { stepped.current = !by || k >= 0; if (!stepped.current) opener.current = names.current[peer]; if (peer !== k) setPicked(IDS[peer] ?? ""); setPlanet({ of: IDS[peer] ?? "", n }); },
+    // a click on a galaxy is a pick, as one on its name, and one on a planet leads to its words, too. Who steps on by the buttons stays on them
+    fly(peer: number, n: number, by?: "click") {
+      stepped.current = !by;
+      if (by && peer === k) panel.current!.focus({ preventScroll: true }); else if (by) opener.current = names.current[peer];
+      if (peer !== k) setPicked(IDS[peer] ?? "");
+      setPlanet({ of: IDS[peer] ?? "", n });
+    },
     out() { if (j >= 0) hands.current.fly(k, -1); else if (k >= 0) setPicked(""); },
   });
   const zoom = useHands(React.useCallback(() => root.current!.closest(".stage")!.querySelector<HTMLElement>(".live")!, []), hands);
@@ -79,7 +86,7 @@ export default function Peers() {
   React.useEffect(() => {
     const from = opener.current;
     if (k < 0) {
-      if (document.activeElement === document.body) { from?.focus(); if (from !== document.activeElement) back.current = from; }
+      if (adrift()) { from?.focus({ preventScroll: document.activeElement !== document.body }); if (from !== document.activeElement) back.current = from; }
       opener.current = null; stepped.current = false;
       return;
     }
@@ -138,12 +145,13 @@ export default function Peers() {
       if (el && n < 0 && el.dataset.over !== String(up)) { el.dataset.over = String(up); el.style.setProperty("--a", up ? "1" : "0"); }
     };
     hang(hub.current, "hub", 1, -1, -1);
-    IDS.forEach((id, i) => hang(names.current[i], id, 1, i, -1));
+    // `~id`: a galaxy while one is open. It has no name then, but a click still flies there
+    IDS.forEach((id, i) => { hang(names.current[i], id, 1, i, -1); hang(null, `~${id}`, 1, i, -1); });
     for (let n = 0; n < 7; n++) hang(moons.current[n], `p${n}`, 1.05, h.peer, n);
     h.spots = spots;
     if (back.current && !back.current.hasAttribute("data-off")) {
-      if (document.activeElement === document.body) back.current.focus({ preventScroll: true });
-      if (document.activeElement !== document.body) back.current = null;
+      if (adrift()) back.current.focus({ preventScroll: true });
+      if (!adrift()) back.current = null;
     }
     if (h.moving !== v.moving) { h.moving = v.moving; setLive(v.moving); }
   }, []);
@@ -157,7 +165,7 @@ export default function Peers() {
         <div className="tags" ref={root} role="group" aria-label="The nine galaxies">
           <span className="hub" ref={hub} style={HUB}><b>XMR.IRISH</b> vouches for all nine</span>
           {IDS.map((id, i) => <a key={id} id={`at-${id}`} href={`#${id}`} ref={(el) => { names.current[i] = el; }} className="htag" data-light={id} style={TAGS[i]} {...pick(id)}><b>{PROJECTS[id].name}</b> <span>{PROJECTS[id].kind}</span></a>)}
-          {live && project && project.planets.map(([is], n) => <button key={picked + n} type="button" ref={(el) => { moons.current[n] = el; }} className="ptag" data-off="" data-planet={n} aria-pressed={n === j} style={{ "--c": SKY[k][1] } as React.CSSProperties} onClick={() => hands.current.fly(k, n)}>{is}</button>)}
+          {live && project && project.planets.map(([is], n) => <button key={picked + n} type="button" ref={(el) => { moons.current[n] = el; }} className="ptag" data-off="" data-planet={n} aria-pressed={n === j} style={{ "--c": SKY[k][1] } as React.CSSProperties} onClick={() => hands.current.fly(k, n, "click")}>{is}</button>)}
         </div>
         <div className="say" aria-live={stepped.current ? "polite" : "off"}>
           {project && (

@@ -4,7 +4,7 @@
 //   §2  each of the nine galaxies can be picked in the picture and in the list, by pointer, touch and keyboard
 //   §3  each galaxy has an address, and the way back works
 //   §4  each name stands beside its galaxy, with and without a script, and lies on no other words
-//   §5  in the moving picture a hand flies to a galaxy and to a planet and back, turns it and comes nearer
+//   §5  in the moving picture a hand flies to a galaxy, to the one beside it and to a planet and back, turns it and comes nearer
 //   §6  every word is there without a script, and the names and the cards lead to each other
 //
 // What the page says, its links and its pictures are in verify-peers, how the picture looks is in verify-stage.
@@ -75,7 +75,7 @@ const crowd = (page) => page.evaluate((s) => {
     for (const [other, text, q] of lines) if (other !== id && lies(r, q)) out.push(`“${c.textContent}” lies on “${text}”`);
     lines.push([id, c.textContent, r]);
   }
-  return own >= 7 && lines.length >= own + 9 ? out : [`${own} lines on the stage and ${lines.length - own} of the names were found`];
+  return own >= 7 && lines.length === own + 18 ? out : [`${own} lines on the stage and ${lines.length - own} of the names were found`];
 }, PAGE);
 
 try {
@@ -248,10 +248,29 @@ try {
     const lies = await under();
     R.ok(!lies.length, 'and no name of a planet lies on the words of the one that is open', lies.join(', '));
     await p.keyboard.press('Escape');
-    const back = await heading('kyc.rip');
+    const back = await heading('kyc.rip'), at = () => p.evaluate(() => document.activeElement.dataset.light ?? document.activeElement.dataset.panel ?? document.activeElement.tagName);
+    await until(([s]) => [...document.querySelectorAll(`${s} .ptag:not([data-off])`)].some((e) => e.textContent === 'Ripley wallet'));
+    await moon.focus(); await p.keyboard.press('Enter');
+    const again = await heading('Ripley wallet');
+    await p.waitForTimeout(2500);   // until it is there, and its name is gone
+    const read = await at();
+    R.ok(again && read === 'kycrip', `a planet can be picked by keyboard, too, and the focus comes to its words (focus on ${read})`);
+    // a press on the picture takes the focus away from the words, and the way back leads to the name nevertheless
+    await p.mouse.move(760, 780); await p.mouse.down(); await p.mouse.move(790, 780, { steps: 4 }); await p.mouse.up();
+    const away = await at();
     await p.keyboard.press('Escape');
-    const home = await nine() && await until(() => document.activeElement !== document.body), focus = await p.evaluate(() => document.activeElement.dataset.light ?? document.activeElement.tagName);
-    R.ok(back && home && focus === 'kycrip', `the first Escape leads back to the galaxy, and the second to all nine and to its name (focus on ${focus})`);
+    const out = await heading('kyc.rip');
+    await p.keyboard.press('Escape');
+    const home = await nine() && await until(() => !['BODY', 'MAIN'].includes(document.activeElement.tagName)), focus = await at();
+    R.ok(back && out && away === 'MAIN' && home && focus === 'kycrip', `the first Escape leads back to the galaxy, and the second to all nine and to its name, after a drag, too (focus on ${away}, then on ${focus})`);
+    await drawn(30);
+    const before = await spots();
+    await p.keyboard.press('ArrowRight'); await p.keyboard.press('ArrowRight');
+    await drawn(10);
+    const turned = Math.max(...(await spots()).map(([x, y], i) => Math.hypot(x - before[i][0], y - before[i][1])));
+    R.ok(turned > 100, `the arrows turn the picture as a hand does (a name goes ${turned.toFixed(0)} px)`);
+    // and back, so that no name lies where the hand takes hold
+    await p.keyboard.press('ArrowLeft'); await p.keyboard.press('ArrowLeft');
     await drawn(30);
     const was = await spots(), grab = [760, 780];
     await p.mouse.move(...grab); await p.mouse.down(); await p.mouse.move(grab[0] - 60, grab[1], { steps: 4 }); await p.mouse.move(grab[0] - 90, grab[1]); await p.mouse.up();
@@ -264,6 +283,11 @@ try {
     await p.waitForTimeout(2000);   // while it flies there, no hand changes the way
     await press('Farther');
     R.ok(into && IDS.includes(which) && await nine(), `+ leads from all nine into the nearest galaxy (${which}), and − out of it again`);
+    await p.goto(`${BASE}${PEERS}?p=superbrain`, { waitUntil: 'load' });
+    await until(([s]) => document.querySelectorAll(`${s} .ptag:not([data-off])`).length >= 3);
+    await p.mouse.click(180, 530);   // xmr.club, which stands there, large, on the left of Superbrain
+    const beside = await heading('xmr.club'), told = `${await p.evaluate(() => location.search)}, focus on ${await at()}`;
+    R.ok(beside && told === '?p=xmrclub, focus on xmrclub', `while one galaxy is open, a click on another one flies there (${told})`);
   } finally {
     await lit.browser.close();
   }

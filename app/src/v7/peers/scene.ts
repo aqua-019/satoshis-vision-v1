@@ -187,10 +187,14 @@ vec4 sh(vec2 q){vec3 d=M*vec3(0,0,-1),p=M*vec3(q*1.12,1.);float t=0.,s=1.,m=1.;f
 vec3 c=en(reflect(d,n))*(fr*2.+.13)+en(u)*exp(-vec3(3.2,.55,1.9)*l*1.6)*(1.-fr)*1.1*smoothstep(.02,.45,nv);c=min(c,vec3(1.6));c+=vec3(.008,.085,.03)*(.35+.65*smoothstep(.0,-.12,Q(p.xy)))*(.5+.5*n.z);c+=vec3(1.,.3,.01)*(exp(-dot(p.xy,p.xy)*150.)*2.8+exp(-dot(p.xy,p.xy)*16.)*.2);return vec4(c*k*cv,cv*.88);}
 void main(){vec2 a=dFdx(q)*.25,b=dFdy(q)*.25;o=h<.5?sh(q):(sh(q+a+b)+sh(q+a-b)+sh(q-a+b)+sh(q-a-b))*.25;}`);
   // the programs are made beside the page where the browser can do that, and else one after the other with a breath between them
-  const beside = g.getExtension("KHR_parallel_shader_compile");
+  const beside = g.getExtension("KHR_parallel_shader_compile"), drop = () => { for (const { p, shaders } of progs) { shaders.forEach((h) => g.deleteShader(h)); g.deleteProgram(p); } g.deleteTexture(nt); };
   for (const { p, shaders } of progs) {
     if (beside) while (!g.getProgramParameter(p, beside.COMPLETION_STATUS_KHR) && !g.isContextLost()) await pause(16); else await pause(0);
-    if (!g.getProgramParameter(p, 35714) && !g.isContextLost()) throw new Error(`shader: ${shaders.map((h) => g.getShaderInfoLog(h)).join(" ") || g.getProgramInfoLog(p)}`);
+    if (!g.getProgramParameter(p, 35714) && !g.isContextLost()) {
+      const why = shaders.map((h) => g.getShaderInfoLog(h)).join(" ") || g.getProgramInfoLog(p);
+      drop();
+      throw new Error(`shader: ${why}`);
+    }
     for (const h of shaders) g.deleteShader(h);
   }
   /** The noise, layer by layer. */
@@ -518,11 +522,13 @@ void main(){vec2 a=dFdx(q)*.25,b=dFdy(q)*.25;o=h<.5?sh(q):(sh(q+a+b)+sh(q+a-b)+s
     return p[3] > 0.1 && p[0] > 10 && p[0] < W - 10 && p[1] > 10 && p[1] < H - 24 && !(o && m && (j === pn || (p[3] > m[3] && Math.hypot(p[0] - m[0], p[1] + 16 - m[1]) < o.r * m[2] * 1.25)));
   };
   /* What the page hangs its names on. `id`: a galaxy, and `id^`: the place of its name, 0.8 of its size over it or 0.68 under it. `p0` and
-     `p0^`: a planet, and the place under it, 1.05 of its size away. So the page also knows how large each is on the screen. */
+     `p0^`: a planet, and the place under it, 1.05 of its size away. So the page also knows how large each is on the screen. `~id`, and 0.8 of
+     its size over it `~id^`: a galaxy while one is open. */
   const all = (f: () => V3) => () => (pick < 0 && far1 >= 0.6 ? f() : null), one = (j: number, f: (p: ReturnType<typeof planet>) => V3) => () => (pick >= 0 && far1 <= 0.12 && j < G[pick].planets && seen(j) ? f(planet(pick, j)) : null);
   const places: Record<string, (t: number) => V3 | null> = { hub: all(() => [0, -0.5, 0]) };
   SKY.forEach(([id], i) => {
     places[id] = all(() => B[i].o);
+    for (const [name, up] of [[`~${id}`, 0], [`~${id}^`, 0.8]] as const) places[name] = () => (pick >= 0 && far1 <= 0.12 && pr(B[i].o)[3] > 0.3 ? add(B[i].o, cam.U, B[i].s * up) : null);
     places[`${id}^`] = all(() => add(B[i].o, cam.U, B[i].s * (Math.abs(B[i].q) > (tall ? 2.4 : 1.9) ? 0.8 : -0.68)));
   });
   for (let j = 0; j < 7; j++) { places[`p${j}`] = one(j, (p) => p.p); places[`p${j}^`] = one(j, (p) => add(p.p, cam.U, -1.05 * p.r)); }
@@ -530,8 +536,7 @@ void main(){vec2 a=dFdx(q)*.25,b=dFdy(q)*.25;o=h<.5?sh(q):(sh(q+a+b)+sh(q+a-b)+s
   return {
     draw, places,
     free() {
-      forget(); g.deleteTexture(nt);
-      for (const { p } of progs) g.deleteProgram(p);
+      forget(); drop();
       for (const b of bufs) g.deleteBuffer(b);
       for (const a of arrays) g.deleteVertexArray(a);
       g.bindVertexArray(null); g.bindFramebuffer(36160, null); g.disable(3042); g.activeTexture(33984);

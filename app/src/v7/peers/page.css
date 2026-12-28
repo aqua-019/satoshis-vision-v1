@@ -12,6 +12,8 @@
 /* the picture can be taken hold of */
 .p-peers .live { background: #060507; cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
 .p-peers .live[data-turning] { cursor: grabbing; }
+/* the still cannot, and there two fingers make the page larger, as everywhere */
+.p-peers .live:not(:has(canvas)) { cursor: auto; touch-action: auto; }
 
 /* A name stands over its galaxy or under it. The still covers the stage as a picture does that is cut at the edges, and --x and --y
    count from its middle, and --a is 1 where the name is over it. As soon as the page runs, it says itself where each one stands, and hides what the picture does not show. */
