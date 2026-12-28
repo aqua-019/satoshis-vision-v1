@@ -145,10 +145,12 @@ npm run verify:bundle
 
 ## 7 · REPORT
 
-STATUS: in progress. Parts A to D are in, a commit for each. Open: the CI run on `d22b192`, and with it two boxes of section 5.
+STATUS: in progress, with a QUESTION. Parts A to D are in. Open: a green CI run, and with it two boxes of section 5.
+QUESTION: `verify-contrast` §2 was red in one of three runs, on `d22b192`: `390 px classic · / · a > small · 12.50 px · 1.15 to 1, needs 4.5 · “8 still open”`. It is the last line of the new card. At rest it has 5.98 to 1. The gate looked 18 to 24 px too high, at the orange lights above it, so its picture and the places of the texts did not match. Why is not found: about 640 looks here, with both browsers, and none was off. The card itself stands right at once at every width that was tried. `4a934d5`, with the same site, was green. The gate is not in YOURS. What shall be done?
+(a) After its picture the gate reads the places once more, and takes the picture again if they have moved. A few lines in `verify-contrast-page.mjs`, no limit changes. L3 is for this one. (b) The line becomes the third that may be red now and then.
 MODEL: the lead alone, on the session's configured model, and `director-quality` once for part C. No workflow.
 EFFORT: `printenv CLAUDE_EFFORT` printed `xhigh`.
-GATE-TALLY: after B, and at the end on the tree of `d22b192`: typecheck 0 · build 0 · `verify:static` 0 · `verify:bundle` 228 passed, 0 failed, no limit raised beyond the change. CI: runs on `d22b192`.
+GATE-TALLY: after B, and at the end on the tree of `d22b192`: typecheck 0 · build 0 · `verify:static` 0 · `verify:bundle` 228 passed, 0 failed, no limit raised beyond the change. CI, three runs, on `a29f0d9`, `d22b192` and `4a934d5`: green but for `verify-mm-cells` §20 in all three (LOOP LOG), `verify-contrast` once (QUESTION) and `verify-vitals` once, Home's blocking time, which section 4 names. The run on `839f22c` is open.
 REVIEW: `director-quality`, fresh context, one pass on `a29f0d9`: 2 Medium, 4 Low, nothing higher; all other rules of part B hold. Both Medium and two Low are repaired, two Low are NOTES 2 and 3. The repairs were not reviewed again, by section 4; each has an assertion that is red before it and green after it.
 SCENARIO-STATUS: none, normal mode
 CHANGED in `r2.patch`, and why:
@@ -157,12 +159,12 @@ CHANGED in `r2.patch`, and why:
 3. `feeds.ts`: if the card's script hung, the posts and meetings did not come either. Now it has no more time than the feeds. (Medium)
 4. `storm.ts`: with a list that is too old a faint trail stayed, up to 90 of 255. Now it is 13, the ground. (Low)
 5. `Storm.tsx`: behind an orange note such as "3 m old" the storm keeps to the limit of the orange numbers: 4.49 before, 5.12 now. No colour changed. (Low)
-LOOP LOG: one round of review and repair. CI on `d22b192`: 15 shards run since 17:15 UTC, `typecheck + build + offline gates` green.
+LOOP LOG: round 1, the review and its repairs. Round 2, `839f22c`: §20 of `verify-mm-cells` was red in CI, 542, 470 and 461 streaks of 362, and three comets that had not gone. It counted the lines of comets as streaks, and waited by the clock on the wall, while on a slow machine the storm's own goes slower. At three pictures a second the old gate is red in both lines and the new one green; with 1.3 times the streaks, or comets that never leave, it is red.
 DECISIONS: Aqua, 28 Dec 2026: the call to the preview that the automatic check had stopped may be made, and this environment may reach the preview's address. For this pull request.
 LEDGER-LINE: none.
 INFERRED: finding 5 was meant for the storm's limit, not for a new orange, because the ribbon's looks were approved.
 SCOPE SWEEP: nothing outside YOURS.
-DISCLOSED: In `verify-mm-cells` §20 the counter of pictures now leaves out one that is only laid down again, and counts it apart; the contrast is measured by a helper that two assertions share, with the same limit. · One probe of the preview took the address of this machine's proxy from the environment, to hand it to the browser. It was not printed, and the line is gone. · The preview asks for a sign-in at Vercel. The Vercel connector made a link past it, which ends on 29 Dec 2026; it stands nowhere in the repo. · The cloud environment `satoshis-vision-v1` allows the preview's host since today. It can go after the merge. · This report was committed once before the CI run ended, because the Stop hook asks for a clean tree. So two commits come after part D, not one.
+DISCLOSED: In `verify-mm-cells` §20 the counter of pictures now leaves out one that is only laid down again, and counts it apart; the contrast is measured by a helper that two assertions share, with the same limit. Since `839f22c` it also counts without comets, waits by the storm's clock and opens its page with `gov=off`; no assertion and no limit has changed. This was not reviewed again, by section 4. · One probe of the preview took the address of this machine's proxy from the environment, to hand it to the browser. It was not printed, and the line is gone. · The preview asks for a sign-in at Vercel. The Vercel connector made a link past it, which ends on 29 Dec 2026; it stands nowhere in the repo. · The cloud environment `satoshis-vision-v1` allows the preview's host since today. It can go after the merge. · This report was committed once before the CI run ended, because the Stop hook asks for a clean tree. So several commits come after part D, not one, and `839f22c` among them changes a gate.
 PR: #314 into `main`, a draft.
 LOG-LINE: see part D
 NOTES:
@@ -172,7 +174,7 @@ NOTES:
 4. The old `app/src/pages/future/data.ts`, lines 987 and 1069, still has Kathie's old words. Only the old Peers page uses it.
 5. The live pool was a third full, so the preview showed a light wind. The wild storm was seen on made-up pools here.
 
-Base: `49341e54`. Home's first load: 106,652 before, 106,365 bytes gzip now. Preview: `satoshis-vision-v1-git-claude-keen-fran-4be4d6-aquatic-17b9f112.vercel.app`. For L2 to test: `d22b192`; the commits after it change only this file.
+Base: `49341e54`. Home's first load: 106,652 before, 106,365 bytes gzip now. Preview: `satoshis-vision-v1-git-claude-keen-fran-4be4d6-aquatic-17b9f112.vercel.app`. For L2 to test: `839f22c`. Its site is that of `d22b192`.
 
 ## 8 · FEEDBACK (L2 to L3, read first)
 
