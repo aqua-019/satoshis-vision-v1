@@ -4,7 +4,7 @@ project: XMR.IRISH
 task_id: XMRIRISH-20261228-86
 branch: claude/keen-franklin-6nl70r
 base: main
-status: in_progress
+status: done
 archived: false
 mode: normal
 outcome: "On Home, Monero's newest code is a line of lights, and behind the mempool's figures blows a storm as wild as the pool is full."
@@ -129,7 +129,7 @@ Two new pictures, both drawn from live data.
 - [x] The typecheck, the build, the static gates and `verify:bundle` are green with the limits of the change, and none was raised beyond them. (section 7, GATE-TALLY)
 - [x] `director-quality` read the diff once in a fresh context, and no finding of Medium or higher is left. (one pass on `a29f0d9`; its two of Medium are repaired, REVIEW)
 - [x] The foot of the built site has the new release number, and the log's last line is that of this handoff, with the same number and in the same commit. (`v7 · r2` on four pages, drawn and prerendered; both in `d22b192`)
-- [ ] CI has run on the branch, and every shard is green but for the two lines that section 4 names. Section 7 is filled, with `NOTES:`, and `status:` is `done`, so that `aqua-gate` is green on the last commit.
+- [x] CI has run on the branch, and every shard is green but for the two lines that section 4 names. Section 7 is filled, with `NOTES:`, and `status:` is `done`, so that `aqua-gate` is green on the last commit. (on `75efce8`: all 15 shards, `hardening gates` and the offline gates, at the first attempt; neither of the two lines was red)
 - [x] The pull request into `main` is open as a draft, with the title and the text above and Known limits. (#314)
 
 ## 6 · VERIFY COMMANDS
@@ -145,11 +145,11 @@ npm run verify:bundle
 
 ## 7 · REPORT
 
-STATUS: in progress. Parts A to D are in. Open: a green CI run, and with it the last box of section 5.
+STATUS: done. Parts A to D are in, and CI is green on `75efce8`.
 QUESTION: none open. The two about `verify-contrast` and `verify-nav` are answered: DECISIONS, and rounds 3 and 4 of the LOOP LOG.
 MODEL: the lead alone, on the session's configured model, and `director-quality` once for part C. No workflow.
 EFFORT: `printenv CLAUDE_EFFORT` printed `xhigh`.
-GATE-TALLY: after B, and at the end on the tree of `d22b192`: typecheck 0 · build 0 · `verify:static` 0 · `verify:bundle` 228 passed, 0 failed, no limit raised beyond the change. CI, six runs. The storm's §20 was red in the first three (round 2), `verify-contrast` in three (round 3), `verify-nav` in the sixth and again in its one re-run (round 4), `verify-vitals` in two, Home's blocking time, which section 4 names. Four other lines were red once each: NOTES 6 to 9. On `a6c06fe`, the sixth, all else is green, shard 2 after its one re-run. The run that counts is the one on the commit of round 4.
+GATE-TALLY: after B, and at the end on the tree of `d22b192`: typecheck 0 · build 0 · `verify:static` 0 · `verify:bundle` 228 passed, 0 failed, no limit raised beyond the change. CI, seven runs, and the seventh counts: on `75efce8` all 15 shards, `hardening gates` and the offline gates are green, at the first attempt. Before it: the storm's §20 was red in the first three (round 2), `verify-contrast` in three (round 3), `verify-nav` in the sixth and again in its one re-run (round 4), `verify-vitals` in two, Home's blocking time, which section 4 names. Four other lines were red once each: NOTES 6 to 9. The commit that sets this file to `done` changes nothing else, and its run was not waited for.
 REVIEW: `director-quality`, fresh context, one pass on `a29f0d9`: 2 Medium, 4 Low, nothing higher; all other rules of part B hold. Both Medium and two Low are repaired, two Low are NOTES 2 and 3. The repairs were not reviewed again, by section 4; each has an assertion that is red before it and green after it.
 SCENARIO-STATUS: none, normal mode
 CHANGED in `r2.patch`, and why:
@@ -160,7 +160,7 @@ CHANGED in `r2.patch`, and why:
 5. `Storm.tsx`: behind an orange note such as "3 m old" the storm keeps to the limit of the orange numbers: 4.49 before, 5.12 now. No colour changed. (Low)
 LOOP LOG: round 1, the review and its repairs. Round 2, `839f22c`: §20 of `verify-mm-cells` was red in CI, 542, 470 and 461 streaks of 362, and three comets that had not gone. It counted the lines of comets as streaks, and waited by the clock on the wall, while on a slow machine the storm's own goes slower. At three pictures a second the old gate is red in both lines and the new one green; with 1.3 times the streaks, or comets that never leave, it is red.
 Round 3, `6553e1d`, `verify-contrast-page.mjs`: §2 of `verify-contrast` was red on `d22b192`, `45eedef` and `8523028`: “8 still open” on Home at 390 px, 1.15 to 1 of 4.5. The gate was wrong, not the card. Once Chromium 148, CI's version, has taken a picture higher than the window, a phone's page is no touch screen any more. The hint under the river, which this change does not touch, then takes two lines, all below it goes down by 18.9 px, and the gate looks at the orange lights above the line. Now the rules for a mouse and for a finger keep what they say until the last picture, and the touch screen is switched on again after each. The line reads 5.98. Both sides, in 148 with CI's fonts: the page as it is, red in the old gate and green in the new; that line painted too faint, red at 2.04; the hint for a finger painted too faint, red at 2.11. The old gate missed that hint on every address but the first of a page, because it saw the hint for a mouse there. The whole gate: 140 passed, 0 failed, the lines of CI's green run but for the one about its time, which is only written in CI.
-Round 4, `2650897`, `verify-nav.mjs`: §18, “by the door through the 8 pages of Updates”, was red on `a6c06fe`, twice. While the tree's page loads it grows, at 390 px from 6,500 to 24,800, and its door leaves the finger. Tried in 148: 9 of 82 taps are lost. Now the gate taps once the page has kept its height for half a second, and again if the finger met something else than the door. None of 44 is lost, on a processor slowed down 1, 4 and 8 times, and none of 34 by the second tap alone, which was needed 3 times. The line is still red when the row does not follow, and when the door leads nowhere. The whole gate: 155 passed, 0 failed.
+Round 4, `2650897`, `verify-nav.mjs`: §18, “by the door through the 8 pages of Updates”, was red on `a6c06fe`, twice. While the tree's page loads it grows, at 390 px from 6,500 to 24,800, and its door leaves the finger. Tried in 148: 9 of 82 taps are lost. Now the gate taps once the page has kept its height for half a second, and again if the finger met something else than the door. None of 44 is lost, on a processor slowed down 1, 4 and 8 times, and none of 34 by the second tap alone, which was needed 3 times. The line is still red when the row does not follow, and when the door leads nowhere. The whole gate: 155 passed, 0 failed, here and in CI on `75efce8`.
 DECISIONS: Aqua, 28 Dec 2026: the call to the preview that the automatic check had stopped may be made, and this environment may reach the preview's address. For this pull request. · L2, 28 Dec 2026: `verify-contrast-page.mjs` may be repaired as proposed and counts as YOURS for that; no limit changes and no line is left out. · Aqua, 28 Dec 2026: the wait in `verify-nav.mjs` may be repaired, with a second push.
 LEDGER-LINE: none.
 INFERRED: finding 5 was meant for the storm's limit, not for a new orange, because the ribbon's looks were approved.
