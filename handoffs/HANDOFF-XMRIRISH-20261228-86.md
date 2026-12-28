@@ -120,17 +120,17 @@ Two new pictures, both drawn from live data.
 
 ## 5 · DONE-CRITERIA
 
-- [ ] The change is in, and `git diff --stat origin/main -- app` names its 20 files, `siteVersion.ts` and no other. What was changed in it stands in section 7, each with its reason.
-- [ ] On the branch's preview, with live data, at 1,440 px: the card looks as in `home-code/desktop.jpg`, and "Community" beside it is equally high. Fails when: a column is shorter, or a name lies on another.
-- [ ] On the preview the storm blows behind the ribbon at 1,440 and 390 px, stands with `pause`, and no word of the ribbon is hard to read. Fails when: a tile has moved.
+- [x] The change is in, and `git diff --stat origin/main -- app` names its 20 files, `siteVersion.ts` and no other. What was changed in it stands in section 7, each with its reason. (21 files, these and no other. The changes to it: section 7, CHANGED)
+- [x] On the branch's preview, with live data, at 1,440 px: the card looks as in `home-code/desktop.jpg`, and "Community" beside it is equally high. Fails when: a column is shorter, or a name lies on another. (both 625 px high at the same top; 18 of 20 releases have a name, none on another; seen on `d22b192`)
+- [x] On the preview the storm blows behind the ribbon at 1,440 and 390 px, stands with `pause`, and no word of the ribbon is hard to read. Fails when: a tile has moved. ("on" at both widths, stands with `pause`; all tiles and lines where `main` has them at 1,440, 1,024 and 390 px; NOTES 1)
 - [ ] The new parts are green in CI: `verify-landing`, `the card of the code` · `verify-mm-cells` §20 · `verify-hydrate` §5, four addresses in capitals · `verify-bundle` 3h.
-- [ ] No gate has lost an assertion.
-- [ ] `/operate/peers` says of Kathie that her shop is on a break, with the day 28 Dec 2026.
-- [ ] The typecheck, the build, the static gates and `verify:bundle` are green with the limits of the change, and none was raised beyond them.
-- [ ] `director-quality` read the diff once in a fresh context, and no finding of Medium or higher is left.
-- [ ] The foot of the built site has the new release number, and the log's last line is that of this handoff, with the same number and in the same commit.
+- [x] No gate has lost an assertion. (none taken out; `ok(` in the nine gates: 369 on `main`, 385 here)
+- [x] `/operate/peers` says of Kathie that her shop is on a break, with the day 28 Dec 2026. (read on the preview)
+- [x] The typecheck, the build, the static gates and `verify:bundle` are green with the limits of the change, and none was raised beyond them. (section 7, GATE-TALLY)
+- [x] `director-quality` read the diff once in a fresh context, and no finding of Medium or higher is left. (one pass on `a29f0d9`; its two of Medium are repaired, REVIEW)
+- [x] The foot of the built site has the new release number, and the log's last line is that of this handoff, with the same number and in the same commit. (`v7 · r2` on four pages, drawn and prerendered; both in `d22b192`)
 - [ ] CI has run on the branch, and every shard is green but for the two lines that section 4 names. Section 7 is filled, with `NOTES:`, and `status:` is `done`, so that `aqua-gate` is green on the last commit.
-- [ ] The pull request into `main` is open as a draft, with the title and the text above and Known limits.
+- [x] The pull request into `main` is open as a draft, with the title and the text above and Known limits. (#314)
 
 ## 6 · VERIFY COMMANDS
 
@@ -145,23 +145,34 @@ npm run verify:bundle
 
 ## 7 · REPORT
 
-STATUS:
-MODEL:
-EFFORT:
-GATE-TALLY:
-REVIEW:
+STATUS: in progress. Parts A to D are in, a commit for each. Open: the CI run on `d22b192`, and with it two boxes of section 5.
+MODEL: the lead alone, on the session's configured model, and `director-quality` once for part C. No workflow.
+EFFORT: `printenv CLAUDE_EFFORT` printed `xhigh`.
+GATE-TALLY: after B, and at the end on the tree of `d22b192`: typecheck 0 · build 0 · `verify:static` 0 · `verify:bundle` 228 passed, 0 failed, no limit raised beyond the change. CI: runs on `d22b192`.
+REVIEW: `director-quality`, fresh context, one pass on `a29f0d9`: 2 Medium, 4 Low, nothing higher; all other rules of part B hold. Both Medium and two Low are repaired, two Low are NOTES 2 and 3. The repairs were not reviewed again, by section 4; each has an assertion that is red before it and green after it.
 SCENARIO-STATUS: none, normal mode
-LOOP LOG:
-DECISIONS:
-LEDGER-LINE:
-INFERRED:
-SCOPE SWEEP:
-DISCLOSED:
-PR:
+CHANGED in `r2.patch`, and why:
+1. `main.tsx`: `//Evil.example/x` led to another site, an open redirect that `main` does not have. Now it stays here. Found by the lead. `verify-hydrate` §5 has a fifth address.
+2. `storm.ts`, `Storm.tsx`: over a standing picture, words that moved or came later got no dark ground, down to 1.14 to 1. Now the same picture gets it at once. (Medium)
+3. `feeds.ts`: if the card's script hung, the posts and meetings did not come either. Now it has no more time than the feeds. (Medium)
+4. `storm.ts`: with a list that is too old a faint trail stayed, up to 90 of 255. Now it is 13, the ground. (Low)
+5. `Storm.tsx`: behind an orange note such as "3 m old" the storm keeps to the limit of the orange numbers: 4.49 before, 5.12 now. No colour changed. (Low)
+LOOP LOG: one round of review and repair. CI on `d22b192`: 15 shards run since 17:15 UTC, `typecheck + build + offline gates` green.
+DECISIONS: Aqua, 28 Dec 2026: the call to the preview that the automatic check had stopped may be made, and this environment may reach the preview's address. For this pull request.
+LEDGER-LINE: none.
+INFERRED: finding 5 was meant for the storm's limit, not for a new orange, because the ribbon's looks were approved.
+SCOPE SWEEP: nothing outside YOURS.
+DISCLOSED: In `verify-mm-cells` §20 the counter of pictures now leaves out one that is only laid down again, and counts it apart; the contrast is measured by a helper that two assertions share, with the same limit. · One probe of the preview took the address of this machine's proxy from the environment, to hand it to the browser. It was not printed, and the line is gone. · The preview asks for a sign-in at Vercel. The Vercel connector made a link past it, which ends on 29 Dec 2026; it stands nowhere in the repo. · The cloud environment `satoshis-vision-v1` allows the preview's host since today. It can go after the merge. · This report was committed once before the CI run ended, because the Stop hook asks for a clean tree. So two commits come after part D, not one.
+PR: #314 into `main`, a draft.
 LOG-LINE: see part D
 NOTES:
+1. With `pause` nothing blows, but the ribbon's clocks run on, as on `main`. When a line gets shorter, the dark ground at its end follows, by up to 19 of 255.
+2. Low, not repaired: while a picture stands, each step of a change in the window's width works out 90 steps of the storm at once. Waiting about 150 ms would do.
+3. Low, not tried: at 320 px the quarters under the card's line could touch if the feed ever covers about two years. Today it is 14 months.
+4. The old `app/src/pages/future/data.ts`, lines 987 and 1069, still has Kathie's old words. Only the old Peers page uses it.
+5. The live pool was a third full, so the preview showed a light wind. The wild storm was seen on made-up pools here.
 
-Also give: the base commit · Home's first load before and after · the address of the preview · the commit that L2 has to test.
+Base: `49341e54`. Home's first load: 106,652 before, 106,365 bytes gzip now. Preview: `satoshis-vision-v1-git-claude-keen-fran-4be4d6-aquatic-17b9f112.vercel.app`. For L2 to test: `d22b192`; the commits after it change only this file.
 
 ## 8 · FEEDBACK (L2 to L3, read first)
 
