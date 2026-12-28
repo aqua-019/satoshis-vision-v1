@@ -1727,11 +1727,12 @@ section('§19 · what a frame of the weather takes', alone(async ({ ok }) => {
 
 /* ══ §20 · the storm behind the ribbon ════════════════════════════════════ */
 /** Notes each picture of the storm, when it is on the screen: how many streaks it has, how far they went on the whole, px, and how many lights: comets, and those of an arc.
- *  One that is only laid down once more, because words stand elsewhere, is no new picture and is counted by itself. */
+ *  One that is only laid down once more, because words stand elsewhere, is no new picture and is counted by itself.
+ *  `__blown`: how long the storm has blown by its own clock, ms. A picture takes it on by 50 ms at the most, so on a slow machine it goes slower than the one on the wall. */
 const gale = () => {
   const P = WebGL2RenderingContext.prototype, { drawArrays, bufferData } = P, all = (window.__gale = []);
   let last, now = { n: 0, far: 0, lights: 0 }, made = false;
-  window.__relaid = 0;
+  window.__relaid = 0; window.__blown = 0;
   P.bufferData = function (to, list, ...a) { last = list; return bufferData.call(this, to, list, ...a); };
   P.drawArrays = function (mode, from, n) {
     window.__gl = this;
@@ -1739,24 +1740,26 @@ const gale = () => {
     if (mode === this.POINTS) now.lights = n;
     const r = window.__undrawn ? undefined : drawArrays.apply(this, arguments);
     if (mode === this.TRIANGLES && this.getParameter(this.FRAMEBUFFER_BINDING) !== null) made = true;
-    else if (mode === this.TRIANGLES) { if (made) all.push({ ...now, t: Number(document.timeline.currentTime) }); else window.__relaid++; now = { n: 0, far: 0, lights: 0 }; made = false; }
+    else if (mode === this.TRIANGLES) { if (made) { const t = Number(document.timeline.currentTime); window.__blown += Math.min(50, t - (all.at(-1)?.t ?? t)); all.push({ ...now, t }); } else window.__relaid++; now = { n: 0, far: 0, lights: 0 }; made = false; }
     return r;
   };
 };
 const halfway = (xs) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
 const STORM = '[data-mm-storm="on"]', pictures = (page) => page.evaluate(() => window.__gale.length);
-const storm = async (w, o = {}) => { const p = await open(w, { init: gale, qs: '?tier=high', gl: true, ...o }); p.page.setDefaultTimeout(15_000); return p; };
+/** `gov=off`: on a slow machine the page would take away up to half of the streaks, and here they are counted. */
+const storm = async (w, o = {}) => { const p = await open(w, { init: gale, qs: '?tier=high&gov=off', gl: true, ...o }); p.page.setDefaultTimeout(15_000); return p; };
 /** A pool of `n` hundredths of a block, all at one rate. */
 const poolOf = (n, rate, from = 1) => rowsOf(n, 1, from, 3_000, rate, 'fast').map((r) => ({ ...r, rate }));
 /** The last `n` pictures from now on. */
 const next = async (page, n) => { const from = await pictures(page); await page.waitForFunction(([from, n]) => window.__gale.length >= from + n, [from, n]); return page.evaluate(([from, n]) => window.__gale.slice(from, from + n), [from, n]); };
 /** How many streaks a ribbon of `w` by `h` px is due while `n` % of a block are pending, reckoned here. */
 const gust = (n, w, h) => { const full = Math.min(1, Math.max(0, (n - 3) / 597)) ** (1 / 2.2), k = Math.min(1, Math.max(0, (full - 0.04) / 0.91)), s = k * k * (3 - 2 * k); return Math.min(9_000, (67 * w * h) / 1_000) * (0.04 + 0.96 * s ** 1.15); };
-/** How many streaks it is due, and how many it has once the wind has come up or gone down, which takes some seconds. */
+/** How many streaks it is due, and how many it has once the wind has come up or gone down, which takes some seconds. The three lines of each comet are none:
+ *  a list with many new payments sends 60 of them, and when the wind has gone down since they need a quarter of a minute and more to come by. */
 const due20 = async (page, n) => {
   const [w, h] = await page.$eval('.mm-vit', (e) => [e.scrollWidth, e.clientHeight]), want = gust(n, w, h);
-  await page.waitForFunction((want) => { const l = window.__gale.slice(-5); return l.length === 5 && l.every((p) => p.n > want * 0.86 && p.n < want * 1.02 + 9); }, want, { timeout: 45_000 }).catch(() => {});
-  return [Math.round(want), halfway((await next(page, 5)).map((p) => p.n))];
+  await page.waitForFunction((want) => { const l = window.__gale.slice(-5); return l.length === 5 && l.every((p) => p.n - 3 * p.lights > want * 0.86 && p.n - 3 * p.lights < want * 1.02 + 9); }, want, { timeout: 45_000 }).catch(() => {});
+  return [Math.round(want), halfway((await next(page, 5)).map((p) => p.n - 3 * p.lights))];
 };
 /** The words of the ribbon and what is behind them in `shots` pictures: how bright it gets beside them, the lowest contrast, and the words with less than 4.5:1. Their dark halo is taken away, which makes it better than this. */
 const behind = async (page, dpr, shots) => {
@@ -1814,7 +1817,7 @@ section('§20 · the storm behind the ribbon, where the browser has WebGL', ...[
   ok(fast > 4 * slow && slow > 5, `a median fee of 900,000 blows more than four times as fast as one of 20,000 (${Math.round(fast)} and ${Math.round(slow)} px a second)`);
   // three payments more: three comets at the most at once, and one at the least
   w.rows = [...w.rows, ...poolOf(3, 900_000, 501)];
-  await page.waitForFunction(() => window.__gale.some((p) => p.lights) && !window.__gale.at(-1).lights, null, { timeout: 15_000 }).catch(() => {});
+  await page.waitForFunction((until) => window.__blown > until || (window.__gale.some((p) => p.lights) && !window.__gale.at(-1).lights), (await page.evaluate(() => window.__blown)) + 15_000, { timeout: 150_000 }).catch(() => {});
   const came = await page.evaluate(() => window.__gale.map((p) => p.lights)), most = Math.max(...came);
   ok(before === 0 && most >= 1 && most <= 3 && came.at(-1) === 0, `the first list brings no comet, and one with three new payments one to three at a time, which are gone after that (${before}, ${most}, ${came.at(-1)})`);
   // a new block: the arc, and behind it the air clears
