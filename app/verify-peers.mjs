@@ -37,6 +37,18 @@ const NINE = {
   cakewallet: ['Cake Wallet', ['cakewallet.com', 'https://cakewallet.com/'], ['its source', 'https://github.com/cake-tech/cake_wallet'], ['the second app', 'https://cupcakewallet.com/'], ['how to pair them', 'https://docs.cakewallet.com/cupcake'], ['monero.com, the build for Monero alone', 'https://monero.com/']],
   mac: ['Monero Arts Culture'],
 };
+/** The planets of each: its pages, as they stand in the picture and on its card. The ninth has none yet. */
+const PAGES = {
+  xmrhub: [['Directory', 'https://xmrhub.io/directory'], ['Swap', 'https://xmrhub.io/swap'], ['Market', 'https://xmrhub.io/shop'], ['Jobs', 'https://xmrhub.io/jobs'], ['Learn', 'https://xmrhub.io/learn'], ['Explorer', 'https://xmrhub.io/explorer'], ['Sticker map', 'https://xmrhub.io/sticker-map']],
+  kycrip: [['Swap', 'https://kyc.rip/swap'], ['Ghost Protocol', 'https://kyc.rip/ghost'], ['DEX', 'https://kyc.rip/dex'], ['Ripley wallet', 'https://kyc.rip/wallet'], ['Mail', 'https://kyc.rip/mail'], ['Radar', 'https://kyc.rip/radar'], ['Graveyard', 'https://kyc.rip/graveyard']],
+  xmrclub: [['Directory', 'https://xmr.club/directory'], ['Picks', 'https://xmr.club/picks'], ['Reviews', 'https://xmr.club/reviews'], ['Guides', 'https://xmr.club/guides'], ['Methodology', 'https://xmr.club/methodology'], ['Incidents', 'https://xmr.club/incidents']],
+  superbrain: [['Superbrain', '/operate/superstress'], ['SuperPay', '/operate/superstress'], ['MoneroSpace', '/operate/superstress'], ['Superstress', '/operate/superstress'], ['SuperAtomic', '/operate/superstress']],
+  monerica: [['Businesses', 'https://monerica.com/businesses'], ['Jobs', 'https://monerica.com/jobs'], ['Web hosting', 'https://monerica.com/web-hosting'], ['VPNs', 'https://monerica.com/vpns'], ['Exchanges', 'https://monerica.com/exchanges'], ['Non-profits', 'https://monerica.com/non-profits'], ['Wallets', 'https://monerica.com/wallets']],
+  privacygateway: [['Swap', 'https://privacygateway.io/'], ['Mining pool', 'https://privacygateway.io/mining-pool'], ['Cards', 'https://privacygateway.io/prepaid-cards'], ['RPC node', 'https://privacygateway.io/rpc-node']],
+  kathie: [['Lucky Cats', 'https://xmrbazaar.com/user/kafi'], ['XMR Bear', 'https://xmrbazaar.com/user/kafi'], ['Piggy bank', 'https://xmrbazaar.com/user/kafi'], ['Monerochan', 'https://xmrbazaar.com/user/kafi'], ['Tips', 'https://xmrchat.com/kath']],
+  cakewallet: [['Cupcake', 'https://cupcakewallet.com/'], ['Monero.com', 'https://monero.com/'], ['Cake Pay', 'https://cakepay.com/'], ['Swap', 'https://docs.cakewallet.com/features/basic/swap'], ['Docs', 'https://docs.cakewallet.com/']],
+  mac: [],
+};
 const IDS = Object.keys(NINE);
 /** What we took of a page of theirs has a day, and what they drew themselves has none. The ninth has nothing to show yet. */
 const CAPTURED = ['xmrhub', 'kycrip', 'xmrclub', 'superbrain', 'monerica', 'privacygateway'], DRAWN = ['kathie', 'cakewallet'];
@@ -55,13 +67,12 @@ async function open(options) {
 }
 const cardsOf = (page) => page.$$eval(`${PAGE} li[data-peer]`, (els) => els.filter((e) => e.checkVisibility()).map((li) => {
   const said = (s) => li.querySelector(s)?.textContent.trim() ?? '';
-  return { id: li.dataset.peer, kind: said('.m'), name: said('h3'), head: said('h3 + b'), text: said('h3 + b + p'), src: said('.src'), links: [...li.querySelectorAll('.src a')].map((a) => [a.textContent.replace(/\s*↗$/, ''), a.getAttribute('href')]) };
+  return { id: li.dataset.peer, kind: said('.m'), name: said('h3'), head: said('h3 + b'), text: said('h3 + b + p'), src: said('p.src'), pages: [...li.querySelectorAll('.pages a')].map((a) => [a.firstChild.textContent, a.getAttribute('href')]), read: li.querySelector('.pages time')?.dateTime ?? '', links: [...li.querySelectorAll('p.src a')].map((a) => [a.textContent.replace(/\s*↗$/, ''), a.getAttribute('href')]) };
 }));
-/** Opens the panel of a light and waits until its picture is there. */
+/** Opens the panel of a galaxy. */
 async function pick(page, id) {
   await page.locator(`${PAGE} [data-light="${id}"]`).click();
   await page.waitForSelector(`${PAGE} [data-panel="${id}"]`);
-  await page.waitForFunction((s) => [...document.querySelectorAll(`${s} [data-panel] img`)].every((i) => i.complete), PAGE);
 }
 const close = async (page) => { await page.keyboard.press('Escape'); await page.waitForSelector(`${PAGE} [data-panel]`, { state: 'detached' }); };
 
@@ -84,6 +95,8 @@ try {
   R.group('§2 · where each of them can be found');
   const lines = (list) => list.map((l) => l.join(' → ')), wrong = cards.flatMap((c) => { const has = lines(c.links), wants = lines(NINE[c.id].slice(1)); return has.join() === wants.join() ? [] : [`${c.id}: ${has.join(', ')}`]; });
   R.ok(cards.length === 9 && !wrong.length, `each card has its own links and no other, by their words and to the letter (${cards.flatMap((c) => c.links).length})`, wrong.join('\n'));
+  const planets = cards.filter((c) => lines(c.pages).join() !== lines(PAGES[c.id]).join() || !!c.pages.length !== /^\d{4}-\d{2}-\d{2}$/.test(c.read) || c.read > new Date().toISOString().slice(0, 10));
+  R.ok(!planets.length, `and each has the pages that are its planets, by name and address, with the day on which they were read (${cards.flatMap((c) => c.pages).length})`, planets.map((c) => `${c.id}: ${lines(c.pages).join(', ')} ${c.read}`).join('\n'));
   const all = await page.$$eval(`${PAGE} a`, (els) => els.map((a) => ({ href: a.getAttribute('href') ?? '', target: a.target, rel: a.rel })));
   const lost = [];
   for (const { href, target, rel } of all) {
@@ -91,7 +104,7 @@ try {
     else if (href.startsWith('/')) { if (!ROUTES.includes(href)) lost.push(`${href}: no such page`); }
     else if (target !== '_blank' || rel !== 'noopener noreferrer') lost.push(`${href}: ${target} ${rel}`);
   }
-  R.ok(all.length > 20 && !lost.length, `all ${all.length} links lead to a place on the page, to a page of the site, or out of it in a tab of its own with nothing sent along`, lost.join('\n'));
+  R.ok(all.length > 60 && !lost.length, `all ${all.length} links lead to a place on the page, to a page of the site, or out of it in a tab of its own with nothing sent along`, lost.join('\n'));
   const mac = cards.at(-1);
   R.ok(mac.id === 'mac' && mac.src === 'no site yet', 'the ninth is our own, and its card says that it has no site yet', mac.src);
 
@@ -122,13 +135,7 @@ try {
   R.ok(sum === XMRHUB, `XMRHUB’s is the one from after its relaunch (${sum.slice(0, 12)}…)`);
 
   R.group('§5 · the browser speaks to this site alone');
-  const panels = [];
-  for (const id of IDS) {
-    await pick(page, id);
-    panels.push(await page.$eval(`${PAGE} [data-panel]`, (e) => { const i = e.querySelector('img'); return [e.dataset.panel, i ? i.naturalWidth > 0 && i.currentSrc : '', i?.alt ?? '', e.querySelector('figcaption')?.textContent ?? ''].join('|'); }));
-    await close(page);
-  }
-  R.ok(panels.join('\n') === pictures.map((p) => [p.id, p.src ?? '', p.alt ?? '', p.says].join('|')).join('\n'), `the panel of each light shows the picture of its card, with the same words on it (${panels.length})`, panels.join('\n'));
+  for (const id of IDS) { await pick(page, id); await close(page); }
   await page.context().close();
 
   R.group('§6 · 390 px');

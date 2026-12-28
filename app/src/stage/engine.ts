@@ -7,7 +7,7 @@ import { camMat, type Lens } from "./camera";
 import { Geo } from "./geo";
 import { makeStage, type Mesh, type Shot } from "./gl";
 import { stepBack } from "./stills";
-import type { Scene, V3, View } from "./types";
+import type { Own, Scene, V3, View } from "./types";
 
 /** One picture that is asked for. */
 export interface Moment extends Omit<View, "project"> {
@@ -21,13 +21,13 @@ export interface Moment extends Omit<View, "project"> {
 }
 /** A scene that is built and can be drawn. */
 export interface Act {
-  readonly scene: Scene<any>;
+  readonly scene: Pick<Scene<any>, "still" | "places">;
   draw(m: Moment, set: Record<string, number>): Lens;
   /** The data changed: build once more. The old picture goes on until the new one is there. */
   again(data: unknown): Promise<void>;
   free(): void;
 }
-export type Make = () => Scene<any>;
+export type Make = () => Scene<any> | Own;
 export type Engine = ReturnType<typeof engine>;
 
 const pause = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -71,7 +71,12 @@ export default function engine(gl: WebGL2RenderingContext) {
   }
 
   async function act(make: Make, data: unknown): Promise<Act> {
-    const scene = make(), prog = S.program(scene.glsl), a = new Float32Array(64);
+    const scene = make();
+    if ("own" in scene) {
+      S.small();
+      return { scene, ...(await scene.own(gl)), again: async () => {} };
+    }
+    const prog = S.program(scene.glsl), a = new Float32Array(64);
     // glyph() draws letters from this face, and build() cannot wait for it
     await Promise.race([document.fonts?.load('500 60px "JetBrains Mono"').catch(() => 0), pause(3000)]);
     let mesh: Mesh | null = null, lens: Lens | undefined, turn = 0, gone = false;
@@ -99,7 +104,7 @@ export default function engine(gl: WebGL2RenderingContext) {
     act,
     /** One picture beside the stage, as an address for an <img>. */
     async photo(make: Make, data: unknown, w: number, h: number, pr: number, lossless: boolean): Promise<string> {
-      const scene = make(), prog = S.program(scene.glsl), W = Math.round(w * pr), H = Math.round(h * pr), c = document.createElement("canvas");
+      const scene = make() as Scene<any>, prog = S.program(scene.glsl), W = Math.round(w * pr), H = Math.round(h * pr), c = document.createElement("canvas");
       let mesh: Mesh | null = null;
       try {
         await Promise.race([document.fonts?.load('500 60px "JetBrains Mono"').catch(() => 0), pause(3000)]);

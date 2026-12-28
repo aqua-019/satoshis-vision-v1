@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>V7 mockup: Peers as nine galaxies</title>
+<style>
+/* Approved by Aqua on 28 Dec 2026. Stage, title, words and dock are those of app/src/v7/frame.css; what begins with .g- is new. */
+:root { --voice: "Newsreader Variable", Newsreader, Georgia, serif; --sans: "Geist Variable", Geist, system-ui, sans-serif; --mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, monospace;
+  --ink: #f3ece4; --mut: #cfc6ba; --low: #978f82; --hue: #ffb070; --stage: max(760px, calc(100dvh - 54px)); }
+* { box-sizing: border-box; } [hidden] { display: none !important; } body { margin: 0; background: #060507; color: var(--ink); font: 400 16px/1.5 var(--sans); }
+.bar { height: 54px; border-bottom: 1px solid #1d1a17; background: #000; }
+.stage { position: relative; height: var(--stage); overflow: hidden; isolation: isolate; background: #060507; }
+.stage canvas { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.stage.turning canvas { cursor: grabbing; }
+.stage::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: linear-gradient(90deg, rgba(5, 5, 6, .66), rgba(5, 5, 6, .30) 26%, transparent 44%); }
+h1 { margin: 0; font: italic 500 clamp(44px, 5.3vw, 78px)/.98 var(--voice); letter-spacing: -.022em; max-width: 5.13em; } h1 em { font-weight: 600; color: var(--hue); }
+.btn { display: inline-flex; align-items: center; justify-content: center; height: 40px; padding: 0 14px; border: 1px solid #3a332b; border-radius: 10px; background: rgba(9, 9, 12, .72); color: var(--ink); font: 500 13px/1 var(--mono); text-decoration: none; cursor: pointer; } .btn:hover { border-color: var(--c, #ffb070); } :is(.btn, .g-name):focus-visible { outline: 2px solid var(--c, #ffb24a); outline-offset: 2px; }
+
+/* names over the picture: a link for each galaxy, and for each planet of the one that is visited */
+.g-name, .g-hub { position: absolute; left: 0; top: 0; text-align: center; white-space: nowrap; text-decoration: none; color: var(--ink); text-shadow: 0 0 2px #060507, 0 0 4px #060507, 0 0 8px #060507, 0 0 15px #060507; transition: opacity .45s; }
+.g-name { padding: 3px 7px; border-radius: 7px; } .g-name b { display: block; font: italic 500 21px/1.1 var(--voice); } .g-name span, .g-hub span { display: block; font: 400 12px/1.35 var(--mono); color: var(--c, #7fdcaa); } .g-name:hover b { color: var(--c); }
+.g-name.planet { font: 400 13px/1.25 var(--mono); padding: 3px 6px; } .g-name.planet:hover { color: var(--c); }
+.g-hub { font: 500 13px/1.25 var(--voice); letter-spacing: .1em; pointer-events: none; } .g-hub span { letter-spacing: 0; }
+.off { opacity: 0; pointer-events: none; }
+.words { position: absolute; left: 28px; top: 66px; z-index: 1; width: 400px; pointer-events: none; } .words > * > * { pointer-events: auto; } .words > div { position: absolute; inset: 0 0 auto; transition: opacity .5s; }
+.lede { margin: 18px 0 0; max-width: 27ch; text-wrap: pretty; font-size: 18px; color: var(--mut); text-shadow: 0 0 6px #060507, 0 0 12px #060507; }
+.g-panel .kind { font: 500 12.5px/1.4 var(--mono); color: var(--c); } .g-panel h2 { margin: 6px 0 0; font: italic 500 clamp(38px, 4.2vw, 60px)/1 var(--voice); letter-spacing: -.02em; } .g-panel p { margin: 14px 0 0; max-width: 40ch; color: var(--mut); text-shadow: 0 0 6px #060507, 0 0 12px #060507; } .g-panel p + p { margin-top: 10px; font-size: 14.5px; color: #b3aa9c; } .g-panel .do { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+.dock { position: absolute; inset: auto 28px 22px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; pointer-events: none; } .dock > * { pointer-events: auto; } .dock .low { font: 500 12px/1.35 var(--mono); color: var(--low); text-shadow: 0 0 6px #060507; } .g-hands { display: flex; gap: 7px; margin-left: auto; } .g-hands .btn { width: 40px; padding: 0; font-size: 16px; }
+
+/* up to 1,199 px the words stand over and under the picture, as approved */
+@media (max-width: 1199px) {
+  .stage { height: auto; overflow: visible; } .stage::after { display: none; } .stage canvas, .g-names { position: absolute; inset: 0 0 auto; height: var(--pic); } .stage { --pic: 640px; }
+  .words { position: static; width: auto; padding: var(--pic) 20px 0; } .words > div { position: static; } .words > div.off { display: none; } h1 { position: absolute; left: 20px; top: 18px; font-size: 27px; max-width: none; letter-spacing: 0; } .g-far:not(.off) .lede { margin-top: 14px; font-size: 16px; max-width: 58ch; }
+  .g-panel { padding-top: 14px; } .g-panel h2 { font-size: 30px; } .g-panel p { margin-top: 8px; font-size: 15px; } .g-panel .do { margin-top: 14px; } .dock { position: static; padding: 14px 20px 26px; } .g-name b { font-size: 18px; }
+}
+@media (max-width: 560px) { .stage { --pic: 700px; } h1 { font-size: 23px; left: 16px; } .words { padding-inline: 16px; } .dock { padding-inline: 16px; } .g-name b { font-size: 16px; } .g-name:not(.planet) span { display: none; } }
+@media (prefers-reduced-motion: reduce) { .g-name, .g-hub, .words > div { transition: none; } }
+</style>
+</head>
+<body>
+<div class="bar"></div>
+<div class="stage">
+  <canvas aria-hidden="true"></canvas>
+  <div class="g-names"><div class="g-hub">XMR.IRISH<span>vouches for all nine</span></div></div>
+  <div class="words">
+    <div class="g-far"><h1>The projects <em>we stand beside.</em></h1><p class="lede">Nine galaxies round one clover. Each is its own project, and we vouch for all of them. The small planets are their pages.</p></div>
+    <div class="g-panel off" aria-live="polite"><span class="kind"></span><h2></h2><p></p><p></p><div class="do"><a class="btn go" target="_blank" rel="noopener noreferrer"></a><button class="btn back"></button></div></div>
+  </div>
+  <div class="dock"><a class="btn all" href="#nine">See all nine ↓</a><span class="low">Click a galaxy to fly there. Pinch or + and − to zoom, drag to turn.</span><div class="g-hands"><button class="btn" data-do="prev" aria-label="Previous">‹</button><button class="btn" data-do="next" aria-label="Next">›</button><button class="btn" data-do="out" aria-label="Zoom out">−</button><button class="btn" data-do="in" aria-label="Zoom in">+</button></div></div>
+</div>
+<script>
+/*DATA*/
+
+/*SCENE*/
+
+/*PAGE*/
+</script>
+</body>
+</html>

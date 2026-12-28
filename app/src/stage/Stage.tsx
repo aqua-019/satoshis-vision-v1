@@ -12,12 +12,12 @@ import { observeDrawable } from "@/design/usePageActive";
 import { useReducedMotion } from "@/design/useReducedMotion";
 import { dial, hold, open, photo, quiet, tell, type Open, type Pinned } from "./host";
 import { TALL, markOf, stillOf } from "./stills";
-import type { Place, Scene, View } from "./types";
+import type { Own, Place, Scene, View } from "./types";
 
 const useIsoLayoutEffect = typeof window !== "undefined" ? React.useLayoutEffect : React.useEffect;
 const Pins = React.createContext<Set<Pinned> | null>(null);
 
-type Load<D> = () => Promise<{ default: () => Scene<D> }>;
+type Load<D> = () => Promise<{ default: () => Scene<D> | Own }>;
 
 export interface StageProps<D> {
   id: string;
