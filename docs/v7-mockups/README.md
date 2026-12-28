@@ -38,6 +38,22 @@ page is L2's own work and may be taken over; `verify-landing` opens it and holds
 | `home-timeline/desktop.jpg` | 450,545 | `56e036df1438abd7b9c70014a51087033a89d478ea72af88a2d3e2c3ccbb5398` | How it looks at 1,440 px |
 | `home-timeline/phone.jpg` | 269,645 | `3e6a94f08dc738ef80325cab75a3007ce633c25c495af5ce6f3c1db9334fc34e` | How it looks at 390 px |
 
+## The nine galaxies on Peers, in `peers-galaxies/`
+
+Added by XMRIRISH-20261228-87. Aqua approved the picture on 28 Dec 2026, in its second version. It takes the place of the nine
+lighthouses on `/operate/peers`. The page is L2's own work and may be taken over; `verify-stage` opens it and compares the page's
+picture with it.
+
+| File | Bytes | SHA-256 | Authoritative for |
+|---|---|---|---|
+| `peers-galaxies/peers-galaxies.html` | 61,944 | `9f37bb5cdd249c2f5b8a22109ab9b9df29214fc47e4fec66cf3a8a9f4c2a6026` | The picture, the words and the hands, in one file |
+| `peers-galaxies/all-nine.jpg` | 138,125 | `bc983d67a636efacb180085a13f012271e0b2592693c991db940febfae7184c5` | All nine at 1,440 px |
+| `peers-galaxies/one-galaxy.jpg` | 91,944 | `484886641e47d74c35f0424994eb264cd2665dcbaf12e8984f6a7a06fb5df737` | One galaxy at 1,440 px |
+| `peers-galaxies/one-planet.jpg` | 102,610 | `a82893700bbee14a317caf952e1dca8e5cbb8cefa235cd177e753b08c9e9b24d` | One planet at 1,440 px |
+| `peers-galaxies/phone.jpg` | 157,389 | `aa5a153d99cf5a4238f407d6fe19e0f56d97df8d2184fc816a374659c51d02bc` | How it looks on a phone |
+
+`build.mjs` puts `page.html`, `data.js`, `scene.js` and `page.js` together into `peers-galaxies.html`.
+
 ## The five files
 
 Each file is the artifact's page source, saved unchanged from the version named in the table.
