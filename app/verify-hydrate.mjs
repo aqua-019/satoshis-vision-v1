@@ -1254,6 +1254,8 @@ try {
       ['/About/Terms?x=A#legal', '/about/terms?x=A#legal', `[data-v7-page="${folderAt('/about/terms').id}"]`],
       [`/Live/Mempool/tx/${TXID}`, `/live/mempool/tx/${TXID.toLowerCase()}`, '[data-mm-root]'],
       ['/Nowhere', '/nowhere', '[data-v7-page="gap"]'],
+      // two slashes at its head: by itself this would be the address of another site
+      ['//Nowhere.invalid/x', '//nowhere.invalid/x', '[data-v7-page="gap"]'],
     ]) {
       const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
       await installApiMocks(ctx);
