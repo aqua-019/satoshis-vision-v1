@@ -2205,7 +2205,9 @@ const ROUTE_BUDGET_GZ = {
    `tree.worker`, `geometry` and `parts`. §3e holds that nothing else loads one of them. */
 /* -84 — RE-CENTRED 63 -> 67, the band's width untouched. The build measures 70 against the base's 66, and each of the four
    that came is the river's: `RiverStrip`, `river`, `boot/river` and `river-told`. §3e holds that only Home loads them. */
-const CHUNK_COUNT = 67;
+/* -86 — RE-CENTRED 67 -> 70, the band's width untouched. The build measures 73 against the base's 71, and both that came can be
+   named: `storm`, behind the ribbon of the mempool, and `Code`, the card of the code on Home. §3h holds that each has one page. */
+const CHUNK_COUNT = 70;
 const CHUNK_BAND = 4;
 
 /* ── XMRIRISH-20261226-54 · THE PAGES IN FOLDERS HAVE THEIR LIMITS BESIDE THEM ──
@@ -2408,6 +2410,23 @@ const HM_JS = new Set(hmJsOk ? [hmJsFile, ...cutFrom(hmJsFile)] : []);
 const HM_GL = new Set(hmBootOk ? [hmBootFile, ...cutFrom(hmBootFile)] : []);
 const HM_CSS = new Set(hmCssOk ? hmCssFiles : []);
 
+/* ── XMRIRISH-20261228-86 · AND TWO FILES THAT COME LATER ───────────────────
+ * The storm behind the ribbon comes after the mempool page, where the browser has WebGL 2, and the card of the code
+ * after Home, with its feeds. Each is taken out of the site's rows while only the script of its page loads it, and
+ * only later. Each limit is what was measured plus 2,000 bytes (Node 22, zlib level 9):
+ *   assets/storm-*.js   raw 11,161
+ *   assets/Code-*.js    raw 7,463 */
+const later = (facade, page, pageOk, limit) => {
+  const own = graph.chunks.filter((c) => c.facadeModuleId?.replace(/\\/g, '/').endsWith(facade)).map((c) => c.fileName), file = own.length === 1 ? own[0] : null;
+  const by = graph.chunks.flatMap((c) => [...(c.imports.includes(file) ? [`${c.fileName}, at once`] : []), ...(c.dynamicImports.includes(file) ? [c.fileName] : [])]);
+  return { file, by, limit, ok: pageOk && file !== null && !EAGER.has(file) && by.join() === page && pathsWith(file).length === 0 };
+};
+const LATER = {
+  'the storm behind the ribbon': later('src/moneromempool/storm.ts', mmJsFile, mmJsOk, 13_161),
+  'the card of the code': later('src/landing/Code.tsx', hmJsFile, hmJsOk, 9_463),
+};
+const LATER_JS = new Set(Object.values(LATER).flatMap((x) => (x.ok ? [x.file] : [])));
+
 /* ── XMRIRISH-20261226-55 · AND THE STYLESHEET OF THE MAP BEHIND "ALL PAGES" ──
  * What comes with the first press on its button may weigh 9,000 bytes gzip, without its pictures:
  * the map's script and stylesheet, and the dialog it stands in. No page loads any of it by itself,
@@ -2456,7 +2475,7 @@ const treeCssOk = treeCss.length === 1 && treeLinked.join() === `${TREE_ROUTE.sl
 const TREE_JS = new Set(treeJsOk ? treeFiles : []);
 const TREE_CSS = new Set(treeCssOk ? treeCss : []);
 
-const siteJs = minus(jsFiles, MM_JS, UPD_JS, UPD_FACTS, HM_JS, HM_GL, HM_RIVER, TREE_JS, V7_JS);
+const siteJs = minus(jsFiles, MM_JS, LATER_JS, UPD_JS, UPD_FACTS, HM_JS, HM_GL, HM_RIVER, TREE_JS, V7_JS);
 const siteCss = minus(cssFiles, MM_CSS, UPD_CSS, HM_CSS, MAP_CSS, TREE_CSS, V7_CSS);
 
 BUDGETS.eagerJsGz += room('gz', EAGER);
@@ -2532,6 +2551,7 @@ R.info(`hmBootRaw      ${kb(hmBootRaw)}    ${kb(HM_BUDGET.bootRaw)}   ${pct(hmBo
 R.info(`hmBootGz       ${kb(hmBootGz)}    ${kb(HM_BUDGET.bootGz)}   ${pct(hmBootGz, HM_BUDGET.bootGz)}`);
 R.info(`hmRiverRaw     ${kb(hmRiverRaw)}    ${kb(HM_BUDGET.riverRaw)}   ${pct(hmRiverRaw, HM_BUDGET.riverRaw)}`);
 R.info(`hmCssGz        ${kb(hmCssGz)}    ${kb(HM_BUDGET.cssGz)}   ${pct(hmCssGz, HM_BUDGET.cssGz)}`);
+for (const [name, x] of Object.entries(LATER)) R.info(`  ${name}, carved out as well: ${x.ok ? `${x.file} ${kb(x.raw = sum([x.file], 'raw') + INFLATE)} of ${kb(x.limit)}` : 'none'}`);
 R.info(`  the map behind "All pages": ${mapFiles.join(', ') || 'none'}`);
 R.info(`mapGz          ${kb(mapGz)}    ${kb(MAP_GZ)}   ${pct(mapGz, MAP_GZ)}`);
 R.info(`  the Tree, carved out as well: ${[...TREE_JS, ...TREE_CSS].join(', ') || 'none'}`);
@@ -2707,6 +2727,12 @@ R.group('3f · XMRIRISH-20261226-55 · the map behind "All pages", which comes w
 R.ok(mapOk, `one lazy script and one stylesheet, and no page loads either by itself (${mapFiles.join(', ') || 'none'})`,
   `scripts: ${mapChunks.map((c) => c.fileName).join(', ') || 'none'} · first loads with it: ${pathsWith(mapFile).join(', ') || 'none'}`);
 R.ok(mapOk && mapGz <= MAP_GZ, `with the dialog it stands in ${mapGz} B gzip ≤ ${MAP_GZ}, without its pictures`);
+
+R.group('3h · -86 · what one page loads later, carved out in the same way');
+for (const [name, { file, by, limit, ok, raw }] of Object.entries(LATER)) {
+  R.ok(ok, `${name} is one file, which only the script of its page loads, and only later (${file ?? 'none'})`, `loaded by: ${by.join(' · ') || 'none'}`);
+  R.ok(ok && raw <= limit, `${name} ${raw} B raw ≤ ${limit}`, 'its own ceiling, the measured size + 2,000');
+}
 
 R.group('3g · -58 · the Tree\'s scripts and stylesheet, carved out in the same way');
 R.ok(treeJsOk,

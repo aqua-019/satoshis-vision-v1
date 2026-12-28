@@ -1057,7 +1057,9 @@ for (const [width, height, some] of [[1440, 900], [390, 844], [820, 1180, ['/', 
     for (const [, [path, want]] of next) {
       await page.goto(BASE + path, { waitUntil: script ? 'domcontentloaded' : 'load' });
       if (script) await soft(alive(page));
-      const got = await marks(page);
+      // the row brings the open page into view once the script runs
+      let got = await marks(page);
+      for (let i = 0; got !== want && i < 40; i++) { await page.waitForTimeout(100); got = await marks(page); }
       if (got !== want) bad.push(`${path}: ${got}, not ${want}`);
       const held = script ? await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(window.__held))))) : ['-'];
       if (held.length !== 1) moved.push(`${path}: ${held.join(', then ')}`);

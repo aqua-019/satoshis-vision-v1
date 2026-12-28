@@ -267,16 +267,20 @@ export async function boot(name) {
   const { ok } = R;
   R.ok = (good, ...words) => { const said = SAYS.getStore(); if (said) said.push([good, ...words]); else ok(good, ...words); return good; };
   let engine;
-  ({ browser, engine } = await launchChromium());
+  // Without 3D the ribbon has the streaks of the fee weather, as the tiers and the next block do. The storm is drawn where a page is opened with `gl`
+  ({ browser, engine } = await launchChromium({ flat: true }));
   R.info(`engine: ${engine} · base ${BASE}`);
 }
+let drawing;
+/** Another browser beside it, which has WebGL. */
+const withGl = () => (drawing ??= launchChromium({ gl: true }).then((x) => x.browser));
 export const LOGS = [];   // every load of the page, for §11
 
 /** Until the page runs by its own script, which asks for the pool's list at once. The static file has every box and button before that, and a press on one is lost. */
 export const running = (page) => page.waitForFunction(() => window.__rq.some(([u]) => u === '/api/xmr/mempool/queue'), null, { timeout: 15_000 });
-/** `before`: what is done with the page before it is asked for. `mm: false`: another page of the site. */
-export async function open(w, { qs = '', width = 1440, height = 900, reduce = false, dpr = 1, mm = true, init = null, path = '/live/mempool', touch = false, before = null } = {}) {
-  const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: dpr, hasTouch: touch, reducedMotion: reduce ? 'reduce' : 'no-preference' });
+/** `before`: what is done with the page before it is asked for. `mm: false`: another page of the site. `gl`: in a browser with WebGL. */
+export async function open(w, { qs = '', width = 1440, height = 900, reduce = false, dpr = 1, mm = true, init = null, path = '/live/mempool', touch = false, before = null, gl = false } = {}) {
+  const ctx = await (gl ? (await withGl()) : browser).newContext({ viewport: { width, height }, deviceScaleFactor: dpr, hasTouch: touch, reducedMotion: reduce ? 'reduce' : 'no-preference' });
   const page = await ctx.newPage();
   const log = { qs, reqs: [], console: [], errors: [] };
   page.on('request', (r) => log.reqs.push(r.url()));
