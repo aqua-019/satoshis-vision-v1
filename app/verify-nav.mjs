@@ -1124,11 +1124,22 @@ part('§18 · the bar of the phone', async ({ tab, same, ok }) => {
     const there = await soft(goes.waitForFunction(([l, p]) => { const a = document.querySelector('.n-row [aria-current="page"]'), b = a?.getBoundingClientRect(); return location.pathname + location.search === p && a?.textContent === l && b.left >= 0 && b.right <= innerWidth; }, [l, p], { timeout: 4000 }));
     if (!there) lost.push(`${how} ${l}: ${await goes.evaluate(() => { const a = document.querySelector('.n-row [aria-current="page"]'), b = a?.getBoundingClientRect(); return `${a?.textContent} at ${Math.round(b?.left)} to ${Math.round(b?.right)}`; })}`);
   };
+  // a page can grow while it loads, the tree from 6,500 to 24,800 px, and its door goes down with it, away from the finger. So it is tapped once the page
+  // has kept its height for half a second, and again if the page has moved all the same and the finger met something else. A door that is met is not tapped twice
+  const door = async () => {
+    for (let i = 0; i < 5; i++) {
+      await soft(goes.waitForFunction(() => { const high = document.documentElement.scrollHeight, now = performance.now(); if (window.__high !== high) { window.__high = high; window.__since = now; } return now - window.__since > 500; }, null, { timeout: 10_000 }));
+      await goes.evaluate(() => { window.__met = null; addEventListener('click', (e) => { window.__met = !!e.target.closest('.n-next'); }, { capture: true, once: true }); });
+      await goes.locator('.n-next').tap();
+      await soft(goes.waitForFunction(() => window.__met !== null, null, { timeout: 1000 }));
+      if (await goes.evaluate(() => window.__met)) return;
+    }
+  };
   const [updates, learn, [take]] = ['updates', 'learn', NAV_IA.at(-1).key].map((k) => pagesOf(word(k)));
-  for (const x of updates.slice(1)) { await goes.locator('.n-next').tap(); await follows('the door to', x); } // the protocols, one address but for what follows the "?"
+  for (const x of updates.slice(1)) { await door(); await follows('the door to', x); } // the protocols, one address but for what follows the "?"
   await goes.locator(`.n-bar a[href="${learn[0].p}"]`).tap();
   await follows('the bar to', learn[0]);
-  for (const x of learn.slice(1)) { await goes.locator('.n-next').tap(); await follows('the door to', x); }
+  for (const x of learn.slice(1)) { await door(); await follows('the door to', x); }
   await goes.locator('.n-bar a').last().tap();
   await follows('the bar to', take);
   await goes.goBack();
