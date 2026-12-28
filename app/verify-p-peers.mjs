@@ -249,12 +249,13 @@ try {
     R.ok(!lies.length, 'and no name of a planet lies on the words of the one that is open', lies.join(', '));
     await p.keyboard.press('Escape');
     const back = await heading('kyc.rip'), at = () => p.evaluate(() => document.activeElement.dataset.light ?? document.activeElement.dataset.panel ?? document.activeElement.tagName);
-    await until(([s]) => [...document.querySelectorAll(`${s} .ptag:not([data-off])`)].some((e) => e.textContent === 'Ripley wallet'));
-    await moon.focus(); await p.keyboard.press('Enter');
+    // a name that comes back cannot have the focus in its first picture or two, and without a graphics card those take a second
+    const took = await until(([s]) => { const e = [...document.querySelectorAll(`${s} .ptag:not([data-off])`)].find((e) => e.textContent === 'Ripley wallet'); e?.focus(); return !!e && document.activeElement === e; });
+    await p.keyboard.press('Enter');
     const again = await heading('Ripley wallet');
     await p.waitForTimeout(2500);   // until it is there, and its name is gone
     const read = await at();
-    R.ok(again && read === 'kycrip', `a planet can be picked by keyboard, too, and the focus comes to its words (focus on ${read})`);
+    R.ok(took && again && read === 'kycrip', `a planet can be picked by keyboard, too, and the focus comes to its words (focus on ${read})`);
     // a press on the picture takes the focus away from the words, and the way back leads to the name nevertheless
     await p.mouse.move(760, 780); await p.mouse.down(); await p.mouse.move(790, 780, { steps: 4 }); await p.mouse.up();
     const away = await at();

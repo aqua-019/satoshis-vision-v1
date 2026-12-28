@@ -121,7 +121,7 @@ The nine projects we stand beside are nine galaxies round one clover.
 - [ ] The parts that are new are green in CI: `verify-p-peers` §2, the galaxy itself, and §5 · `verify-peers` §2, the planets · `verify-stage`, `peers`.
 - [x] No gate has lost an assertion but those about lamps, beams and the picture in the panel, which the page no longer has. (the review listed what went. The one that was loosened without need, the count of the names, is as strict as before)
 - [x] The typecheck, the build, the static gates and `verify:bundle` are green with the limits of the change, and none was raised beyond them. (GATE-TALLY)
-- [x] `director-quality` read the diff once in a fresh context, and no finding of Medium or higher is left. (REVIEW: three of the four of Medium are repaired. The fourth would change the look of the cards, so it stands in NOTES 1, by part C)
+- [x] `director-quality` read the diff once in a fresh context, and no finding of Medium or higher is left. (REVIEW: three of the four of Medium are repaired. The fourth would change the look of the cards, and is ruled: it comes in 7.1, NOTES 1)
 - [x] The foot of the built site has the new release number, and the log's last line is that of this handoff, with the same number and in the same commit. (`v7 · r2` in both, one commit)
 - [ ] CI has run on the branch, and every shard is green but for the lines that section 4 names. Section 7 is filled, with `NOTES:`, and `status:` is `done`, so that `aqua-gate` is green on the last commit.
 - [x] The pull request into `main` is open as a draft, with the title and the text above and Known limits. (#315)
@@ -139,10 +139,10 @@ npm run verify:bundle
 
 ## 7 · REPORT
 
-STATUS: done. Parts A to D, a commit for each. One finding of the review waits for a ruling (NOTES 1).
+STATUS: done. Parts A to D, a commit for each, and one more for a step of `verify-p-peers` that CI found (LOOP LOG). The finding of the review that was open is ruled (NOTES 1).
 MODEL: the lead alone, on the session's configured model, and `director-quality` for part C. No other seat, no workflow.
 EFFORT: `printenv CLAUDE_EFFORT` printed `xhigh`.
-GATE-TALLY: after B and at the end: typecheck 0 · build 0 · `verify:static` 0 · `verify:bundle` 224 passed, 0 failed, with the limits of the change. Here, too, for the lines of part C: `verify-p-peers` 44 passed, 0 failed on the repaired build, and on the build of B its four new or changed lines of §5 are red and all others green.
+GATE-TALLY: after B and at the end: typecheck 0 · build 0 · `verify:static` 0 · `verify:bundle` 224 passed, 0 failed, with the limits of the change. Here, too, for the lines of part C: `verify-p-peers` 44 passed, 0 failed on the repaired build, and on the build of B its four new or changed lines of §5 are red and all others green. After the step that CI found, in CI's browser on the same build: `verify-p-peers` 44 passed, `verify-peers` 22 passed, 0 failed in both, and `verify:static` 0.
 REVIEW: `director-quality`, once, on `418c3f4`: no High, 4 Medium, 6 Low, 5 nits. Repaired in part C, and nothing of it can be seen but a cursor and the ring of the focus:
 - `scene.ts`, `page.tsx`, `hands.ts` (Medium): with a galaxy open, a click on another one flies there, as in the mockup. It led back to all nine.
 - `page.tsx` (Medium): a planet that is picked leads to its words with the focus. The focus fell to nowhere.
@@ -152,8 +152,8 @@ REVIEW: `director-quality`, once, on `418c3f4`: no High, 4 Medium, 6 Low, 5 nits
 - `hands.ts` (Low, nit): the second half of a double click does not lead out · the arrows to the left and right turn the picture · a button let go unseen holds nothing.
 - `page.css` (Low): on the still two fingers make the page larger again, and the cursor promises no grab.
 SCENARIO-STATUS: none, normal mode
-LOOP LOG: CI on B, `418c3f4`: 13 of 15 shards green. Red: 12, `verify-p-peers` §5, repaired in C · 5, `verify-vitals`, Home's blocking time, a known line. The run on C was not waited for. For the run that counts, see the box about CI.
-DECISIONS: Aqua, 28 Dec 2026: the network of the cloud environment also allows the host of this branch's preview. That host alone, for this environment.
+LOOP LOG: CI on B, `418c3f4`: 13 of 15 shards green. Red: 12, `verify-p-peers` §5, repaired in C · 5, `verify-vitals`, Home's blocking time, a known line. CI on C, `1fe115e`, and on D, `18f6849`: 12 red in both, two lines of `verify-p-peers` §5 that part C had added or changed. The gate gave the focus to the name of a planet once, in the moment when it came back. For its first picture or two such a name is still `visibility: hidden` and takes no focus, and in CI that lasts up to a second. So Enter opened nothing. The page is right: it tries again with every picture. The gate now waits until the name has the focus. Shown in CI's browser, Chromium 148, with a name that is slow to come back: the old step opens nothing, the new one opens the planet, and with a name that never comes back the new one is red. In the container's Chromium 159 the old step waits by itself, so part C was green here. Also red on D: 2, `verify-mm-insp`, a known line · 5, `verify-vitals`, on Home. For the run that counts, see the box about CI.
+DECISIONS: Aqua, 28 Dec 2026: the network of the cloud environment also allows the host of this branch's preview. That host alone, for this environment. · Aqua, 28 Dec 2026: in this release the cards keep the links alone. What each of the 46 planets is for comes in 7.1, folded up on each card, and until then it stands in the known limits. For the cards of Peers only.
 LEDGER-LINE: none.
 INFERRED: "it gets the number" of part D: `main` was at r1 when D was written, so this is r2, and -86, which also says r2, takes the next one if it comes second.
 SCOPE SWEEP: under `app/` the 21 files of the change and `siteVersion.ts`. Part C touches five of the 21. No limit raised.
@@ -161,10 +161,12 @@ DISCLOSED:
 1. The preview is behind Vercel's sign-in. To open it in a browser takes a link with a token in it, and section 4 forbids to read one. So boxes 2 and 3 were done in Chromium without a graphics card on the build of the same commit, `1fe115e`, and the preview serves the same files: a script that names the entry has the same MD5 in both, and from there the hashed names lead to the page and its scene. The commit of part D changes the number alone. No iPhone, no Safari and no real graphics card has seen it.
 2. The tool that read those files makes a share link for the deployment, which ends after 23 hours. No link and no token was printed.
 3. One combined command was refused, because it read a field with "merge" in its name. It was not tried another way.
+4. The step of `verify-p-peers` that was repaired after D has not been read in a fresh context: the one review was over. What shows that it holds stands in LOOP LOG.
+5. Part C's gate was pushed after a run in the container's own browser alone. A run in CI's would have shown the two red lines before the push.
 PR: #315 into `main`, a draft, `r2 · Peers as nine galaxies`.
 LOG-LINE: see part D
 NOTES:
-1. **For L2 to rule before the merge (Medium).** What each of the 46 planets is for can be read only in the moving picture. With reduced motion, without a graphics card or without a script the cards have the links and the day, but not these sentences. Section 1 says that all of it is there without the picture, section 3 asks for links alone. The repair is a sentence beside each link, and it changes how the cards look.
+1. **Ruled, see DECISIONS (a Medium of the review).** What each of the 46 planets is for can be read only in the moving picture. With reduced motion, without a graphics card or without a script the cards have the links and the day, but not these sentences. Section 1 says that all of it is there without the picture, section 3 asks for links alone. The sentences come in 7.1.
 2. Left as they are, all small: motion switched off while the programs are made leaves one picture that stands still over the still (`host.ts`, older than this change and shared by all scenes) · a galaxy opened by its address at 1,200 px keeps a dark ground that is a little too high until the next step (its repair changes the look) · a context lost while the programs are made leaves a line in the console, and the still stays · two in the engine that only a scene to come could meet.
 3. A drag that begins on a name turns nothing, as in the mockup, because a name is a link.
 4. Red and known in CI: comes with the box about CI.
