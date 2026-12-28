@@ -2,7 +2,7 @@
 /**
  * verify-landing.mjs — Home as a reader finds it once the boot is over: that it fits, that its live tail shows what the feeds bring, what
  * stands there when they are silent, what its doors say, that every name of the river stands where the mockup has it and leads to its stop,
- * that the water moves, and that the orb lies in its place.
+ * that the water moves, that the card of the code says what its feed says, and that the orb lies in its place.
  *
  * What can be known of it without opening it is the subject of verify-home.mjs, the boot's that of verify-coldboot.mjs.
  *
@@ -20,7 +20,7 @@ import { EVENTS } from './src/v7/timeline/facts.ts';
 
 const R = makeReporter('verify-landing');
 const { browser } = await launchChromium();
-const DASH = '—';
+const DASH = '—', SNAP_AT = new Date(AT * 1000).toISOString();
 const clock = (seconds) => `${new Date(seconds * 1000).toISOString().slice(11, 19)} UTC`;
 
 /** Without WebGL 2 the words are the same, and nothing has to be drawn for them. */
@@ -523,6 +523,59 @@ await inParts(R, [
         `at ${width} px its ${count} names, their dates and links, both ends and a band of light stand in their places`, JSON.stringify([names.length, lights, bad.slice(0, 4), paint]));
       await page.context().close();
     }
+  }),
+
+  part('code', 'the card of the code says what the feed says', async (ok) => {
+    // ten releases of each network and twenty merges, all made up, some of them close together. Newest first, as the feed has them
+    const DAY = 864e5, NOW = AT * 1000, iso = (t) => new Date(t).toISOString();
+    const main = [9, 60, 71, 161, 218, 280, 339, 392, 433, 477].map((d, i) => ({ tag: `v0.18.${9 - i}.5`, name: i ? `Made-up Release ${9 - i}` : '', publishedAt: iso(NOW - d * DAY), url: `https://github.com/monero-project/monero/releases/tag/v0.18.${9 - i}.5`, prerelease: false }));
+    const test = [51, 82, 203, 230, 231.4, 314, 341, 407, 421, 427].map((d, i) => ({ tag: `v0.19.0.0-${i < 5 ? 'beta' : 'alpha'}.${10 - i}.1`, name: `Made-up test ${10 - i}`, publishedAt: iso(NOW - d * DAY), url: `https://github.com/seraphis-migration/monero/releases/tag/t${10 - i}`, prerelease: true }));
+    const merged = Array.from({ length: 20 }, (_, i) => ({ number: 9000 - i, title: `made-up change \`${i}\``, mergedAt: iso(NOW - (19 + i * 9.3) * DAY), url: `https://github.com/monero-project/monero/pull/${9000 - i}`, author: `author${i}` }));
+    const milestone = { title: 'made up', openItems: 5, closedItems: 16, url: 'https://github.com/monero-project/monero/milestone/9' };
+    const feed = (over = {}) => ({ source: 'codebase', status: 'live', polledAt: SNAP_AT, releases: { mainnet: main, stressnet: test }, merged, milestone, ...over });
+    const near = async (w, width = 1440, before) => {
+      const page = await home(w, { width, first: before });
+      await answered(page);
+      await page.locator('#doors').scrollIntoViewIfNeeded();
+      await page.waitForSelector('#newest');
+      return page;
+    };
+    const short = (tag) => tag.replace(/^v0\.19\.0\.0-(\w+)\./, '$1 ').replace(/^v/, ''), when = (t) => new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).replace('Sept', 'Sep');
+    for (const [width, posts] of [[1440], [1440, 3], [1024], [390], [320]]) {
+      const w = world({ code: feed(), ...(posts ? { posts: [1, 2, 3].map((n) => ({ id: `${n}`, username: 'made_up', text: `A made-up post, the ${n}.`, created_at: '2026-12-15T09:30:00Z', url: `https://x.com/made_up/status/${n}` })), accounts: [{ username: 'made_up', name: 'Made Up' }] } : {}) });
+      const page = await near(w, width);
+      await page.waitForFunction(() => document.querySelectorAll('.h-line em').length > 5);
+      const got = await page.evaluate(() => {
+        const line = document.querySelector('.h-line'), l = line.getBoundingClientRect(), of = (e) => { const r = e.getBoundingClientRect(); return { words: e.textContent, test: e.matches('.is-test'), l: r.left - l.left, r: r.right - l.left, t: r.top - l.top, b: r.bottom - l.top }; };
+        return { wide: l.width, names: [...line.querySelectorAll('em')].map(of), ticks: [...line.querySelectorAll('time')].map(of), tall: [...document.querySelectorAll('.h-col')].map((e) => Math.round(e.getBoundingClientRect().height)), top: [...document.querySelectorAll('.h-col')].map((e) => Math.round(e.getBoundingClientRect().top)),
+          facts: [...document.querySelectorAll('.h-facts > a')].map((a) => [a.getAttribute('href'), a.innerText.replace(/\s+/g, ' ').trim()]), dots: [document.querySelectorAll('.h-items i').length, document.querySelectorAll('.h-items .is-open').length] };
+      });
+      // where a release stands, reckoned here: from its day, between the oldest of all and now
+      const all = [...main, ...test].map((r) => Date.parse(r.publishedAt)), first = Math.min(...all, ...merged.map((m) => Date.parse(m.mergedAt))), from = first - (NOW - first) * 0.036, x = (t) => 20 + ((got.wide - 48) * (t - from)) / (NOW - from);
+      const off = got.names.flatMap((n) => { const r = [...main, ...test].find((r) => short(r.tag) === n.words); if (!r) return [`${n.words}: no such release`]; const at = x(Date.parse(r.publishedAt)); return Math.min(Math.abs(n.l - at - 5), Math.abs(at - 5 - n.r)) < 1.5 && n.test === test.includes(r) && (n.test ? n.t > 132 : n.b < 132) ? [] : [`${n.words} at ${Math.round(n.l)}, its light at ${Math.round(at)}`]; });
+      const row = [...got.names, ...got.ticks], meet = row.flatMap((a, i) => row.slice(i + 1).filter((b) => a.l < b.r && a.r > b.l && a.t < b.b && a.b > b.t).map((b) => `${a.words} / ${b.words}`)), over = row.filter((n) => n.l < 0 || n.r > got.wide).map((n) => n.words);
+      const least = { 1440: posts ? 11 : 15, 1024: 12, 390: 9, 320: 7 }[width];
+      ok(got.names.length >= least && [main[0], test[0]].every((r) => got.names.some((n) => n.words === short(r.tag))) && !off.length && !meet.length && !over.length, `at ${width} px${posts ? ', with posts beside it' : ''} ${got.names.length} of 20 releases have their name, the newest of both networks among them; each stands at its day and on its side of the line, and none meets another, a month or the edge`, [...off, ...meet, ...over].slice(0, 4).join(' · '));
+      // all of it in the window, or what scrolls would count as cut off
+      await page.setViewportSize({ width, height: 2400 });
+      await page.evaluate(() => document.querySelector('#newest').scrollIntoView({ block: 'end' }));
+      const seen = await lines(page, '#newest');
+      ok(!seen.cut.length && !seen.out.length && !seen.on.length && (width < 760 || got.top.some((t, i) => got.top.indexOf(t) !== i)) && got.top.every((t, i) => got.top.every((u, k) => t !== u || got.tall[i] === got.tall[k])), `at ${width} px${posts ? ', with posts beside it' : ''} no words are cut off or lie on others, and cards that stand beside each other are equally high (${got.tall.join(', ')})`, [...seen.cut, ...seen.out, ...seen.on].slice(0, 4).join(' · '));
+      if (width === 1440 && !posts) {
+        const [m, t, g] = [main[0], test[0], merged[0]];
+        const want = [[m.url, `Newest release ${m.tag} ${when(m.publishedAt)} · 9 days ago`], [g.url, `Newest merge #${g.number} ${g.title} ${when(g.mergedAt)} · ${g.author}`], [t.url, `Test network ${short(t.tag)} ${t.name} ${when(t.publishedAt)} · v0.19.0.0, prerelease`], [milestone.url, 'Milestone · made up 16 of 21 closed 5 still open']];
+        ok(JSON.stringify(got.facts).toLowerCase() === JSON.stringify(want).toLowerCase() && got.dots.join() === '21,5', 'the newest release, the newest merge, the newest of the test network and the milestone stand there with their days and links, and a light for each item of the milestone', `${JSON.stringify(got.facts)} ${got.dots}`);
+        const says = () => page.evaluate(() => { const a = document.querySelector('.h-merge'); return `${a.getAttribute('href').split('/').at(-1)} ${a.textContent.trim()}`; }), is = (i) => `${merged[i].number} #${merged[i].number} ${merged[i].title} · ${merged[i].author} · ${when(merged[i].mergedAt).replace(/ \d+$/, '')}`, run = [await says()];
+        await page.focus('.h-merge'); await page.keyboard.press('ArrowLeft'); run.push(await says()); for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowRight'); run.push(await says());
+        const box = await page.locator('.h-line').boundingBox(), to = async (px) => { await page.mouse.move(box.x + px, box.y + 60); return says(); };
+        run.push(await to(x(Date.parse(merged[7].mergedAt)) + 2), await to(30));
+        ok(JSON.stringify(run) === JSON.stringify([is(1), is(2), is(0), is(7), is(7)]), 'the line under the picture begins with the merge before the newest. The arrow keys go to the one before and after it and no further than the last, and so does the pointer, but not where no merge is near', JSON.stringify(run));
+      }
+      await page.context().close();
+    }
+    const kinds = async (code, before) => { const page = await near(world({ code }), 1440, before), got = await page.evaluate(() => [document.querySelectorAll('[data-hm-news]').length, document.querySelectorAll('.h-line').length, document.querySelectorAll('.h-merge').length, document.querySelectorAll('.h-facts > *').length, document.querySelectorAll('.h-items').length].join()); await page.context().close(); return got; };
+    const run = [await kinds(feed({ releases: { mainnet: main, stressnet: [] }, merged: [], milestone: { ...milestone, closedItems: 80 } })), await kinds(feed({ releases: {}, merged: null })), await kinds(feed({ releases: null, merged: [], milestone: null })), await kinds(feed(), (page) => page.route(/\/assets\/Code-/, (r) => r.abort())), await kinds(feed(), (page) => page.route(/\/assets\/Code-/, () => {}))];
+    ok(run.join(' ') === '2,1,0,2,0 2,0,0,1,1 1,0,0,0,0 1,0,0,0,0 1,0,0,0,0', 'what the feed does not have is not there: without merges no line under the picture, without releases no picture, and with nothing at all, or if its script fails or hangs, no card. A milestone of more than 84 items has no lights', run.join(' '));
   }),
 
   part('posts', 'posts from X show only when there are any', async (ok) => {

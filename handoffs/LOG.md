@@ -1004,4 +1004,5 @@
 - XMRIRISH-20261227-83 · done · v7 — #311 the last seven come together: the navigation, the boot and Home, and every page and simulator of V7 stand in one branch, each with its checks.
 - XMRIRISH-20261227-84 · done · v7 — #312 the river on Home with Jamtis beside FCMP++, the header says when numbers are late, and the old bar is gone. Clause 7 of the terms names section 11, and an unknown chapter answers 404.
 - XMRIRISH-20261227-85 · done · r1 — V7 goes live: every page and 21 simulators drawn anew, one navigation, the mempool explorer, the Tree, and an Updates page whose facts are checked once a day. The label counts releases from here on, and no number of a pull request is predicted any more.
-- XMRIRISH-20261228-87 · done · r2 — Peers is nine galaxies round one clover: a click flies to each, and its pages stand round it as planets.
+- XMRIRISH-20261228-86 · done · r2 — Home shows the code's last releases and merges as lights on one line, a storm behind the mempool's figures is as wild as the pool is full, and an address in capitals finds its page.
+- XMRIRISH-20261228-87 · done · r3 — Peers is nine galaxies round one clover: a click flies to each, and its pages stand round it as planets.

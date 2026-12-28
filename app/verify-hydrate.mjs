@@ -12,7 +12,7 @@
  *   §4 · #421 race — 3s lazy chunk delay + immediate feed on /live/mempool, /future, /learn/sim
  *   §4a · Reading on in the static page, and following its links, before the page's script is there
  *   §4b · Chunk preload timing — current route (+ nested tab) chunk starts ≤80 ms after __XMR_BOOT__.at
- *   §5 · Guard paths — 404, query-string take createRoot; trailing-slash /live/mempool/ hydrates
+ *   §5 · Guard paths — 404, query-string take createRoot; trailing-slash /live/mempool/ hydrates; an address in capitals leads to the page
  *   §5b · The mempool page hydrates at every address that it has, at four widths and on two hosts
  *   §6 · Planted controls — text mutation, wrong data-prerender, attribute tamper, useId swap, theme clobber, preload disabled
  */
@@ -1245,6 +1245,29 @@ try {
         `${c.label} (mode=${boot?.mode}, recoverable=${boot?.recoverable?.length}, contentOk=${contentOk})`,
         pass ? '' : JSON.stringify({ boot, contentOk, consoleErrors: errs.consoleErrors, pageErrors: errs.pageErrors }),
       );
+    }
+
+    // An address in capitals: the router would find its page, but an old one, because no folder has that name
+    const TXID = 'AB'.repeat(32);
+    for (const [asked, small, there] of [
+      ['/MONERO', '/monero', `[data-v7-page="${folderAt(RT.MONERO).id}"]`],
+      ['/About/Terms?x=A#legal', '/about/terms?x=A#legal', `[data-v7-page="${folderAt('/about/terms').id}"]`],
+      [`/Live/Mempool/tx/${TXID}`, `/live/mempool/tx/${TXID.toLowerCase()}`, '[data-mm-root]'],
+      ['/Nowhere', '/nowhere', '[data-v7-page="gap"]'],
+      // two slashes at its head: by itself this would be the address of another site
+      ['//Nowhere.invalid/x', '//nowhere.invalid/x', '[data-v7-page="gap"]'],
+    ]) {
+      const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+      await installApiMocks(ctx);
+      const page = await ctx.newPage(), ran = [];
+      page.on('console', (m) => { if (m.text().startsWith('ran at ')) ran.push(m.text().slice(7)); });
+      // says at which address the page's own script came so far that it draws
+      await page.addInitScript(() => { let boot; Object.defineProperty(window, '__XMR_BOOT__', { get: () => boot, set: (v) => { boot = v; console.log(`ran at ${location.pathname}`); } }); });
+      await page.goto(BASE + asked, { waitUntil: 'commit' });
+      await page.waitForFunction((there) => window.__XMR_BOOT__ && document.querySelector(there), there, { timeout: 15_000 }).catch(() => {});
+      const got = await page.evaluate((there) => [location.pathname + location.search + location.hash, Boolean(document.querySelector(there)), history.length], there);
+      await ctx.close();
+      R.ok(JSON.stringify([got, ran]) === JSON.stringify([[small, true, 2], [small.replace(/[?#].*$/, '')]]), `${asked.replace(TXID, '<ID>')} leads to ${small.replace(TXID.toLowerCase(), '<id>')} and shows its page, draws no other before it, and leaves nothing in the history`, JSON.stringify([got, ran]));
     }
   }
 

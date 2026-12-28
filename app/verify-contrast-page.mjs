@@ -440,7 +440,7 @@ export const IN_PAGE = () => {
     return false;
   };
 
-  let turns = [], left = [], undo = [], stuck = [], through = new Set(), spot = new Map(), held = [], within;
+  let turns = [], left = [], undo = [], stuck = [], through = new Set(), spot = new Map(), held = [], kept = [], within;
   const styled = (e, set) => {
     const was = e.getAttribute('style');
     undo.push(() => (was === null ? e.removeAttribute('style') : e.setAttribute('style', was)));
@@ -566,6 +566,10 @@ export const IN_PAGE = () => {
       // once it has taken a picture, the browser has a window of 1 by 1 px for a moment. A page would go to the still of a phone then, and be
       // seen with that one until its own has come again. So each picture keeps the file that it has
       for (const s of document.querySelectorAll('picture > source[media]')) if (!('textKept' in s.dataset)) Object.assign(s, { media: matchMedia(s.media).matches ? 'all' : 'not all' }).dataset.textKept = '';
+      // a picture that is higher than the window is taken without the touch screen (Chromium 148). A hint for a mouse would take the place of the
+      // one for a finger then, and all below it would move. So what a style sheet says for the one or the other stays as it is until the last picture
+      const keep = (rules) => { for (const r of rules) { if (r instanceof CSSMediaRule && /hover|pointer/.test(r.media.mediaText)) kept.push([r.media, r.media.mediaText]); if (r.cssRules) keep(r.cssRules); } };
+      if (!kept.length) { for (const s of document.styleSheets) keep(s.cssRules); for (const [m, said] of kept) m.mediaText = matchMedia(said).matches ? 'all' : 'not all'; }
       moved = w.lay(open);
       if (!sel) { moved ||= scrollY > 0; scrollTo({ top: 0, behavior: 'instant' }); }
       spot = new Map();
@@ -600,7 +604,7 @@ export const IN_PAGE = () => {
   };
 
   /** The last picture has been taken: what was put aside for it is there again, and moves on. */
-  w.done = () => { back(); w.tell(); for (const a of held) if (a.playState === 'paused') a.play(); };
+  w.done = () => { back(); w.tell(); for (const [m, said] of kept) m.mediaText = said; kept = []; for (const a of held) if (a.playState === 'paused') a.play(); };
 
   /** The page has begun, nothing of it is loading, and it has said the same for some frames with nothing left to do:
       three while it loads, and two when only its look has changed. */
@@ -791,7 +795,7 @@ const TILE = 16_000;
 
 /** Every text on the page, or in the part of it that `sel` names, measured in the theme that it has. `open`: that part
     has been opened by a reader, and everything stays where it is. */
-export async function measure({ page, cdp }, sel = null, open = false) {
+export async function measure({ page, cdp, width }, sel = null, open = false) {
   const found = new Map(), unseen = [];
   let shots = 0;
   for (let n = 0, last = false; !last; n++) {
@@ -809,6 +813,8 @@ export async function measure({ page, cdp }, sel = null, open = false) {
       // a picture that ends where the window does leaves the page alone: what is open under the pointer stays open
       const beyond = x < s.at[0] || y < s.at[1] || right > s.at[2] + 1 || end > s.at[3] + 1;
       const { data } = await cdp.send('Page.captureScreenshot', { format: 'png', optimizeForSpeed: true, captureBeyondViewport: beyond, clip: { x, y, width: right - x, height: end - y, scale: K } });
+      // it does not get its touch screen back by itself, and would be measured as a page for a mouse from then on, at each address that follows
+      if (beyond && width < 700) await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true });
       const pic = await png(Buffer.from(data, 'base64'));
       shots++;
       for (const { id, boxes, whole, ...t } of here) {

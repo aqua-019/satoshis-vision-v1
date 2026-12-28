@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>V7 mockup: the card of the code on Home</title>
+<style>
+/* Approved by Aqua on 28 Dec 2026, as version B. It takes the place of the column [data-hm-news="code"] in "Newest from the code
+   and the people writing it" on Home, and stands where that stands. Fonts and colours are Home's own. */
+:root { --f-serif: "Newsreader Variable", Newsreader, Georgia, serif; --f-sans: "Geist Variable", Geist, system-ui, sans-serif; --f-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, monospace;
+  --bg: #0b0a09; --sf: #110f0d; --ln: #2a251f; --tx: #f3ede3; --tx2: #c6beb0; --tx3: #978f82; --or: #ff6600; --am: #ffb24a; --gn: #7fdcaa; }
+* { box-sizing: border-box; } body { margin: 0; background: var(--bg); color: var(--tx); font: 400 15px/1.5 var(--f-sans); }
+section { padding: 56px 56px 60px; } @media (max-width: 1199px) { section { padding: 40px 16px; } }
+.eyebrow { color: var(--tx3); font: 500 12px/1.3 var(--f-mono); letter-spacing: .14em; text-transform: uppercase; } h2 { margin: 0 0 24px; font: 500 clamp(26px, 2.6vw, 36px)/1.15 var(--f-serif); }
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 16px; } .other { min-height: 200px; border: 1px dashed var(--ln); border-radius: 12px; padding: 16px; color: var(--tx3); font: 500 12px/1 var(--f-mono); letter-spacing: .14em; text-transform: uppercase; }
+
+/* ---- from here on it is the card ---- */
+.code { container: code / inline-size; min-width: 0; border: 1px solid var(--ln); border-radius: 12px; background: var(--sf); overflow: hidden; }
+.code a { color: inherit; text-decoration: none; }
+.code h3 { position: absolute; z-index: 1; inset: 13px 20px auto; display: flex; justify-content: space-between; margin: 0; color: var(--tx3); font: 500 12px/1.2 var(--f-mono); letter-spacing: .14em; text-transform: uppercase; } .code h3 span { color: var(--gn); letter-spacing: .06em; }
+.code .line { position: relative; height: 256px; border-bottom: 1px solid var(--ln); background: var(--bg); touch-action: pan-y; }
+.code .line canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.code .line em { position: absolute; font: italic 500 13.5px/1 var(--f-serif); color: var(--tx); white-space: nowrap; } .code .line em.test { color: #9fe8c8; }
+.code .line time { position: absolute; bottom: 9px; transform: translateX(-50%); font: 400 12px/1 var(--f-mono); color: var(--tx3); white-space: nowrap; }
+.code .merge { display: block; min-height: 41px; padding: 11px 20px; border-bottom: 1px solid var(--ln); font: 400 12.5px/1.45 var(--f-mono); color: var(--tx2); overflow-wrap: anywhere; } .code .merge b { font-weight: 500; color: var(--am); } .code .merge:hover { color: var(--tx); }
+.code .facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } .code .facts > * { padding: 18px 20px 20px; } .code .facts > :nth-child(even) { border-left: 1px solid var(--ln); } .code .facts > :nth-child(n + 3) { border-top: 1px solid var(--ln); }
+.code .k { color: var(--am); font: 500 12px/1.2 var(--f-mono); letter-spacing: .12em; text-transform: uppercase; } .code .n { display: block; margin: 9px 0 5px; font: 500 25px/1.15 var(--f-serif); overflow-wrap: anywhere; } .code a:hover .n { color: var(--am); } .code .d { display: block; color: var(--tx2); font: 400 14.5px/1.45 var(--f-sans); overflow-wrap: anywhere; } .code .s { display: block; margin-top: 7px; color: var(--tx3); font: 400 12.5px/1.4 var(--f-mono); }
+.code .items { display: grid; grid-template-columns: repeat(21, 1fr); gap: 5px 4px; margin: 8px 0 1px; } .code .items i { aspect-ratio: 1; border-radius: 50%; background: var(--or); } .code .items i.open { background: none; border: 1px solid #7a6650; }
+@container code (max-width: 519px) { .code .facts { grid-template-columns: minmax(0, 1fr); } .code .facts > :nth-child(even) { border-left: 0; } .code .facts > * + * { border-top: 1px solid var(--ln); } }
+</style>
+</head>
+<body>
+<section>
+  <span class="eyebrow">Updates</span><h2>Newest from the code and the people writing it</h2>
+  <div class="cols"><div class="code" data-hm-news="code"></div><div class="other">Community, as it is, with a third post and a third meeting</div></div>
+</section>
+<script>
+/* The answer of /api/feeds?src=codebase on 28 Dec 2026, less what is not used here. On the site it is whatever the feed says. */
+const FEED = {
+  releases: {
+    mainnet: [
+      {"tag": "v0.18.5.5", "name": "Fluorine Fermi, Point Release 5.5", "publishedAt": "2026-12-07T15:33:40Z", "url": "https://github.com/monero-project/monero/releases/tag/v0.18.5.5", "prerelease": false},
+      {"tag": "v0.18.5.4", "name": "Fluorine Fermi, Point Release 5.4", "publishedAt": "2026-10-17T01:37:02Z", "url": "https://github.com/monero-project/monero/releases/tag/v0.18.5.4", "prerelease": false},
+      {"tag": "v0.18.5.3", "name": "Fluorine Fermi, Point Release 5.3", "publishedAt": "2026-10-06T09:31:49Z", "url": "https://github.com/monero-project/monero/releases/tag/v0.18.5.3", "prerelease": false},
+      {"tag": "v0.18.5.1", "name": "Fluorine Fermi, Point Release 5.1", "publishedAt": "2026-07-08T20:25:48Z", "url": "https://github.com/monero-project/monero/releases/tag/v0.18.5.1", "prerelease": false},
+      {"tag": "v0.18.5.0", "name": "Fluorine Fermi, Major Point Release 5", "publishedAt": "2026-05-12T18:45:06Z", "url": "https://github.com/monero-project/monero/releases/tag/v0.18.5.0", "prerelease": false},
+      {"tag": "v0.18.4.6", "name": "Fluorine Fermi, Point Release 4.6", "publishedAt": "2026-03-11T05:07:31Z", "url": "https://github.com/monero-project/monero/releases/tag/v0.18.4.6", "prerelease": false},
+      {"tag": "v0.18.4.5", "name": "Fluorine Fermi, Point Release 4.5", "publishedAt": "2026-01-11T16:08:32Z", "url": "https://github.com/monero-project/monero/releases/tag/v0.18.4.5", "prerelease": false},
+      {"tag": "v0.18.4.4", "name": "Fluorine Fermi, Point Release 4.4", "publishedAt": "2025-11-19T10:37:04Z", "url": "https://github.com/monero-project/monero/releases/tag/v0.18.4.4", "prerelease": false},
+      {"tag": "v0.18.4.3", "name": "Fluorine Fermi, Point Release 4.3", "publishedAt": "2025-10-09T17:00:41Z", "url": "https://github.com/monero-project/monero/releases/tag/v0.18.4.3", "prerelease": false},
+      {"tag": "v0.18.4.2", "name": "Fluorine Fermi, Point Release 4.2", "publishedAt": "2025-08-26T16:29:45Z", "url": "https://github.com/monero-project/monero/releases/tag/v0.18.4.2", "prerelease": false}
+    ],
+    stressnet: [
+      {"tag": "v0.19.0.0-beta.3.1", "name": "FCMP++ & Carrot beta stressnet v3.1", "publishedAt": "2026-10-26T19:38:42Z", "url": "https://github.com/seraphis-migration/monero/releases/tag/v0.19.0.0-beta.3.1", "prerelease": true},
+      {"tag": "v0.19.0.0-beta.3.0", "name": "FCMP++ & Carrot beta stressnet v3.0", "publishedAt": "2026-09-25T17:55:44Z", "url": "https://github.com/seraphis-migration/monero/releases/tag/v0.19.0.0-beta.3.0", "prerelease": true},
+      {"tag": "v0.19.0.0-beta.2.0", "name": "FCMP++ & Carrot beta stressnet v2.0", "publishedAt": "2026-05-27T04:09:31Z", "url": "https://github.com/seraphis-migration/monero/releases/tag/v0.19.0.0-beta.2.0", "prerelease": true},
+      {"tag": "v0.19.0.0-beta.1.1", "name": "FCMP++ & Carrot beta stressnet v1.1", "publishedAt": "2026-04-30T06:23:01Z", "url": "https://github.com/seraphis-migration/monero/releases/tag/v0.19.0.0-beta.1.1", "prerelease": true},
+      {"tag": "v0.19.0.0-beta.1.0", "name": "FCMP++ & Carrot beta stressnet v1.0", "publishedAt": "2026-04-28T21:36:43Z", "url": "https://github.com/seraphis-migration/monero/releases/tag/v0.19.0.0-beta.1.0", "prerelease": true},
+      {"tag": "v0.19.0.0-alpha.1.6", "name": "FCMP++ & Carrot alpha stressnet v1.6", "publishedAt": "2026-02-04T03:18:28Z", "url": "https://github.com/seraphis-migration/monero/releases/tag/v0.19.0.0-alpha.1.6", "prerelease": true},
+      {"tag": "v0.19.0.0-alpha.1.5", "name": "FCMP++ & Carrot alpha stressnet v1.5", "publishedAt": "2026-01-08T23:19:20Z", "url": "https://github.com/seraphis-migration/monero/releases/tag/v0.19.0.0-alpha.1.5", "prerelease": true},
+      {"tag": "v0.19.0.0-alpha.1.4", "name": "FCMP++ & Carrot alpha stressnet v1.4", "publishedAt": "2025-11-04T03:54:09Z", "url": "https://github.com/seraphis-migration/monero/releases/tag/v0.19.0.0-alpha.1.4", "prerelease": true},
+      {"tag": "v0.19.0.0-alpha.1.3", "name": "FCMP++ & Carrot alpha stressnet v1.3", "publishedAt": "2025-10-21T23:25:13Z", "url": "https://github.com/seraphis-migration/monero/releases/tag/v0.19.0.0-alpha.1.3", "prerelease": true},
+      {"tag": "v0.19.0.0-alpha.1.2", "name": "FCMP++ & Carrot alpha stressnet v1.2", "publishedAt": "2025-10-15T00:37:51Z", "url": "https://github.com/seraphis-migration/monero/releases/tag/v0.19.0.0-alpha.1.2", "prerelease": true}
+    ],
+  },
+  merged: [
+      {"number": 10916, "title": "cryptonote_core: cache NIC verified HF version in mempool", "mergedAt": "2026-11-27T18:01:44Z", "url": "https://github.com/monero-project/monero/pull/10916", "author": "jeffro256"},
+      {"number": 11407, "title": "FCMP++: verify FCMP++ proofs tooling", "mergedAt": "2026-11-09T20:39:54Z", "url": "https://github.com/monero-project/monero/pull/11407", "author": "j-berman"},
+      {"number": 10965, "title": "crypto: add x25519 wrapper API", "mergedAt": "2026-10-19T09:27:02Z", "url": "https://github.com/monero-project/monero/pull/10965", "author": "jeffro256"},
+      {"number": 10964, "title": "external: add mx25519", "mergedAt": "2026-10-18T09:13:52Z", "url": "https://github.com/monero-project/monero/pull/10964", "author": "jeffro256"},
+      {"number": 10724, "title": "FCMP++: curve tree builder", "mergedAt": "2026-09-24T08:06:20Z", "url": "https://github.com/monero-project/monero/pull/10724", "author": "j-berman"},
+      {"number": 10963, "title": "crypto: Fix values of `T, U, V` to match reproduced values", "mergedAt": "2026-08-23T07:40:23Z", "url": "https://github.com/monero-project/monero/pull/10963", "author": "jeffro256"},
+      {"number": 11079, "title": "Blockchain: static `prevalidate_miner_transaction`", "mergedAt": "2026-08-16T15:19:39Z", "url": "https://github.com/monero-project/monero/pull/11079", "author": "jeffro256"},
+      {"number": 10359, "title": "FCMP++: Rust FFI + crypto conversion `selene_scalar_from_bytes`", "mergedAt": "2026-08-12T14:46:48Z", "url": "https://github.com/monero-project/monero/pull/10359", "author": "j-berman"},
+      {"number": 9440, "title": "guix: prepare for FCMP++", "mergedAt": "2026-08-10T18:12:03Z", "url": "https://github.com/monero-project/monero/pull/9440", "author": "tobtoht"},
+      {"number": 9801, "title": "guix: add rust", "mergedAt": "2026-07-31T19:37:01Z", "url": "https://github.com/monero-project/monero/pull/9801", "author": "tobtoht"},
+      {"number": 9827, "title": "crypto: add FCMP++ generators T, U, & V", "mergedAt": "2026-07-23T09:54:49Z", "url": "https://github.com/monero-project/monero/pull/9827", "author": "jeffro256"},
+      {"number": 10358, "title": "FCMP++: ed25519 output -> (pre-leaf) tuple in preparation for insertion to the curve tree merkle tree", "mergedAt": "2026-07-22T16:12:06Z", "url": "https://github.com/monero-project/monero/pull/10358", "author": "j-berman"},
+      {"number": 9828, "title": "crypto: add Ed25519->X25519 conversion functions", "mergedAt": "2026-07-22T11:34:44Z", "url": "https://github.com/monero-project/monero/pull/9828", "author": "jeffro256"},
+      {"number": 10338, "title": "crypto: derive key image generator & separate {un}biased hash to ec", "mergedAt": "2026-07-15T18:49:07Z", "url": "https://github.com/monero-project/monero/pull/10338", "author": "j-berman"},
+      {"number": 10345, "title": "crypto: ed25519 -> Wei conversion", "mergedAt": "2026-07-15T17:21:39Z", "url": "https://github.com/monero-project/monero/pull/10345", "author": "j-berman"},
+      {"number": 10342, "title": "crypto: torsion clearing for FCMP++", "mergedAt": "2026-07-08T09:22:03Z", "url": "https://github.com/monero-project/monero/pull/10342", "author": "j-berman"},
+      {"number": 10135, "title": "crypto: fe_reduce_vartime", "mergedAt": "2026-07-07T08:32:56Z", "url": "https://github.com/monero-project/monero/pull/10135", "author": "j-berman"},
+      {"number": 10111, "title": "crypto: fast `fe_batch_invert` using Montgomery's trick", "mergedAt": "2026-07-03T11:55:39Z", "url": "https://github.com/monero-project/monero/pull/10111", "author": "j-berman"},
+      {"number": 8758, "title": "wallet: remove output blackballing", "mergedAt": "2026-06-11T20:24:08Z", "url": "https://github.com/monero-project/monero/pull/8758", "author": "tobtoht"},
+      {"number": 9826, "title": "crypto: add function sc_1()", "mergedAt": "2026-06-08T08:32:22Z", "url": "https://github.com/monero-project/monero/pull/9826", "author": "jeffro256"}
+  ],
+  milestone: {"title": "fcmp++ hf", "openItems": 8, "closedItems": 34, "url": "https://github.com/monero-project/monero/milestone/1"},
+};
+const NOW = Date.parse("2026-12-28T14:15:00Z"); // on the site: now
+
+/* ---- the sums: from the feed to places, without a canvas ---------------------------------------------------------------- */
+
+const DAY = 864e5, HIGH = 256, WATER = 132, SIDE = 20;
+const at = (s) => Date.parse(s), day = (t, year = true) => new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short", ...(year ? { year: "numeric" } : {}), timeZone: "UTC" }).replace("Sept", "Sep");
+/** "v0.18.5.5" is 0.18.5.5, and "v0.19.0.0-beta.3.1" is beta 3.1. */
+const short = (tag) => { const m = /-(alpha|beta|rc)\.?([\d.]+)$/.exec(tag); return m ? `${m[1]} ${m[2]}` : tag.replace(/^v/, ""); };
+
+/** Where everything stands in a picture `width` px wide. `measure`: how wide a name is, px.
+    A release has a stem: ten of the main network above the line, ten of the test network below it. From the newest to the oldest
+    each looks for room for its name, on its own level first and then on the other, to the right and then to the left. A name
+    never lies on another one, on a stem or over the edge. Where there is no room, the release keeps a short stem without a name. */
+function layout({ releases, merged }, now, width, measure) {
+  const all = [...releases.mainnet.map((r) => at(r.publishedAt)), ...releases.stressnet.map((r) => at(r.publishedAt)), ...merged.map((m) => at(m.mergedAt))].filter(Number.isFinite);
+  const last = now, first = Math.min(...all, now - 90 * DAY), from = first - (last - first) * 0.036, x = (t) => SIDE + ((width - SIDE - 28) * (t - from)) / (last - from);
+  const place = (list, below) => {
+    const boxes = [], stems = [], levels = below ? [38, 68] : [84, 48], out = [];
+    const free = (b, X, top, bottom) => b.l >= 6 && b.r <= width - 6 && !boxes.some((o) => b.l < o.r + 4 && b.r > o.l - 4 && b.t < o.b + 3 && b.b > o.t - 3) && !stems.some((s) => s.x > b.l - 3 && s.x < b.r + 3 && s.t < b.b && s.b > b.t) && !boxes.some((o) => X > o.l - 3 && X < o.r + 3 && top < o.b && bottom > o.t);
+    list.filter((r) => Number.isFinite(at(r.publishedAt))).forEach((r, i) => {
+      const X = x(at(r.publishedAt)), name = short(r.tag), wide = measure(name);
+      let got = null;
+      for (const level of [levels[i % 2], levels[(i + 1) % 2]]) for (const right of [true, false]) {
+        const Y = below ? WATER + level : WATER - level, t = below ? Y - 7 : Y - 2, b = { l: right ? X + 5 : X - 5 - wide, r: right ? X + 5 + wide : X - 5, t, b: t + 14 };
+        if (!got && free(b, X, Math.min(WATER, Y), Math.max(WATER, Y))) got = { Y, box: b };
+      }
+      if (got) boxes.push(got.box);
+      const Y = got ? got.Y : below ? WATER + 18 : WATER - 18;
+      stems.push({ x: X, t: Math.min(WATER, Y), b: Math.max(WATER, Y) });
+      out.push({ x: X, y: Y, name: got ? name : "", left: got?.box.l, top: got?.box.t, newest: i === 0 });
+    });
+    return out;
+  };
+  const ticks = [];
+  for (const d = new Date(from), t = new Date(Date.UTC(d.getUTCFullYear(), Math.ceil(d.getUTCMonth() / 3) * 3, 1)); t < last; t.setUTCMonth(t.getUTCMonth() + 3)) { const X = x(+t); if (X > 24 && X < width - 24) ticks.push({ x: X, words: t.toLocaleDateString("en-GB", { month: "short", timeZone: "UTC" }) + (t.getUTCMonth() ? "" : ` ${t.getUTCFullYear()}`) }); }
+  return { from: x(from), to: x(last), main: place(releases.mainnet, false), test: place(releases.stressnet, true), merges: merged.map((m) => x(at(m.mergedAt))), ticks };
+}
+
+/* ---- the picture -------------------------------------------------------------------------------------------------------- */
+
+/** `on`: which merge is lit. The grains lie closer and wider where there was more work. They are the same at every drawing. */
+function paint(canvas, p, on) {
+  const w = canvas.clientWidth, k = Math.min(2, devicePixelRatio || 1), c = canvas.getContext("2d");
+  canvas.width = Math.round(w * k); canvas.height = HIGH * k; c.scale(k, k); c.globalCompositeOperation = "lighter";
+  let seed = 7; const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647, near = () => r() + r() + r() - 1.5;
+  const dot = (x, y, s, colour, a) => { c.globalAlpha = a; c.fillStyle = colour; c.beginPath(); c.arc(x, y, s, 0, 7); c.fill(); };
+  const glow = (x, y, s, rgb, a) => { const g = c.createRadialGradient(x, y, 0, x, y, s); g.addColorStop(0, `rgba(${rgb},${a})`); g.addColorStop(0.25, `rgba(${rgb},${a * 0.35})`); g.addColorStop(1, `rgba(${rgb},0)`); c.globalAlpha = 1; c.fillStyle = g; c.fillRect(x - s, y - s, 2 * s, 2 * s); };
+  const stem = (x, y, colour) => { const g = c.createLinearGradient(0, WATER, 0, y); g.addColorStop(0, colour + "cc"); g.addColorStop(1, colour + "22"); c.globalAlpha = 1; c.fillStyle = g; c.fillRect(x - 0.5, Math.min(WATER, y), 1, Math.abs(y - WATER)); };
+  for (let i = 0; i < w * 9; i++) {
+    const x = p.from + (p.to - p.from) * r(), work = p.merges.reduce((s, m) => s + Math.exp(-((x - m) ** 2) / 90), 0);
+    dot(x, WATER + near() * (1.1 + Math.min(5, work * 2.1)), 0.35 + 0.35 * r(), r() < 0.3 ? "#ffd9a0" : "#ff7a1a", (0.2 + 0.45 * r()) * Math.min(1, 0.35 + (x - p.from) / (p.to - p.from)));
+  }
+  for (const m of p.main) { stem(m.x, m.y, "#ffb24a"); glow(m.x, WATER, m.newest ? 22 : 13, "255,120,30", m.newest ? 0.95 : 0.6); dot(m.x, WATER, m.newest ? 3.2 : 2.2, "#ffe3b8", 1); }
+  for (const s of p.test) { stem(s.x, s.y, "#4fe0a4"); glow(s.x, s.y, s.newest ? 16 : 9, "79,224,164", s.newest ? 0.8 : 0.5); dot(s.x, s.y, s.newest ? 2.8 : 1.8, "#d6ffec", 1); }
+  p.merges.forEach((x, i) => { glow(x, WATER, i === on ? 15 : 7, "255,220,170", i === on ? 0.9 : 0.5); dot(x, WATER, i === on ? 2.6 : 1.3, "#fff6e8", 1); });
+  c.globalAlpha = 1; c.fillStyle = "#3a332b"; for (const t of p.ticks) c.fillRect(t.x, 228, 1, 5);
+}
+
+/* ---- the card ----------------------------------------------------------------------------------------------------------- */
+
+const el = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls, ...(text === undefined ? {} : { textContent: text }) });
+const card = document.querySelector(".code"), line = el("div", "line"), canvas = document.createElement("canvas"), merge = el("a", "merge"), facts = el("div", "facts"), head = el("h3", "", "Codebase");
+head.append(el("span", "", "GitHub, hourly")); line.append(canvas, head); card.append(line, merge, facts);
+const { mainnet, stressnet } = FEED.releases, { merged, milestone } = FEED, ago = (t) => { const n = Math.floor(NOW / DAY) - Math.floor(t / DAY); return n < 1 ? "today" : n === 1 ? "1 day ago" : `${n} days ago`; };
+const fact = (href, k, n, d, s) => { const a = Object.assign(el(href ? "a" : "div", ""), href ? { href, target: "_blank", rel: "noopener noreferrer" } : {}); a.append(el("span", "k", k), el("b", "n", n), ...(d ? [typeof d === "string" ? el("span", "d", d) : d] : []), el("span", "s", s)); facts.append(a); };
+if (mainnet[0]) fact(mainnet[0].url, "Newest release", mainnet[0].tag, mainnet[0].name, `${day(at(mainnet[0].publishedAt))} · ${ago(at(mainnet[0].publishedAt))}`);
+if (merged[0]) fact(merged[0].url, "Newest merge", `#${merged[0].number}`, merged[0].title, `${day(at(merged[0].mergedAt))} · ${merged[0].author}`);
+if (stressnet[0]) fact(stressnet[0].url, "Test network", short(stressnet[0].tag), stressnet[0].name, `${day(at(stressnet[0].publishedAt))} · ${stressnet[0].tag.split("-")[0]}${stressnet[0].prerelease ? ", prerelease" : ""}`);
+if (milestone) { const items = el("span", "items"), n = milestone.closedItems + milestone.openItems; items.setAttribute("aria-hidden", "true"); for (let i = 0; i < n; i++) items.append(el("i", i < milestone.closedItems ? "" : "open")); fact(milestone.url, `Milestone · ${milestone.title}`, `${milestone.closedItems} of ${n} closed`, items, `${milestone.openItems} still open`); }
+
+let on = merged.length > 1 ? 1 : 0, p = null; // the newest has a fact of its own, so the line begins with the one before it
+const say = () => { const m = merged[on]; if (!m) return merge.remove(); merge.replaceChildren(el("b", "", `#${m.number}`), ` ${m.title} · ${m.author} · ${day(at(m.mergedAt), false)}`); Object.assign(merge, { href: m.url, target: "_blank", rel: "noopener noreferrer" }); };
+const pen = document.createElement("canvas").getContext("2d");
+const draw = () => {
+  pen.font = `italic 500 13.5px ${getComputedStyle(card).getPropertyValue("--f-serif")}`;
+  p = layout(FEED, NOW, line.clientWidth, (s) => pen.measureText(s).width); paint(canvas, p, on);
+  line.querySelectorAll("em, time").forEach((n) => n.remove());
+  for (const [list, cls] of [[p.main, ""], [p.test, "test"]]) for (const r of list) if (r.name) { const e = el("em", cls, r.name); e.style.left = `${r.left}px`; e.style.top = `${r.top}px`; line.append(e); }
+  for (const t of p.ticks) { const e = el("time", "", t.words); e.style.left = `${t.x}px`; line.append(e); }
+};
+const to = (i) => { if (i === on || !merged[i]) return; on = i; say(); paint(canvas, p, on); };
+line.addEventListener("pointermove", (e) => { const x = e.clientX - line.getBoundingClientRect().left, i = p.merges.reduce((a, m, k) => (Math.abs(m - x) < Math.abs(p.merges[a] - x) ? k : a), 0); if (Math.abs(p.merges[i] - x) < 40) to(i); });
+merge.addEventListener("keydown", (e) => { const step = { ArrowLeft: 1, ArrowRight: -1 }[e.key]; if (step) { e.preventDefault(); to(on + step); } });
+say(); new ResizeObserver(draw).observe(line); document.fonts.ready.then(draw);
+</script>
+</body>
+</html>

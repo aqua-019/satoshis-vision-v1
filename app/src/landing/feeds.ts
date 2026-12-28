@@ -7,6 +7,7 @@ import * as React from "react";
 import { getJSON } from "@/data/http";
 import { useAsked } from "./bits";
 import { day, minute } from "./dates";
+import type { CodeFeed } from "./Code";
 import { newerDoor, type DoorFacts } from "./door-facts";
 
 declare const __DOOR_FACTS__: DoorFacts;
@@ -32,8 +33,8 @@ export interface Post {
   readonly href: string;
 }
 export interface Newest {
-  readonly code: readonly Item[];
-  readonly milestone: Milestone | null;
+  /** The card of the code and what it shows, or null without either. */
+  readonly code: { readonly Card: typeof import("./Code").Code; readonly code: CodeFeed } | null;
   readonly posts: readonly Post[];
   readonly community: readonly Item[];
 }
@@ -46,6 +47,8 @@ export interface Feeds {
 const EVERY_MS = 15 * 60_000;
 const PATIENCE_MS = 12_000;
 const POSTS = 3;
+/** Of the community: the last posts of the blog and the next meetings. */
+const EACH = 3;
 
 type Json = Record<string, unknown>;
 const obj = (v: unknown): Json => (typeof v === "object" && v !== null ? (v as Json) : {});
@@ -54,30 +57,6 @@ const str = (v: unknown) => (typeof v === "string" ? v : "");
 const https = (v: unknown) => (/^https:\/\//.test(str(v)) ? str(v) : null);
 const isLive = (v: unknown) => obj(v).status === "live";
 const time = (v: unknown) => Date.parse(str(v));
-
-function release(from: unknown, kind: string): Item[] {
-  const [r] = list(from);
-  if (!r || !str(r.tag)) return [];
-  const [tag, name] = [str(r.tag), str(r.name).trim()];
-  const title = !name || name === tag ? tag : name.includes(tag) ? name : `${tag} ${name}`;
-  return [{ kind: `Release · ${kind}`, title, detail: [day(r.publishedAt), r.prerelease === true ? "prerelease" : ""].filter(Boolean).join(" · "), href: https(r.url) }];
-}
-
-function codeOf(answer: unknown): Pick<Newest, "code" | "milestone"> {
-  if (!isLive(answer)) return { code: [], milestone: null };
-  const { releases, merged, milestone } = obj(answer);
-  const [m] = list(merged);
-  const goal = obj(milestone);
-  const counted = typeof goal.closedItems === "number" && typeof goal.openItems === "number" && goal.closedItems + goal.openItems > 0;
-  return {
-    code: [
-      ...release(obj(releases).mainnet, "mainnet"),
-      ...(m && str(m.title) ? [{ kind: "Merged", title: `#${String(m.number)} · ${str(m.title)}`, detail: day(m.mergedAt), href: https(m.url) }] : []),
-      ...release(obj(releases).stressnet, "stressnet"),
-    ],
-    milestone: counted && str(goal.title) ? { name: str(goal.title), closed: goal.closedItems as number, open: goal.openItems as number, href: https(goal.url) } : null,
-  };
-}
 
 function postsOf(answer: unknown): Post[] {
   if (!isLive(answer)) return [];
@@ -96,11 +75,11 @@ function communityOf(answer: unknown): Item[] {
   if (!isLive(answer)) return [];
   const { facts, news } = obj(answer);
   const now = Date.now();
-  const posts = list(obj(news).official).filter((n) => str(n.title)).slice(0, 2);
+  const posts = list(obj(news).official).filter((n) => str(n.title)).slice(0, EACH);
   const meetings = list(obj(facts).meetings)
     .filter((m) => time(m.at) > now && str(m.name))
     .sort((a, b) => time(a.at) - time(b.at))
-    .slice(0, 2);
+    .slice(0, EACH);
   return [
     ...posts.map((n) => ({ kind: "getmonero.org blog", title: str(n.title), detail: day(n.day), href: https(n.link) })),
     ...meetings.map((m) => {
@@ -121,21 +100,23 @@ export function useFeeds(when: boolean): Feeds {
     const stop = () => patience.abort();
     left.addEventListener("abort", stop);
     const { signal } = patience;
-    const [upgrade, code, x] = await Promise.all([
+    const [upgrade, code, x, card] = await Promise.all([
       getJSON<unknown>("/api/feeds?src=upgrade", { signal }),
       getJSON<unknown>("/api/feeds?src=codebase", { signal }),
       getJSON<unknown>("/api/feeds?src=x", { signal }),
+      // the card's script gets no more time than the feeds: if it hangs, the others stand there without it
+      Promise.race([import("./Code").catch(() => null), new Promise<null>((none) => signal.addEventListener("abort", () => none(null)))]),
     ]);
     clearTimeout(timer);
     left.removeEventListener("abort", stop);
     if (left.aborted) return;
     const before = standing.newest;
-    const [read, posts, community] = [codeOf(code), postsOf(x), communityOf(upgrade)];
+    const [read, posts, community] = [card?.codeOf(code), postsOf(x), communityOf(upgrade)];
     // an answer that failed this time does not take away what the last one said
     standing = {
       door: newerDoor(upgrade, standing.door) ?? standing.door,
       newest: {
-        ...(isLive(code) || !before ? read : { code: before.code, milestone: before.milestone }),
+        code: isLive(code) || !before ? (card && read ? { Card: card.Code, code: read } : null) : before.code,
         posts: isLive(x) || !before ? posts.slice(0, POSTS) : before.posts,
         community: isLive(upgrade) || !before ? community : before.community,
       },

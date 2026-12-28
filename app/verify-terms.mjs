@@ -192,8 +192,7 @@ function nokycFailures(html) {
  * The clauses in their order, and a fingerprint of the wording that each had on DAY. It takes in the
  * number, the title and the text, and no markup. Clause 13 promises that the day at the top changes with
  * the terms: whoever changes a clause changes DAY on the page and here, and puts in the new fingerprint.
- * Clause 7 named the wrong number for the clause on the source code, 10 and not 11. That was put right
- * after DAY, and the terms stayed what they were.
+ * Clause 7 named the wrong number for the clause on the source code, 10 and not 11, until 27 December 2026.
  */
 const DAY = '27 December 2026';
 const CLAUSES = [
