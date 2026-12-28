@@ -102,10 +102,12 @@ export function Storm({ full, rate, ids, newest, cells }: StormProps) {
     const from = el.getBoundingClientRect();
     const big = [...tiles.querySelectorAll(".mm-v")].flatMap((v) => around(lines([v], from)));
     const small = lines(tiles.querySelectorAll(".mm-l, .mm-s"), from);
-    const now = JSON.stringify([size, [...big, ...small].map((o) => [o.x, o.y, o.w, o.h].map(Math.round))]);
+    // orange as the numbers are, and with less to spare than the light words: all of their line, and a little more
+    const notes = lines(tiles.querySelectorAll(".mm-stale"), from).map((o) => ({ ...o, h: o.h + 3 }));
+    const now = JSON.stringify([size, [...big, ...small, ...notes].map((o) => [o.x, o.y, o.w, o.h].map(Math.round))]);
     if (now === stands.current) return;
     stands.current = now;
-    w.room(big, small);
+    w.room(big, small, notes);
   }, [w, size]);
   React.useEffect(room, [room, cells]);
   React.useEffect(() => void document.fonts?.ready.then(room), [room]);

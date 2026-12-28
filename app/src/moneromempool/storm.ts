@@ -174,6 +174,8 @@ function glow(canvas: HTMLCanvasElement, { ground, bloom, exposure }: { ground: 
       for (let i = 5; i > 1; i--) pass(up, sizes[i], sizes[i - 1], true);
       pass(last, sizes[0], null);
     },
+    /** The same picture once more, after `limit`. */
+    again() { pass(last, sizes[0], null); },
     /** The context goes back. A browser has only a few. */
     free() { forget(); gl.getExtension("WEBGL_lose_context")?.loseContext(); },
   };
@@ -187,7 +189,7 @@ const HEAT = [[0.42, 0.17, 0.06], [1, 0.35, 0.06], [1, 0.19, 0.012], [1, 0.66, 0
 const DENSE = 67, MOST = 9000;
 /** How far from a number the wind begins to give way, px. */
 const ROUND = 30;
-/** How bright it may get behind small words and behind the numbers. With the page's colours that is 4.5 to 1 or more,
+/** How bright it may get behind small words, and behind the numbers and the notes, which are orange. With the page's colours that is 4.5 to 1 or more,
     whatever the storm does. And how softly the limit ends, px. */
 const LIMIT = { words: 0.3, numbers: 0.2 }, SOFT = 12;
 /** The wind is worked out at the corners of a net, px from one to the next, and in between it is what lies between them. So a storm of
@@ -337,18 +339,20 @@ export function storm(canvas: HTMLCanvasElement, random: () => number, most = MO
       front += dt * SWEEP;
       if (front > W + 400) front = -1e4;
     }
-    light.draw(Math.exp(-dt / w.trail), lines, nl, dots, nd);
+    light.draw(on ? Math.exp(-dt / w.trail) : 0, lines, nl, dots, nd); // without a list that counts, no trail stays either
   }
 
   return {
-    /** After the canvas has another size, or the words stand elsewhere. Both lists hold boxes in CSS px: { x, y, w, h }, x and y the middle, w and h half. */
-    room(big: readonly Box[], small: readonly Box[]) {
+    /** After the canvas has another size, or the words stand elsewhere. All lists hold boxes in CSS px: { x, y, w, h }, x and y the middle, w and h half.
+        `notes`: which of the small ones say how old a number is. */
+    room(big: readonly Box[], small: readonly Box[], notes: readonly Box[]) {
       numbers = big.map((o) => ({ ...o, stream: 0 }));
       if (canvas.clientWidth !== W || canvas.clientHeight !== H) {
         light.size(); W = light.w; H = light.h; net(); room = Math.min(N, Math.round((DENSE * W * H) / 1000));
         for (let i = 0; i < N; i++) { born(i, true); age[i] = random() * life[i]; }
       }
-      light.limit([...small.map((o) => ({ ...o, most: LIMIT.words })), ...big.map((o) => ({ ...o, most: LIMIT.numbers }))]);
+      light.limit([...small.map((o) => ({ ...o, most: LIMIT.words })), ...[...big, ...notes].map((o) => ({ ...o, most: LIMIT.numbers }))]);
+      if (stood !== null) light.again(); // a picture that stands has to be dark behind new words too
     },
     /** `share`: pending weight over one block's median, null without a fresh list. `rate`: the median fee rate, piconero per weight. */
     set(share: number | null, rate: number | null) {

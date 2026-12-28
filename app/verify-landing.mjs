@@ -574,8 +574,8 @@ await inParts(R, [
       await page.context().close();
     }
     const kinds = async (code, before) => { const page = await near(world({ code }), 1440, before), got = await page.evaluate(() => [document.querySelectorAll('[data-hm-news]').length, document.querySelectorAll('.h-line').length, document.querySelectorAll('.h-merge').length, document.querySelectorAll('.h-facts > *').length, document.querySelectorAll('.h-items').length].join()); await page.context().close(); return got; };
-    const run = [await kinds(feed({ releases: { mainnet: main, stressnet: [] }, merged: [], milestone: { ...milestone, closedItems: 80 } })), await kinds(feed({ releases: {}, merged: null })), await kinds(feed({ releases: null, merged: [], milestone: null })), await kinds(feed(), (page) => page.route(/\/assets\/Code-/, (r) => r.abort()))];
-    ok(run.join(' ') === '2,1,0,2,0 2,0,0,1,1 1,0,0,0,0 1,0,0,0,0', 'what the feed does not have is not there: without merges no line under the picture, without releases no picture, and with nothing at all, or if its script does not come, no card. A milestone of more than 84 items has no lights', run.join(' '));
+    const run = [await kinds(feed({ releases: { mainnet: main, stressnet: [] }, merged: [], milestone: { ...milestone, closedItems: 80 } })), await kinds(feed({ releases: {}, merged: null })), await kinds(feed({ releases: null, merged: [], milestone: null })), await kinds(feed(), (page) => page.route(/\/assets\/Code-/, (r) => r.abort())), await kinds(feed(), (page) => page.route(/\/assets\/Code-/, () => {}))];
+    ok(run.join(' ') === '2,1,0,2,0 2,0,0,1,1 1,0,0,0,0 1,0,0,0,0 1,0,0,0,0', 'what the feed does not have is not there: without merges no line under the picture, without releases no picture, and with nothing at all, or if its script fails or hangs, no card. A milestone of more than 84 items has no lights', run.join(' '));
   }),
 
   part('posts', 'posts from X show only when there are any', async (ok) => {

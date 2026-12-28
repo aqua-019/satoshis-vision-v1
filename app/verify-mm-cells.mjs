@@ -1726,17 +1726,20 @@ section('§19 · what a frame of the weather takes', alone(async ({ ok }) => {
 }));
 
 /* ══ §20 · the storm behind the ribbon ════════════════════════════════════ */
-/** Notes each picture of the storm, when it is on the screen: how many streaks it has, how far they went on the whole, px, and how many lights: comets, and those of an arc. */
+/** Notes each picture of the storm, when it is on the screen: how many streaks it has, how far they went on the whole, px, and how many lights: comets, and those of an arc.
+ *  One that is only laid down once more, because words stand elsewhere, is no new picture and is counted by itself. */
 const gale = () => {
   const P = WebGL2RenderingContext.prototype, { drawArrays, bufferData } = P, all = (window.__gale = []);
-  let last, now = { n: 0, far: 0, lights: 0 };
+  let last, now = { n: 0, far: 0, lights: 0 }, made = false;
+  window.__relaid = 0;
   P.bufferData = function (to, list, ...a) { last = list; return bufferData.call(this, to, list, ...a); };
   P.drawArrays = function (mode, from, n) {
     window.__gl = this;
     if (mode === this.LINES) { let far = 0; for (let i = 0; i < n * 6; i += 12) far += last[i + 6] - last[i]; Object.assign(now, { n: n / 2, far: far / (n / 2) }); }
     if (mode === this.POINTS) now.lights = n;
     const r = window.__undrawn ? undefined : drawArrays.apply(this, arguments);
-    if (mode === this.TRIANGLES && this.getParameter(this.FRAMEBUFFER_BINDING) === null) { all.push({ ...now, t: Number(document.timeline.currentTime) }); now = { n: 0, far: 0, lights: 0 }; }
+    if (mode === this.TRIANGLES && this.getParameter(this.FRAMEBUFFER_BINDING) !== null) made = true;
+    else if (mode === this.TRIANGLES) { if (made) all.push({ ...now, t: Number(document.timeline.currentTime) }); else window.__relaid++; now = { n: 0, far: 0, lights: 0 }; made = false; }
     return r;
   };
 };
@@ -1754,6 +1757,35 @@ const due20 = async (page, n) => {
   const [w, h] = await page.$eval('.mm-vit', (e) => [e.scrollWidth, e.clientHeight]), want = gust(n, w, h);
   await page.waitForFunction((want) => { const l = window.__gale.slice(-5); return l.length === 5 && l.every((p) => p.n > want * 0.86 && p.n < want * 1.02 + 9); }, want, { timeout: 45_000 }).catch(() => {});
   return [Math.round(want), halfway((await next(page, 5)).map((p) => p.n))];
+};
+/** The words of the ribbon and what is behind them in `shots` pictures: how bright it gets beside them, the lowest contrast, and the words with less than 4.5:1. Their dark halo is taken away, which makes it better than this. */
+const behind = async (page, dpr, shots) => {
+  const ill = [], words = await page.evaluate(() => {
+    const out = [], o = document.querySelector('.mm-vit').getBoundingClientRect(), walk = document.createTreeWalker(document.querySelector('.mm-vit'), NodeFilter.SHOW_TEXT);
+    while (walk.nextNode()) { const e = walk.currentNode.parentElement, r = document.createRange(); r.selectNodeContents(walk.currentNode); if (!e.closest('.sr-only')) for (const q of r.getClientRects()) if (q.width > 2 && q.right < innerWidth) out.push([walk.currentNode.textContent.trim(), getComputedStyle(e).color, q.left - o.left, q.top - o.top, q.width, q.height]); }
+    return out;
+  });
+  const veil = await page.addStyleTag({ content: '.mm .mm-vit * { color: transparent !important; text-shadow: none !important } .mm .mm-vit .mm-pv i { visibility: hidden }' });
+  let least = 99, bright = 0;
+  for (let i = 0; i < shots; i++) {
+    const shot = (await page.locator('.mm-vit').screenshot()).toString('base64');
+    const got = await page.evaluate(async ([shot, words, dpr]) => {
+      const img = new Image(); img.src = `data:image/png;base64,${shot}`; await img.decode();
+      const c = Object.assign(document.createElement('canvas'), { width: img.width, height: img.height }), x = c.getContext('2d'); x.drawImage(img, 0, 0);
+      const lin = (v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4), lum = ([r, g, b]) => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+      const all = x.getImageData(0, 0, c.width, c.height).data; let most = 0; for (let i = 0; i < all.length; i += 4) most = Math.max(most, all[i]);
+      return [most, words.map(([text, colour, l, t, w, h]) => {
+        const d = x.getImageData(Math.floor(l * dpr), Math.floor(t * dpr), Math.ceil(w * dpr), Math.ceil(h * dpr)).data, own = lum(colour.match(/[\d.]+/g).map(Number)); let worst = 99;
+        for (let i = 0; i < d.length; i += 4) worst = Math.min(worst, (own + 0.05) / (lum([d[i], d[i + 1], d[i + 2]]) + 0.05));
+        return [text, worst];
+      })];
+    }, [shot, words, dpr]);
+    bright = Math.max(bright, got[0]);
+    for (const [text, worst] of got[1]) { least = Math.min(least, worst); if (worst < 4.5) ill.push(`${text}: ${worst.toFixed(2)}`); }
+    if (i < shots - 1) await page.waitForTimeout(500);
+  }
+  await veil.evaluate((e) => e.remove());
+  return { words, ill, least, bright };
 };
 section('§20 · the storm behind the ribbon, where the browser has WebGL', ...[1440, 1024, 390].map((width) => moving(async ({ ok, same }) => {
   const w = world({ rows: poolOf(43, 80_000) }), { ctx, page } = await storm(w, { width });
@@ -1800,6 +1832,8 @@ section('§20 · the storm behind the ribbon, where the browser has WebGL', ...[
   w.queue = 'malformed'; await again(page); await at(page, 45); await page.waitForSelector('[data-mm-storm="still"]');
   const empty = async () => { const l = await page.evaluate(() => window.__gale.at(-1)); return [l.n, l.lights]; };
   await page.waitForTimeout(400); same([await empty(), await stands(500)], [[0, 0], 0], 'a list that is over 30 s old has no storm');
+  const bare = await page.addStyleTag({ content: '.mm .mm-vit { box-shadow: none !important } .mm .mm-vit .mm-vt { visibility: hidden }' }), { bright } = await behind(page, 1, 1); await bare.evaluate((e) => e.remove());
+  ok(bright <= 16, `and no trail of the one before stays: without the words the ribbon is nowhere brighter than its ground, which is 13 of 255 and has a grain of 1 (${bright})`);
   w.queue = undefined; await page.waitForSelector(STORM); await next(page, 5);
   // the context goes back when the page is left, here for one that asks for nothing
   await page.evaluate(() => { window.__was = window.__gl; }); await page.evaluate(() => { history.pushState(null, '', '/about/terms'); dispatchEvent(new PopStateEvent('popstate')); }); await page.waitForFunction(() => window.__was.isContextLost(), null, { timeout: 6_000 }).catch(() => {});
@@ -1815,36 +1849,26 @@ section('§20 · the storm behind the ribbon, where the browser has WebGL', ...[
   same(run, [1, 1, 2], 'under reduced motion one picture stands. It stays when the pool changes a little, and there is another one when it changes much');
   await ctx.close();
 }, ...[[1440, 1], [390, 2]].map(([width, dpr]) => async ({ ok }) => {
-  // the wildest storm there is, and what is behind the words of the ribbon at its brightest. Their dark halo is taken away, which makes it better than this
-  const w = world({ rows: poolOf(700, 1_000_000) }), { ctx, page } = await storm(w, { width, dpr }), ill = [];
+  // the wildest storm there is, and what is behind the words of the ribbon at its brightest
+  const w = world({ rows: poolOf(700, 1_000_000) }), { ctx, page } = await storm(w, { width, dpr });
   await ready(page); await page.waitForSelector(STORM); await due20(page, 600);
-  const words = await page.evaluate(() => {
-    const out = [], o = document.querySelector('.mm-vit').getBoundingClientRect(), walk = document.createTreeWalker(document.querySelector('.mm-vit'), NodeFilter.SHOW_TEXT);
-    while (walk.nextNode()) { const e = walk.currentNode.parentElement, r = document.createRange(); r.selectNodeContents(walk.currentNode); if (!e.closest('.sr-only')) for (const q of r.getClientRects()) if (q.width > 2 && q.right < innerWidth) out.push([walk.currentNode.textContent.trim(), getComputedStyle(e).color, q.left - o.left, q.top - o.top, q.width, q.height]); }
-    return out;
-  });
-  await page.addStyleTag({ content: '.mm .mm-vit * { color: transparent !important; text-shadow: none !important } .mm .mm-vit .mm-pv i { visibility: hidden }' });
-  let least = 99, bright = 0;
-  for (let i = 0; i < 6; i++) {
-    const shot = (await page.locator('.mm-vit').screenshot()).toString('base64');
-    const got = await page.evaluate(async ([shot, words, dpr]) => {
-      const img = new Image(); img.src = `data:image/png;base64,${shot}`; await img.decode();
-      const c = Object.assign(document.createElement('canvas'), { width: img.width, height: img.height }), x = c.getContext('2d'); x.drawImage(img, 0, 0);
-      const lin = (v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4), lum = ([r, g, b]) => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
-      const all = x.getImageData(0, 0, c.width, c.height).data; let most = 0; for (let i = 0; i < all.length; i += 4) most = Math.max(most, all[i]);
-      return [most, words.map(([text, colour, l, t, w, h]) => {
-        const d = x.getImageData(Math.floor(l * dpr), Math.floor(t * dpr), Math.ceil(w * dpr), Math.ceil(h * dpr)).data, own = lum(colour.match(/[\d.]+/g).map(Number)); let worst = 99;
-        for (let i = 0; i < d.length; i += 4) worst = Math.min(worst, (own + 0.05) / (lum([d[i], d[i + 1], d[i + 2]]) + 0.05));
-        return [text, worst];
-      })];
-    }, [shot, words, dpr]);
-    bright = Math.max(bright, got[0]);
-    for (const [text, worst] of got[1]) { least = Math.min(least, worst); if (worst < 4.5) ill.push(`${text}: ${worst.toFixed(2)}`); }
-    await page.waitForTimeout(500);
-  }
+  const { words, ill, least, bright } = await behind(page, dpr, 6);
   ok(words.length >= (width === 390 ? 7 : 28) && bright > 200 && ill.length === 0, `${width} px: in the wildest storm, which is as bright as ${bright} of 255 beside them, each of ${words.length} words has 4.5:1 or more, at each of its points and in six pictures (lowest ${least.toFixed(2)})`, ill.slice(0, 4).join(' | '));
   await ctx.close();
-}), alone(async ({ ok }) => {
+}), async ({ ok }) => {
+  // words that come while the picture stands: no block for a while, so the tip says how old it is, and the next block that it is late
+  const w = world({ rows: poolOf(700, 1_000_000) }), { ctx, page } = await storm(w, { reduce: true });
+  await ready(page); await page.waitForSelector('[data-mm-storm="still"]'); await page.waitForFunction(() => window.__gale.length >= 90); await page.waitForTimeout(400);
+  const first = await behind(page, 1, 1), made = await pictures(page), had = new Set(first.words.map(([text]) => text));
+  // half a minute at a time, so that the list is never too old
+  w.chain = 'down'; for (let s = 25; s <= 200; s += 25) { await at(page, s); await again(page); await page.waitForTimeout(200); }
+  await page.waitForFunction(() => /past the .* old/.test(document.querySelector('.mm-vit').textContent));
+  // they change a few times, as one feed after the other is too old
+  await page.waitForFunction(() => { const is = document.querySelector('.mm-vit').textContent, now = performance.now(); if (window.__is !== is) { window.__is = is; window.__since = now; } return now - window.__since > 1_500; });
+  const then = await behind(page, 1, 1), came = then.words.filter(([text]) => !had.has(text)).map(([text]) => text);
+  ok(came.length >= 2 && (await pictures(page)) === made && first.bright > 200 && then.bright > 200 && first.ill.length + then.ill.length === 0, `where the picture stands it gets dark behind words that come later too (${came.join(', ')}), and it stays the same picture (lowest ${first.least.toFixed(2)} and ${then.least.toFixed(2)} to 1)`, `${[...first.ill, ...then.ill].slice(0, 4).join(' | ')} · ${say([made, await pictures(page), first.bright, then.bright])}`);
+  await ctx.close();
+}, alone(async ({ ok }) => {
   const { ctx, page } = await storm(world({ rows: poolOf(700, 1_000_000) }), { width: 1760, dpr: 2 });
   await ready(page); await page.waitForSelector(STORM); await page.evaluate(() => { window.__undrawn = true; });
   await due20(page, 600);

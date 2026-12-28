@@ -104,7 +104,8 @@ export function useFeeds(when: boolean): Feeds {
       getJSON<unknown>("/api/feeds?src=upgrade", { signal }),
       getJSON<unknown>("/api/feeds?src=codebase", { signal }),
       getJSON<unknown>("/api/feeds?src=x", { signal }),
-      import("./Code").catch(() => null),
+      // the card's script gets no more time than the feeds: if it hangs, the others stand there without it
+      Promise.race([import("./Code").catch(() => null), new Promise<null>((none) => signal.addEventListener("abort", () => none(null)))]),
     ]);
     clearTimeout(timer);
     left.removeEventListener("abort", stop);
