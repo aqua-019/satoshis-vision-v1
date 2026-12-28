@@ -1,0 +1,171 @@
+---
+handoff: v3
+project: XMR.IRISH
+task_id: XMRIRISH-20261228-86
+branch: claude/keen-franklin-6nl70r
+base: main
+status: in_progress
+archived: false
+mode: normal
+outcome: "On Home, Monero's newest code is a line of lights, and behind the mempool's figures blows a storm as wild as the pool is full."
+written_by: cowork
+owner: claude-code
+---
+
+# HANDOFF — r2: the card of the code, the storm, and four repairs
+
+Base: `git fetch origin`. Put the session's assigned branch on the head of `origin/main`, and write this file to `handoffs/HANDOFF-XMRIRISH-20261228-86.md` first. The pull request goes into `main`.
+
+Another session works on -87, the Peers page, at the same time. What both touch: `app/src/data/siteVersion.ts`, `handoffs/LOG.md`, `docs/v7-mockups/README.md` and `app/src/v7/peers/facts.ts`. Whoever is merged second takes `origin/main` in, takes the next free release number, and keeps its own line the last one of the log. In `facts.ts` this handoff owns one entry, Kathie's.
+
+**For Aqua, at merge time:** this merge goes live on xmr.irish. Wait for L2's go, then a merge commit, never a squash.
+
+## 1 · GOAL
+
+- **Home's card "Codebase"** shows fourteen months of Monero's code at a glance: ten releases, ten of the test network and twenty merges on one line, and under it the newest of each.
+- **The row of figures over the mempool** shows how busy it is: the fuller the pool, the more streaks and the wilder, and the higher the fee, the faster and hotter.
+- **Four small faults are gone,** and what the site says of Kathie is true again.
+
+## 2 · CONTEXT
+
+- **Both pictures were approved by Aqua** on 28 Dec 2026, as they stand in the mockups. The card is his version B and keeps its place beside "Community". The river further up stays as it is.
+- **L2 has built all of it already,** as one change to `main` at `49341e54`, and tested it there. So this handoff puts it in, looks at it with fresh eyes, and brings it through CI. That is meant to be a short session.
+- **The change is one file,** `r2.patch`, in Aqua's public repo of mockups: `https://raw.githubusercontent.com/aqua-019/irishupdates/5fb005bb06ee3d8668e55ac466ef32b81cfd81db/fee-storm/r2.patch`, 104,266 bytes, SHA-256 `e60fc81af12014181ba4c6f3c519e674cb0f38a8c9fa5b32d2fa47eaeffdf4f8`. It has 20 files, all of them under `app/`: 11 of the site and 9 of its gates.
+- **With it the typecheck, the build, all static gates and `verify-bundle` are green at L2,** and so are `verify-landing` (117), `verify-mm-cells` (171), `verify-mm` (190) and `verify-hydrate` (45). Home's first load goes down, from 106,652 to 106,341 bytes gzip. The other browser gates are left to CI.
+- **On a copy that L2 broke on purpose in 17 places,** 26 of the 29 new assertions about the card and the storm were red. The other three were not put to the test: the time that a picture takes, a list that is too old, and the context that is given back. So no faults have to be planted again, except for these last two and for what you add.
+
+## 3 · SCOPE
+
+**IN**, a commit for each letter:
+
+**A. The mockups** go into `docs/v7-mockups/`, as the river's did, with a paragraph for each in the README there. They lie under `https://raw.githubusercontent.com/aqua-019/irishupdates/5fb005bb06ee3d8668e55ac466ef32b81cfd81db/`:
+
+- `home-code/`: `home-code.html`, `desktop.jpg`, `phone.jpg`
+- `fee-storm/`: `storm.js`, `ribbon.css`, `page.html`, `build.mjs`, `fee-storm.html`, `desktop.jpg`, `phone.jpg`. Not `r2.patch`.
+
+**B. The change.** Fetch it to a place outside the repo, compare its checksum, then `git apply --check` and `git apply` from the root. If `main` has moved and it does not go in, take it in by hand, file by file, and say so in `NOTES:`. These rules hold in it, and the review of part C judges it by them:
+
+The card, `src/landing/Code.tsx`
+
+- It shows what `/api/feeds?src=codebase` says and nothing else. No name, day or number is typed in.
+- It comes with the feeds, in a file of its own. Home's first load does not grow. If its file or its feed does not come, the section stands without it.
+- Each release has a light at its day: the main network above the line, the test network below it. From the newest to the oldest each looks for room for its name. No name lies on another, on a stem or over the edge, at any width. Where there is no room, a short stem stands without a name.
+- The line under the picture begins with the second newest merge, because the newest has a fact of its own. The arrow keys and the pointer lead to the others.
+- "21 days ago" counts calendar days in UTC.
+- "Community" has up to three posts and three meetings, and both cards are equally high.
+
+The storm, `src/moneromempool/Storm.tsx` and `storm.ts`
+
+- How full the pool is and the median fee rate come from the same functions as the words in the ribbon, `fullness` and `pendingMedianRate`.
+- A payment that is new in the list is a comet, and a new block is an arc that clears the air. The first list brings neither.
+- No list, or one that is over 30 s old: no storm.
+- It stands with the page's own `pause` button, out of view, in a hidden tab, and with reduced motion, where one picture stands and is replaced only when the pool or the fee has changed much.
+- Behind a word it is never brighter than lets that word have 4.5 to 1.
+- It has its own WebGL context, because this page has no stage, and gives it back when the page is left. Where the browser gives none, or takes it away, the streaks of the fee weather stand there as before.
+- The streaks behind the fee tiers and the next block stay as they are.
+
+The repairs
+
+- The three buttons of an opened transaction no longer move after `track`: the word `tracked` made the heading 2 px higher, and `stop` is narrower than `track`.
+- An address in capitals, `/MONERO`, is asked for once more in small letters before anything is drawn. Until now the reader got an old page.
+- In `verify-terms` the comment above `DAY` says when clause 7 was put right.
+- `verify-palette` and `verify-nav` wait long enough for a slow machine.
+
+Kathie, in `src/v7/peers/facts.ts`: her shop is on a break, read on 28 Dec 2026.
+
+**C. One review.** `director-quality` reads the diff of B once, in a fresh context, against the rules above. What it finds and what is right is repaired here. A finding that would change how the card or the storm looks goes to `NOTES:` instead.
+
+**D. The release,** as the last commit but the one that ticks the box about CI: `SITE_REL` is what `origin/main` has plus one, and `handoffs/LOG.md` gets this as its last line, with the same number:
+
+```
+- XMRIRISH-20261228-86 · done · r2 — Home shows the code's last releases and merges as lights on one line, a storm behind the mempool's figures is as wild as the pool is full, and an address in capitals finds its page.
+```
+
+**YOURS:** the 20 files of the change · `docs/v7-mockups/home-code`, `docs/v7-mockups/fee-storm` and the README there · `app/src/data/siteVersion.ts`, its number only · `handoffs/LOG.md` · this file.
+
+**OUT:** the rest of the Peers page (-87) · a layout for phones (7.1) · the streaks of the tiers and the next block · every limit of size but those in the change · all other pages and gates. If another gate turns red because of this, STOP and return `QUESTION:` with its line.
+
+**CITES:** R-01, R-03, R-04, R-07, R-08, R-15.
+
+**PINS:** no address changes · the browser speaks to the site alone · text is 12 px or larger and has 4.5 to 1 · the ribbon's tiles keep their size, their places and their words · with reduced motion nothing moves.
+
+## 4 · CONSTRAINTS
+
+**L2 instructions.** L2's own working rules for this handoff. They are not ledger lines.
+
+- Never merge the pull request. Never push to `main`, `v7` or any release branch.
+- Never read, print or ask for a token or an environment value. One exception: `printenv CLAUDE_EFFORT`, for the EFFORT line.
+- No local machine path in a handoff, commit or pull request. In the text of the pull request every word with an at-sign stands in backticks.
+- What Aqua decides during the session goes into section 7 as what was ruled, its limits and the date, without quoting the chat.
+
+**The week's usage is nearly used up.** So work with little of it.
+
+- No Ultracode and no workflow. One seat writes, and the only subagent is the review of part C.
+- Do not explore. Read the change once, and other files only where it touches them.
+- CI is the test machine. Here you run the typecheck, the build, the static gates and the size check, once after B and once at the end.
+- Open the draft after B, so that CI runs from then on. `aqua-gate` stays red on it until section 7 is filled. That is expected. While CI runs, wait for its event. No polling and no check-ins.
+- One green run on the last commit is enough. Two lines are red now and then without a cause in the code: `verify-vitals`, Home's blocking time · `verify-p-journey` at 390 px, one key press that is read twice. If nothing but these is red, the run counts as green, and `NOTES:` name them. Anything else: read it, and STOP with `QUESTION:` if it is not plain.
+- The box about CI is ticked after that run, with one commit that changes only this file. Nobody waits for the run that it starts.
+- If your history was summarized, read this handoff again before you go on. Section 7 fits on one screen.
+
+**The pull request.** Its title and text are read by visitors, in the release notes on `/about/sources`. Title: `r2 · Monero's code on one line, and a storm over the mempool`. The text begins with this, and what the gate needs comes after it:
+
+```
+Two new pictures, both drawn from live data.
+
+- Home: Monero's last ten releases, the last ten of its test network and the last twenty changes to its code stand as lights on one line. Under it is the newest of each.
+- Mempool: a storm blows behind the figures. The fuller the pool, the wilder it is, and the higher the fee, the faster. A new payment is a comet, and a new block clears the air.
+- An address typed in capitals finds its page.
+```
+
+## 5 · DONE-CRITERIA
+
+- [ ] The change is in, and `git diff --stat origin/main -- app` names its 20 files, `siteVersion.ts` and no other. What was changed in it stands in section 7, each with its reason.
+- [ ] On the branch's preview, with live data, at 1,440 px: the card looks as in `home-code/desktop.jpg`, and "Community" beside it is equally high. Fails when: a column is shorter, or a name lies on another.
+- [ ] On the preview the storm blows behind the ribbon at 1,440 and 390 px, stands with `pause`, and no word of the ribbon is hard to read. Fails when: a tile has moved.
+- [ ] The new parts are green in CI: `verify-landing`, `the card of the code` · `verify-mm-cells` §20 · `verify-hydrate` §5, four addresses in capitals · `verify-bundle` 3h.
+- [ ] No gate has lost an assertion.
+- [ ] `/operate/peers` says of Kathie that her shop is on a break, with the day 28 Dec 2026.
+- [ ] The typecheck, the build, the static gates and `verify:bundle` are green with the limits of the change, and none was raised beyond them.
+- [ ] `director-quality` read the diff once in a fresh context, and no finding of Medium or higher is left.
+- [ ] The foot of the built site has the new release number, and the log's last line is that of this handoff, with the same number and in the same commit.
+- [ ] CI has run on the branch, and every shard is green but for the two lines that section 4 names. Section 7 is filled, with `NOTES:`, and `status:` is `done`, so that `aqua-gate` is green on the last commit.
+- [ ] The pull request into `main` is open as a draft, with the title and the text above and Known limits.
+
+## 6 · VERIFY COMMANDS
+
+Run from `app/`, after B and at the end:
+
+```
+npm run typecheck
+npm run build
+npm run verify:static
+npm run verify:bundle
+```
+
+## 7 · REPORT
+
+STATUS:
+MODEL:
+EFFORT:
+GATE-TALLY:
+REVIEW:
+SCENARIO-STATUS: none, normal mode
+LOOP LOG:
+DECISIONS:
+LEDGER-LINE:
+INFERRED:
+SCOPE SWEEP:
+DISCLOSED:
+PR:
+LOG-LINE: see part D
+NOTES:
+
+Also give: the base commit · Home's first load before and after · the address of the preview · the commit that L2 has to test.
+
+## 8 · FEEDBACK (L2 to L3, read first)
+
+L2 RESOLUTION · 28 Dec 2026 · to -85
+
+- **VERIFY.** V7 is live since 27 Dec 2026, 18:53 in New York, from `49341e54`. L2 asked 53 addresses of the live site, and all answer with `v7 · r1`.
+- **NEXT,** beside this one: -87, Peers as nine galaxies. After both, 7.1 from the first days of January: phones first.
