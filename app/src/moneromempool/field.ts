@@ -434,6 +434,33 @@ export function placeBeside(at: { x: number; y: number }, w: number, h: number, 
   return null;
 }
 
+/** What the grains of a transaction cover: the part of a row, the ends of two that meet at an edge, or whole rows. */
+export function runBox(geo: Geometry, t: { start: number; n: number }): Box {
+  const a = seatOf(geo, t.start), b = seatOf(geo, t.start + t.n - 1);
+  const wide = geo.cols * geo.pitch, half = geo.pitch / 2;
+  // the rows run to and fro, so two of them meet at the right edge or at the left one
+  const rows = b.row - a.row, atRight = a.row % 2 === 0;
+  const from = rows > 1 || (rows === 1 && !atRight) ? PAD.l : Math.min(a.x, b.x) - half;
+  const to = rows > 1 || (rows === 1 && atRight) ? PAD.l + wide : Math.max(a.x, b.x) + half;
+  return { x: from, y: b.y - half, w: to - from, h: a.y - b.y + geo.pitch };
+}
+
+/**
+ * A free place for a word of `w` × `h` at what it names, `own`: right of it, left
+ * of it, over it, under it, then up to two lines further off. Inside `area` and
+ * clear of every box in `taken`. Null when nothing is free that close.
+ */
+export function placeAt(own: Box, w: number, h: number, taken: readonly Box[], area: Box): Box | null {
+  const x = Math.max(area.x, Math.min(area.x + area.w - w, own.x + (own.w - w) / 2)), mid = own.y + (own.h - h) / 2;
+  const spots = [[own.x + own.w + 4, mid], [own.x - 4 - w, mid]];
+  for (let k = 0; k < 3; k++) spots.push([x, own.y - 4 - h - k * (h + 2)], [x, own.y + own.h + 4 + k * (h + 2)]);
+  for (const [left, top] of spots) {
+    const b = { x: left, y: top, w, h };
+    if (left >= area.x && top >= area.y && left + w <= area.x + area.w && top + h <= area.y + area.h && taken.every((t) => apart(t, b, 2))) return b;
+  }
+  return null;
+}
+
 /* ── the words ─────────────────────────────────────────────────────────── */
 
 export type Face = "block" | "storm" | "tiles";

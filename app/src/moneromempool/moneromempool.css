@@ -429,7 +429,7 @@
 .mm .mm-find .mm-btn {
   height: 30px;
 }
-/* as high as the answer's button, so an answer moves nothing below it */
+/* as high as the answer's button: an answer moves what is below it only where it takes a second line */
 .mm .mm-ans {
   display: flex;
   flex: 1 1 100%;
@@ -440,7 +440,9 @@
   letter-spacing: 0;
   text-transform: none;
 }
+/* after the answer */
 .mm .mm-warn {
+  order: 1;
   color: var(--i50);
   font: 13px/1.4 var(--fs);
 }
@@ -449,11 +451,25 @@
 }
 .mm .mm-said {
   color: var(--tx);
+  font-weight: 600;
   overflow-wrap: anywhere;
+}
+.mm .mm-said:not(:empty) {
+  padding: 2px 8px;
+  border-left: 3px solid var(--ac);
+  background: var(--sk);
+}
+.mm .mm-ans [data-mm-awaited] {
+  color: var(--tx);
 }
 .mm .mm-n {
   color: var(--trk);
   font-weight: 500;
+}
+.mm .mm-ans .mm-n {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
 }
 
 /* ── the row and its cells ─────────────────────────────────────────────── */
@@ -881,6 +897,32 @@
   box-shadow: inset 0 0 0 2px var(--trk);
 }
 
+/* the word on whatever is tracked, wherever it is on show */
+.mm .mm-tag,
+.mm .mm-ans .mm-tag {
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: var(--trk);
+  color: #1a0d02;
+  font: 500 12px/16px var(--fm);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+/* one that is expected to hold it: the ring is the face's outline, for its tint is the box that rings the others */
+.mm .mm-it[data-holds] .mm-face {
+  outline: 2px solid var(--trk);
+  outline-offset: -2px;
+}
+/* on the slab's lid */
+.mm .mm-it > .mm-tag {
+  position: absolute;
+  top: 2px;
+  left: 18px;
+  z-index: 4;
+  pointer-events: none;
+}
+
 /* dividers: `now` is as high as the one that comes with the tenth block */
 .mm .mm-dv {
   align-self: stretch;
@@ -1242,7 +1284,13 @@
 /* a tracked transaction's: the painter gives it its place, and hides it where there is none */
 .mm .mm-mk {
   visibility: hidden;
+}
+.mm .mm-mk--n {
   color: var(--trk);
+}
+.mm .mm-ves .mm-tag.mm-tag {
+  background: var(--trk);
+  color: #1a0d02;
 }
 .mm .mm-vl.mm-mk--n.mm-mk--n {
   width: 8px;
@@ -1695,6 +1743,23 @@
 }
 .mm .mm-tr[data-n] {
   background: rgba(var(--drgb), 0.12);
+}
+/* the word and the start of the id: the end of it only where the column is wide enough for both */
+.mm .mm-tr .mm-tag {
+  letter-spacing: 0;
+}
+.mm .mm-tr[data-n] .mm-tail {
+  display: none;
+}
+@container mc (max-width: 308px), mc (min-width: 668px) and (max-width: 767.98px) {
+  .mm .mm-tr .mm-tag span {
+    display: none;
+  }
+}
+@container mc (min-width: 1060px) {
+  .mm .mm-tr[data-n] .mm-tail {
+    display: inline;
+  }
 }
 .mm .mm-tr:focus {
   outline: 2px solid var(--fo);
@@ -3459,6 +3524,16 @@
   }
   .mm .mm-ans {
     order: 2;
+  }
+}
+/* the switch stands beside the box: what find says begins under the box, where the reader looks */
+@container mm (min-width: 891px) {
+  .mm .mm-chr {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .mm .mm-ans {
+    grid-column: 2;
   }
 }
 @container mc (min-width: 1068px) {

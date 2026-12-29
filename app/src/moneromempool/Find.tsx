@@ -6,6 +6,10 @@
  * entry is, and only a whole id or a height that the page does not hold is asked
  * for. The entry goes nowhere else: the form is never submitted, and the browser
  * is told not to keep it.
+ *
+ * A whole transaction id is somebody's own payment more often than not. So it
+ * opens at once, and it is followed for as long as it can still get confirmations
+ * that count. The start of one leads to its row in the table instead.
  */
 
 import * as React from "react";
@@ -14,6 +18,7 @@ import { fAge, type QueueAnswer } from "./model";
 import { nowS, type Lookup, type Lookups } from "./reads";
 import {
   ASK_GAP_S,
+  AWAITED_WORDS,
   FIND_WARNING,
   FIND_WORDS,
   aheadWords,
@@ -24,6 +29,7 @@ import {
   failedWords,
   findHere,
   gaugeOf,
+  isUnlocked,
   manyWords,
   noneHereWords,
   pendingWords,
@@ -41,11 +47,15 @@ export interface FindProps {
   /** When the block list was last read, unix s, once that read is an old one. */
   staleAt: number | null;
   now: number;
+  /** Confirmations that unlock an output. */
+  unlock: number;
   look: Lookups;
   follow: Following;
   /** Set to the id or the height that the line is about: what was heard about it is kept while the line stands. */
   about: React.MutableRefObject<string | number | null>;
-  /** A pending transaction was found: show its row. */
+  /** An entry is looked up, a whole id or null for any other: what is open and not about it may lie over the answer. */
+  onAsk(id: string | null): void;
+  /** A pending transaction was found by the start of its id: show its row. */
   onRow(id: string): void;
   /** A block was found: ring its slab. Null: ring none. */
   onBlock(height: number | null): void;
@@ -72,7 +82,7 @@ const failed = (l: Lookup<unknown>): string => failedWords(ASK_GAP_S - (nowS() -
 const typing = (e: Element | null): boolean =>
   !!e?.closest("input, textarea, select, [contenteditable]:not([contenteditable='false'])") || !!document.querySelector("[role='dialog']");
 
-export function Find({ answer, blocks, newest, staleAt, now, look, follow, about, onRow, onBlock, onOpen }: FindProps) {
+export function Find({ answer, blocks, newest, staleAt, now, unlock, look, follow, about, onAsk, onRow, onBlock, onOpen }: FindProps) {
   const [text, setText] = React.useState("");
   const [said, setSaid] = React.useState<Said | null>(null);
   about.current = said?.id ?? said?.height ?? null;
@@ -112,11 +122,31 @@ export function Find({ answer, blocks, newest, staleAt, now, look, follow, about
     onBlock(null);
   };
 
+  /** The focus is at the box or nowhere: a press on the bare page puts it on what the box stands in. A reader who has gone on to something else stays there. */
+  const waiting = () => {
+    const at = document.activeElement;
+    return !at || at.contains(box.current) || !!at.closest(".mm-find, .mm-ans");
+  };
+  const take = (id: string, followed: boolean, opens = true) => {
+    if (followed) follow.track(id, "find");
+    if (opens && box.current) onOpen({ kind: "tx", id }, box.current);
+  };
+  /** An id that the node did not know may have been sent a moment ago. The pool's list, which the page reads anyway, may bring it. */
+  const awaited = said?.id && !said.open ? said.id : null;
+  const came = awaited !== null && !!answer?.rows.some((r) => r.txid === awaited);
+  React.useEffect(() => {
+    if (!came || !awaited) return;
+    setSaid({ words: () => pendingWords(awaited, answer) ?? "", newest: tip.current, at: nowS(), id: awaited, open: { kind: "tx", id: awaited } });
+    take(awaited, true, waiting());
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when it comes
+  }, [came]);
+
   const find = async () => {
     const e = readEntry(text);
     // nothing new to say: after a word list the box is empty, and a second press must not take the notice away
     if (e.kind === "empty") return;
     clear();
+    onAsk(e.kind === "id" ? e.hex : null);
     const mine = turn.current;
     const live = () => turn.current === mine;
     const say = (words: string | Said["words"], more: Partial<Said> = {}) => {
@@ -132,8 +162,9 @@ export function Find({ answer, blocks, newest, staleAt, now, look, follow, about
     };
     const held = (height: number) => blockFacts(height, blocks, look.blocks.get(height));
     const row = (id: string) => {
-      onRow(id);
       say(pendingWords(id, answer) ?? "", { id, open: { kind: "tx", id } });
+      if (e.kind === "id") take(id, true);
+      else onRow(id);
     };
 
     switch (e.kind) {
@@ -166,7 +197,11 @@ export function Find({ answer, blocks, newest, staleAt, now, look, follow, about
         // the box has changed since: this entry is not asked about any further
         if (!live()) return;
         const tx = t.got;
-        if (typeof tx === "object") return say((n) => chainWords(tx, n), { height: tx.height, id: e.hex, open: { kind: "tx", id: e.hex } });
+        if (typeof tx === "object") {
+          say((n) => chainWords(tx, n), { height: tx.height, id: e.hex, open: { kind: "tx", id: e.hex } });
+          onBlock(tx.height);
+          return take(e.hex, !isUnlocked(tx, { newest: tip.current, now: nowS(), unlock }), waiting());
+        }
         if (tx === "failed") return say(failed(t));
         const b = await look.block(e.hex);
         if (typeof b.got === "object") return block(b.got);
@@ -234,7 +269,7 @@ export function Find({ answer, blocks, newest, staleAt, now, look, follow, about
         {said && now - said.at >= 60 ? <span className="mm-dim">answered {fAge(now - said.at)} ago</span> : null}
         {said?.id ? (
           n ? (
-            <span className="mm-n" ref={mark} tabIndex={-1}>
+            <span className="mm-n mm-tag" ref={mark} tabIndex={-1}>
               tracked · {n}
             </span>
           ) : (
@@ -251,12 +286,15 @@ export function Find({ answer, blocks, newest, staleAt, now, look, follow, about
             </button>
           )
         ) : null}
+        {awaited && !n ? (
+          <span data-mm-awaited="">{AWAITED_WORDS}</span>
+        ) : null}
         {open ? (
           <button type="button" className="mm-btn" data-mm-find-open="" onClick={(e) => onOpen(open, e.currentTarget)}>
             open
           </button>
         ) : null}
-        {said?.id && follow.refused?.from === "find" ? (
+        {said?.id && follow.refused?.from === "find" && follow.refused.id === said.id ? (
           <span className="mm-note" data-mm-refused="find">
             {follow.refused.words}
           </span>

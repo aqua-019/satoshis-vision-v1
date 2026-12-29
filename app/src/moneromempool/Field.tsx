@@ -53,9 +53,11 @@ import {
   MARK_H,
   markTops,
   nextEndRows,
+  placeAt,
   placeBeside,
   pointWords,
   restWords,
+  runBox,
   seatOf,
   stateWord,
   strengthOf,
@@ -195,6 +197,11 @@ interface Mark extends Track {
   /** Storm: the place beside the cluster it took last, and the label's box while it has one. */
   k: number;
   box: Box | null;
+  /** Block and tiles: the word at what is drawn of it, and its size, which it keeps. */
+  tag: HTMLElement | null;
+  tagW: number;
+  tagH: number;
+  tagCss: string;
 }
 
 /** A fee tier as the rate line needs it. */
@@ -486,13 +493,14 @@ class Painter {
   /** The tracked transactions, after every commit of the cell: its labels may have changed as well. */
   track(list: readonly Track[], ves: HTMLElement) {
     const boxOf = (e: HTMLElement): Box => ({ x: e.offsetLeft, y: e.offsetTop, w: e.offsetWidth, h: e.offsetHeight });
-    this.labels = [...ves.querySelectorAll<HTMLElement>(".mm-vl:not([data-mm-mark])")].map(boxOf);
+    this.labels = [...ves.querySelectorAll<HTMLElement>(".mm-vl:not(.mm-mk)")].map(boxOf);
     const was = this.marks;
     this.marks = list.map((t) => {
-      // none in the tiles, where an outline is all there is
+      // no number in the tiles, which have no edge for it
       const el = ves.querySelector<HTMLElement>(`[data-mm-mark="${t.n}"]`);
-      const old = was.find((m) => m.el === el && m.id === t.id);
-      return old ?? { ...t, el, w: el?.offsetWidth ?? 0, h: el?.offsetHeight ?? 0, css: "", y: null, top: 0, k: 0, box: null };
+      const tag = ves.querySelector<HTMLElement>(`[data-mm-tag="${t.n}"]`);
+      const old = was.find((m) => m.el === el && m.tag === tag && m.id === t.id);
+      return old ?? { ...t, el, w: el?.offsetWidth ?? 0, h: el?.offsetHeight ?? 0, css: "", y: null, top: 0, k: 0, box: null, tag, tagW: tag?.offsetWidth ?? 0, tagH: tag?.offsetHeight ?? 0, tagCss: "" };
     });
     if (!this.running && (was.length || this.marks.length)) this.draw();
   }
@@ -595,6 +603,7 @@ class Painter {
   private place() {
     const { geo } = this;
     const on = this.marks.map((m) => (geo ? this.find(m.id) : null));
+    if (this.face !== "storm" && geo) this.name(on, geo);
     if (this.face === "block" && geo) {
       const seats = on.map((t) => (t && !this.grains.get(t.id)?.fly ? seatOf(geo, t.start).y : null));
       const here = seats.filter((y): y is number => y !== null);
@@ -624,6 +633,30 @@ class Painter {
         taken.push(p.box);
       }
       this.set(m, p ? `visibility:visible;left:${p.box.x.toFixed(1)}px;top:${p.box.y.toFixed(1)}px` : "");
+    });
+  }
+
+  /** Puts the word `tracked` at what is drawn of each. Where there is no room for it, the number at the edge and the outline have to do. */
+  private name(on: readonly (DrawnTx | null)[], geo: Geometry) {
+    const block = this.face === "block", d = this.pic;
+    const own = on.map((t): Box | null => {
+      if (!t || !d) return null;
+      if (block) return this.grains.get(t.id)?.fly ? null : runBox(geo, t);
+      const { cw, top, k } = this.tileBox(d), at = d.txs.indexOf(t), parts = this.parts.filter((p) => p.tx === at);
+      if (!parts.length) return null;
+      const [l, r] = [parts[0].col, parts[parts.length - 1].col], [t0, t1] = [Math.min(...parts.map((p) => p.y)), Math.max(...parts.map((p) => p.y + p.h))];
+      return { x: l * cw, y: top + t0 * k, w: (r - l + 1) * cw, h: (t1 - t0) * k };
+    });
+    const area = block ? { x: 4, y: 4, w: this.W - PAD.r - 6, h: this.H - 8 } : { x: 4, y: 46, w: this.W - 8, h: this.H - 50 };
+    const taken = [...this.labels];
+    this.marks.forEach((m, i) => {
+      const o = own[i], w = m.tagW, h = m.tagH;
+      // clear of what is drawn of the others where there is such a place, for the word's ground hides what is under it
+      const others = own.flatMap((x) => (x && x !== o ? [x] : []));
+      const p = o && (placeAt(o, w, h, [...taken, ...others], area) ?? placeAt(o, w, h, taken, area));
+      if (p) taken.push(p);
+      const css = p ? `visibility:visible;left:${p.x.toFixed(1)}px;top:${p.y.toFixed(1)}px` : "";
+      if (m.tag && css !== m.tagCss) m.tag.style.cssText = m.tagCss = css;
     });
   }
 
@@ -1433,11 +1466,20 @@ export const ProjectedCell = React.memo(function ProjectedCell({ answer, reason,
             {held}
           </span>
         ) : null}
-        {tops && face !== "tiles"
+        {tops
           ? tracks.map((t) => (
-              <span key={`${face}-${t.n}-${t.id}`} className={`mm-vl mm-mk${face === "block" ? " mm-mk--n" : ""}`} data-mm-mark={t.n}>
-                {face === "block" ? t.n : `tracked · ${t.n}`}
-              </span>
+              <React.Fragment key={`${face}-${t.n}-${t.id}`}>
+                {face === "tiles" ? null : (
+                  <span className={`mm-vl mm-mk ${face === "block" ? "mm-mk--n" : "mm-tag"}`} data-mm-mark={t.n}>
+                    {face === "block" ? t.n : `tracked · ${t.n}`}
+                  </span>
+                )}
+                {face === "storm" ? null : (
+                  <span className="mm-vl mm-mk mm-tag" data-mm-tag={t.n}>
+                    tracked · {t.n}
+                  </span>
+                )}
+              </React.Fragment>
             ))
           : null}
         {pic?.txs.length ? (

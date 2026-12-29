@@ -290,7 +290,7 @@ section('§3 · the table holds still while it is read', async () => {
   R.ok(await spots() === still && c.pill === '▲ 2 new · 3 gone · show' && await here() === 302, `the focus is in it: no row has moved, "${c.pill}"`, `${still} / ${await spots()}`);
   await page.keyboard.press('t');
   await page.keyboard.press('t');
-  same([await page.$$eval('[data-mm-tracked]', (es) => es.length), (await cells(page, 302))[0], await here()], [1, '1 0000012e00 … 00012e', 302], '`t` tracks the row in focus, and pressed again it does not let go of it');
+  same([await page.$$eval('[data-mm-tracked]', (es) => es.length), (await cells(page, 302))[0], await here()], [1, 'tracked 1 0000012e00 … 00012e', 302], '`t` tracks the row in focus, and pressed again it does not let go of it');
   await page.keyboard.press('Shift+Tab');
   const pill = await here();
   await page.keyboard.press('Enter');
@@ -420,6 +420,13 @@ const find = async (page, w, entry, words) => {
   const got = await told(page, '[data-mm-said][role="status"]', words);
   return { got, sent: w.asked.slice(n) };
 };
+/** The start of an id leads to its row. A whole one opens, and is tracked by itself. */
+const start = (x) => x.slice(0, 40);
+/** What is open, by its heading; what stands beside find's answer; and what has the focus. */
+const opened = (page) => page.evaluate(() => { const h = document.querySelector('[data-mm-close]') && document.querySelector('[data-mm-heading]'), at = document.activeElement; return [h ? h.textContent.replace(/\s+/g, ' ').trim() : 'shut', (document.querySelector('.mm-ans .mm-n') ?? document.querySelector('[data-mm-find-track]'))?.textContent ?? '', at.matches('[data-mm-heading]') ? 'its heading' : at.tagName]; });
+/** The blocks of the ribbon that have the word over them, what it says, and whether the block stands in the ribbon's view. */
+const holding = (page) => page.$$eval('.mm-rib [data-mm-held]', (es) => es.map((e) => { const s = e.parentElement, r = s.getBoundingClientRect(), b = s.parentElement.getBoundingClientRect(); return `${s.dataset.kind === 'mined' ? s.dataset.key : s.dataset.kind} ${e.textContent} ${r.left >= b.left - 0.5 && r.right <= b.right + 0.5}`; }));
+const scrolled = (page) => page.evaluate(() => [scrollY, document.querySelector('.mm').scrollTop, document.getElementById('main')?.scrollTop].join());
 const focused = (page) => page.evaluate(() => document.activeElement?.dataset.mmRow ?? document.activeElement?.tagName);
 const ringed = (page) => page.$$eval('.mm-it[data-found]', (es) => es.map((e) => Number(e.dataset.key)));
 const ADDRESS = `4${'Zz'.repeat(47)}`, PHRASE = Array(12).fill('word').join(' ');
@@ -437,15 +444,15 @@ const ENTRIES = [
   [String(H + 1), `not mined yet · the tip is ${fI(H)} · block +1`, []],
   [String(H + 8), `not mined yet · the tip is ${fI(H)} · block +8`, []],
   [String(H + 9), `not mined yet · the tip is ${fI(H)}`, []],
-  [id(201), 'pending · seat 11 · past block +8 · 30,000 pcn/wt · 20,000 wt', [], null, id(201)],
+  [start(id(201)), 'pending · seat 11 · past block +8 · 30,000 pcn/wt · 20,000 wt', [], null, id(201)],
   [id(101).slice(0, 8).toUpperCase(), 'pending · seat 7 · block +2 · 200,000 pcn/wt · 30,000 wt', [], null, id(101)],
   [hashOf(H - 5), `block ${fI(H - 5)} · 6 confirmations · 8 tx · 13.0 KB · 10 m ago`, [], H - 5],
   [hashOf(H - 4).slice(0, 16), `block ${fI(H - 4)} · 5 confirmations · 7 tx · 12.2 KB · 8 m ago`, [], H - 4],
   ['0000', '12 start with 0000', []],
   ['b10c', '12 start with b10c', []],
   ['abcdef', 'nothing listed here starts with abcdef', []],
-  [ON_CHAIN, `mined in ${fI(H - 100)} · 101 confirmations · 2 in · 2 out · 2,348 B · 20,000 pcn/B`, [`tx/${ON_CHAIN}`]],
-  [IN_POOL, "in the node's pool, but not in the list here · 1 in · 2 out · 1,500 B · 20,000 pcn/B", [`tx/${IN_POOL}`]],
+  [ON_CHAIN, `mined in ${fI(H - 100)} · 101 confirmations · 2 in · 2 out · 2,348 B · 20,000 pcn/B`, [`tx/${ON_CHAIN}`, `decoys/${ON_CHAIN}`]],
+  [IN_POOL, "in the node's pool, but not in the list here · 1 in · 2 out · 1,500 B · 20,000 pcn/B", [`tx/${IN_POOL}`, `decoys/${IN_POOL}`]],
   [OLD_BLOCK, `block ${fI(H - 500)} · 501 confirmations · 5 tx · 409.0 KB · 17 h ago`, [`tx/${OLD_BLOCK}`, `block/${OLD_BLOCK}`]],
   [NOWHERE, NONE, [`tx/${NOWHERE}`, `block/${NOWHERE}`]],
   [SICK_TX, FAILED, [`tx/${SICK_TX}`]],
@@ -467,7 +474,10 @@ section('§4 · find — each entry gets its answer, and only what the brief nam
     await ready(page);
     const bad = [];
     for (const [entry, words, sent, ring = null, focus = null] of ENTRIES) {
-      const { got, sent: did } = await find(page, w, entry, words);
+      const asked = w.asked.length, { got } = await find(page, w, entry, words);
+      // the ages in the rings of what opens are asked for a moment later
+      for (let i = 0; i < 40 && w.asked.length < asked + sent.length; i++) await page.waitForTimeout(25);
+      const did = w.asked.slice(asked);
       if (focus) await page.waitForFunction((r) => document.activeElement?.dataset.mmRow === r, focus, { timeout: 2000 }).catch(() => {});
       const on = await ringed(page), at = await focused(page);
       if (words.includes('seed')) {
@@ -544,7 +554,7 @@ section('§4 · find — each entry gets its answer, and only what the brief nam
     const button = await text(page, '[data-mm-find-track]');
     await page.focus('[data-mm-find-track]');
     await page.keyboard.press('Enter');
-    same([button, await laneSays(page, 1, `unlocked · in ${fI(H - 100)}`), await page.evaluate(() => { const e = document.activeElement, s = getComputedStyle(e); return `${e.textContent} ${s.outlineStyle} ${s.outlineColor}`; }), w.asked], ['track', `unlocked · in ${fI(H - 100)}`, 'tracked · 1 solid rgb(91, 157, 255)', [`tx/${ON_CHAIN}`]], 'the answer has a `track` button; pressed by keyboard it gives way to `tracked · 1`, which has the focus and its ring then, and the lane does not ask again');
+    same([button, await laneSays(page, 1, `unlocked · in ${fI(H - 100)}`), await page.evaluate(() => { const e = document.activeElement, s = getComputedStyle(e); return `${e.textContent} ${s.outlineStyle} ${s.outlineColor}`; }), w.asked], ['track', `unlocked · in ${fI(H - 100)}`, 'tracked · 1 solid rgb(91, 157, 255)', [`tx/${ON_CHAIN}`, `decoys/${ON_CHAIN}`]], 'the answer has a `track` button; pressed by keyboard it gives way to `tracked · 1`, which has the focus and its ring then, and the lane does not ask again');
     // an old block list: it is no word on what is mined now
     w.chain = 'down';
     await again(page, '/api/xmr/tip');
@@ -560,7 +570,6 @@ section('§4 · find — each entry gets its answer, and only what the brief nam
     const NEAR = id(776), of1 = `block ${fI(H - 1)} · 2 confirmations · 4 tx · 9.8 KB · 17 m ago`, far = `mined in ${fI(H - 1)} · 2 confirmations · 2 in · 2 out · 2,348 B · 20,000 pcn/B`;
     w.known = { ...w.known, [`tx/${NEAR}`]: txIn(NEAR, H - 1) };
     const two = [(await find(page, w, String(H - 1), of1)).got, (await find(page, w, NEAR, far)).got];
-    await page.click('[data-mm-find-track]');
     const counted = `in ${fI(H - 1)} · 2 of 10 · ~16 min to go`;
     same([...two, await laneSays(page, 2, counted)], [of1, far, counted], 'and confirmations are counted from the block list all the same: of a block, of a transaction in one, and in the lane');
     log.lookups = true;
@@ -571,7 +580,7 @@ section('§4 · find — each entry gets its answer, and only what the brief nam
     const w = world({ rows: [...rowsOf(130, 1, 1, 2000, 900_000, 'fast'), ...rowsOf(20, 2, 1001, 2000, 400_000, 'normal')] });
     const { ctx, page } = await open(w, { width: 390, height: 844 });
     await ready(page);
-    const a = await find(page, w, id(100), 'pending · seat 100 · block +1 · 890,100 pcn/wt · 2,000 wt');
+    const a = await find(page, w, start(id(100)), 'pending · seat 100 · block +1 · 890,100 pcn/wt · 2,000 wt');
     await page.waitForTimeout(150);
     const g = (await readTable(page)).g[0];
     same([a.got, g.rows.length, await focused(page), await inView(page, row(100))], ['pending · seat 100 · block +1 · 890,100 pcn/wt · 2,000 wt', 110, id(100), true], 'at 390 px, a row in a folded group: the group opens, the row is in view and has the focus');
@@ -579,7 +588,7 @@ section('§4 · find — each entry gets its answer, and only what the brief nam
     await page.waitForTimeout(150);
     const slab = await page.evaluate((h) => { const r = document.querySelector('.mm-rib').getBoundingClientRect(), s = document.querySelector(`.mm-rib [data-key="${h}"] .mm-face`), b = s.getBoundingClientRect(), a = getComputedStyle(s, '::after'); return [b.left >= r.left && b.right <= r.right && b.top >= 0 && b.bottom <= innerHeight, a.borderTopStyle, a.borderTopWidth]; }, H - 9);
     same([slab, await ringed(page)], [[true, 'solid', '2px'], [H - 9]], 'and a block out of the ribbon\'s view: its slab is scrolled to and ringed');
-    await find(page, w, id(100), a.got);
+    await find(page, w, start(id(100)), a.got);
     await page.waitForFunction((r) => document.activeElement?.dataset.mmRow === r, id(100), { timeout: 3000 });
     await page.focus(BOX);
     const all = w.rows;
@@ -589,6 +598,98 @@ section('§4 · find — each entry gets its answer, and only what the brief nam
     await page.waitForSelector(row(100), { timeout: 4000 });
     await answers(page, w, 1);
     same([none, await focused(page)], ['nothing pending', 'INPUT'], 'the rows go and come back: the group is still open, and the row that was found does not take the focus again');
+    await ctx.close();
+  },
+);
+section('§4 · a whole id — what it finds opens and is tracked without another press',
+  async () => {
+    const MINED = id(782), w = world({ known: { ...KNOWN, [`tx/${MINED}`]: txIn(MINED, H - 8) } });
+    const { ctx, page } = await open(w);
+    await ready(page);
+    const got = [], held = [], from = await scrolled(page);
+    for (const [x, words] of [[MINED, `mined in ${fI(H - 8)} · 9 confirmations · 2 in · 2 out · 2,348 B · 20,000 pcn/B`], [id(102), 'pending · seat 8 · block +2 · 499,900 pcn/wt · 3,000 wt'], [ON_CHAIN, answerTo(ON_CHAIN)]]) {
+      await find(page, w, x, words);
+      got.push([...await opened(page), (await lane(page)).length]);
+      held.push(await holding(page));
+      await page.keyboard.press('Escape');
+      await page.waitForSelector('[data-mm-close]', { state: 'detached', timeout: 3000 });
+      got.push([await focused(page), await page.inputValue(BOX) === x, await scrolled(page) === from]);
+    }
+    // pressed twice, by Enter and then by the button, as one does who thinks that nothing has happened
+    await find(page, w, id(102), 'pending · seat 8 · block +2 · 499,900 pcn/wt · 3,000 wt');
+    await page.$eval('.mm-find button[type="submit"]', (b) => b.click());
+    await page.waitForTimeout(300);
+    const twice = [...await opened(page), (await lane(page)).length];
+    await page.keyboard.press('Escape');
+    same(w.asked.filter((a) => a.includes(id(102))), [], 'a whole id that the pool\'s list has: nobody is asked about it, neither when it is found nor for being open and tracked');
+    const back = ['INPUT', true, true];
+    same(twice, ['Pending tracked 2', 'tracked · 2', 'its heading', 2], 'a second press on the same id leaves it open and tracked once');
+    same(got, [['Mined tracked 1', 'tracked · 1', 'its heading', 1], back, ['Pending tracked 2', 'tracked · 2', 'its heading', 2], back, ['Unlocked', 'track', 'its heading', 2], back],
+      'one in a block, one in the pool and an old one: each opens, with the focus on its heading, and Escape leads back to the box. The two that still get confirmations are tracked, the old one is not, and the page is scrolled by none');
+    same(held, [[`${H - 8} tracked · 1 true`], ['queued tracked · 2 false', `${H - 8} tracked · 1 true`], ['queued tracked · 2 false', `${H - 8} tracked · 1 true`]],
+      'the block that holds it has the word over it. One nine deep, which is out of view in the ribbon, is brought there; one that waits has it over the queue');
+    const under = [];
+    for (const width of [3440, 1718, 1440, 900, 760, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await settled(page);
+      under.push(await page.evaluate(() => { const [a, b] = ['.mm-in', '[data-mm-said]'].map((x) => document.querySelector(x).getBoundingClientRect()); return [Math.round(b.left - a.left), b.top >= a.bottom && b.top < a.bottom + 16]; }));
+    }
+    same(under, Array(6).fill([0, true]), 'from 3,440 px down to 390 what find says begins under the box, at its left edge, where the entry stands');
+    await ctx.close();
+  },
+  async () => {
+    // sent a moment ago: the node does not know it yet, and then the pool's list has it
+    const w = world({ known: KNOWN }), { ctx, page, log } = await open(w);
+    log.lookups = true;
+    await ready(page);
+    const late = async (n, gone = null) => {
+      await find(page, w, id(n), NONE);
+      const first = [...await opened(page), (await lane(page)).length], asked = w.asked.length, waits = await text(page, '[data-mm-awaited]');
+      if (gone) await page.focus(gone);
+      w.rows = [...(w.rows ?? QROWS), ...rowsOf(1, 2, n, 2_000, 150_000, 'normal')];
+      await page.waitForFunction(() => /^pending/.test(document.querySelector('[data-mm-said]').textContent), null, { timeout: 8000 }).catch(() => {});
+      return [waits, first, (await text(page, '[data-mm-said]')).split(' · ')[0], ...await opened(page), (await lane(page)).length, w.asked.slice(asked).filter((a) => /^(tx|block)\//.test(a) && a.includes(id(n)))];
+    };
+    const WAITS = 'just sent? leave it here: it opens and is tracked as soon as it reaches the pool';
+    same(await late(900), [WAITS, ['shut', 'track anyway', 'INPUT', 0], 'pending', 'Pending tracked 1', 'tracked · 1', 'its heading', 1, []], 'an id that the node does not know: nothing opens. It comes into the pool by the next list, and opens and is tracked by itself, without another lookup');
+    // it is still open when the next one is asked for, which is not about it
+    same(await late(901, '[data-mm-shape]'), [WAITS, ['shut', 'track anyway', 'INPUT', 1], 'pending', 'shut', 'tracked · 2', 'SELECT', 2, []], 'a reader who has gone on to something else by then keeps the focus: it is tracked, and does not open');
+    same(await late(902, '[data-mm-agg="mean"]'), [WAITS, ['shut', 'track anyway', 'INPUT', 2], 'pending', 'shut', 'tracked · 3', 'BUTTON', 3, []], 'the switch beside the box is something else, too');
+    same(await late(903, '#main'), [WAITS, ['shut', 'track anyway', 'INPUT', 3], 'pending', 'Pending tracked 4', 'tracked · 4', 'its heading', 4, []], 'and a press on the bare page, which puts the focus on the page itself, is not: it opens');
+    // five are tracked, and a sixth is refused; what was said of that one is not said of the next
+    const no = [], of = async () => no.push([...await opened(page), await text(page, '[data-mm-refused="find"]')]);
+    await find(page, w, id(1), 'pending · seat 1 · block +1 · 900,000 pcn/wt · 40,000 wt'); await of();
+    await find(page, w, id(2), 'pending · seat 2 · block +1 · 850,000 pcn/wt · 41,000 wt'); await of();
+    await find(page, w, ON_CHAIN, answerTo(ON_CHAIN)); await of();
+    same(no, [['Pending tracked 5', 'tracked · 5', 'its heading', null], ['Pending', 'track', 'its heading', full], ['Unlocked', 'track', 'its heading', null]], 'with five tracked a sixth opens, and the page says why it is not tracked. Beside an old one, found after it, it does not say so');
+    await ctx.close();
+  },
+  async () => {
+    // a node that is slow, and one that fails when it is asked again
+    const MINED = id(783), LINE = `mined in ${fI(H - 3)} · 4 confirmations · 2 in · 2 out · 2,348 B · 20,000 pcn/B`;
+    let give;
+    const w = world({ known: { ...KNOWN, [`tx/${MINED}`]: txIn(MINED, H - 3) }, wait: { [`tx/${MINED}`]: new Promise((r) => { give = r; }) } });
+    const { ctx, page, log } = await open(w);
+    log.lookups = true;
+    await ready(page);
+    await page.fill(BOX, MINED);
+    await page.press(BOX, 'Enter');
+    await told(page, '[data-mm-said][role="status"]', 'asking the node');
+    await page.focus(row(101));
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => document.activeElement?.matches('[data-mm-heading]'), null, { timeout: 3000 });
+    give();
+    const line = await told(page, '[data-mm-said][role="status"]', LINE);
+    await laneSays(page, 1, `in ${fI(H - 3)} · 4 of 10 · ~12 min to go`);
+    same([line, ...await opened(page), await page.$eval('[data-mm-insp]', (e, x) => e.textContent.includes(x), id(101)), (await lane(page)).length], [LINE, 'Pending', 'tracked · 1', 'its heading', true, 1], 'the answer comes when the reader has opened something else: that stays open and keeps the focus, and what was found is tracked, with `open` beside it');
+    await page.press(BOX, 'Enter');
+    await page.waitForFunction(() => /^Mined/.test(document.querySelector('[data-mm-heading]')?.textContent ?? ''), null, { timeout: 3000 }).catch(() => {});
+    const first = await opened(page);
+    w.known[`tx/${MINED}`] = 500;
+    await at(page, 20);
+    await page.press(BOX, 'Enter');
+    const failed = await told(page, '[data-mm-said][role="status"]', FAILED);
+    same([first, failed, await opened(page)], [['Mined tracked 1', 'tracked · 1', 'its heading'], FAILED, ['Mined tracked 1', '', 'INPUT']], 'pressed again on the id that is open, and the read fails this time: the line says so, and the panel keeps what it knows');
     await ctx.close();
   },
 );
@@ -614,9 +715,9 @@ section(null, ...[[1440, 900], [800, 900], [390, 600]].map(([width, height]) => 
   const enter = (entry) => async () => { await page.fill(BOX, entry); await page.press(BOX, 'Enter'); };
   const keys = (...ks) => async () => { for (const k of ks) await page.keyboard.press(k); };
   const at = '.mm :focus';
-  await step('a row', enter(id(45)), row(45));
+  await step('a row', enter(start(id(45))), row(45));
   await step('Home', keys('Home'), at);
-  await step('the last row', enter(id(540)), row(540));
+  await step('the last row', enter(start(id(540))), row(540));
   await step('End', keys('End'), at);
   await step('fold', async () => { await page.focus('[data-mm-fold]'); await page.keyboard.press('Enter'); }, at);
   await step('Home', keys('Home'), at);
@@ -775,7 +876,6 @@ section('§5 · the lane — from the pool to ten confirmations',
     const { ctx, page } = await open(w);
     await ready(page);
     const found = await find(page, w, COIN, `mined ${B} · 21 confirmations · 0 in · 2 out · 2,348 B · coinbase`);
-    await page.click('[data-mm-find-track]');
     const steps = [];
     for (const [c, words] of [[0, `${B} · 21 of 60 · ~80 min to go`], [38, `${B} · 59 of 60 · ~2 min to go`], [39, `unlocked · ${B}`]]) {
       await at(page, c * SP);
@@ -809,9 +909,8 @@ section('§5 · the lane — from the pool to ten confirmations',
     await page.waitForTimeout(150);
     const left = (await page.$$('[data-mm-refused]')).length;
     await find(page, w, id(102), 'pending · seat 8 · block +2 · 499,900 pcn/wt · 3,000 wt');
-    await page.click('[data-mm-find-track]');
     by.push(await refused('find'));
-    same([by, left], [[[full, 5], [full, 5], [full, 5]], 0], 'a sixth is refused in words, by the button it was asked with: the lane, a row until the pointer leaves the table, and find');
+    same([by, left], [[[full, 5], [full, 5], [full, 5]], 0], 'a sixth is refused in words, where it was asked for: by the lane, by a row until the pointer leaves the table, and by find, which would have tracked it by itself');
     await page.focus('[data-mm-stop="2"]');
     await page.keyboard.press('Enter');
     const four = await lane(page), next = await page.evaluate(() => document.activeElement.dataset.mmStop);
@@ -838,7 +937,6 @@ section(null, async () => {
     const { ctx, page } = await open(Object.assign(w, { record }));
     await page.waitForFunction((x) => document.querySelector('[data-kind="projected"] [data-mm-k="eta"]')?.textContent.includes(x) && document.querySelector('[data-mm-tier]'), word, { timeout: 15_000 });
     await find(page, w, ON_CHAIN, `mined in ${fI(H - 2)} · 3 confirmations · 2 in · 2 out · 2,348 B · 20,000 pcn/B`);
-    await page.click('[data-mm-find-track]');
     const got = [(await readTiers(page)).cards[1]?.place, (await readTable(page)).g[1]?.head, await laneSays(page, 1, state)];
     await ctx.close();
     return got;
@@ -869,7 +967,7 @@ section('§6 · privacy — what is tracked or looked up is in the page\'s memor
   R.ok((await lane(page)).length === 5 && JSON.stringify(after) === JSON.stringify(before) && !shows(JSON.stringify(after)), 'five tracked and three looked up: the address, the title, the history, local and session storage, IndexedDB, the caches, the cookies and the window\'s name are what they were', JSON.stringify([before, after]).slice(0, 500));
   const named = log.console.filter((c) => shows(`${c.text} ${c.url}`));
   same([named.map((c) => c.url.replace(ORIGIN, '')), named.filter((c) => shows(c.text) || !c.text.startsWith('Failed to load resource')), log.errors.filter(shows)], [[`/api/xmr/tx/${NOWHERE}`, `/api/xmr/block/${NOWHERE}`, `/api/xmr/tx/${OLD_BLOCK}`], [], []], 'the page writes no id to the console; the browser itself does, in its own line for each of the three lookups that got a 404');
-  same(log.reqs.filter(shows).map((u) => u.replace(ORIGIN, '')), [`/api/xmr/tx/${ON_CHAIN}`, `/api/xmr/tx/${NOWHERE}`, `/api/xmr/block/${NOWHERE}`, `/api/xmr/tx/${OLD_BLOCK}`, `/api/xmr/block/${OLD_BLOCK}`], 'the ids that were looked up are in the paths of their lookups, once each, and in no other request; the tracked rows are in none');
+  same(log.reqs.filter(shows).map((u) => u.replace(ORIGIN, '')), [`/api/xmr/tx/${ON_CHAIN}`, `/api/xmr/decoys/${ON_CHAIN}`, `/api/xmr/tx/${NOWHERE}`, `/api/xmr/block/${NOWHERE}`, `/api/xmr/tx/${OLD_BLOCK}`, `/api/xmr/block/${OLD_BLOCK}`], 'the ids that were looked up are in the paths of their lookups, once each, and in no other request; the tracked rows are in none');
   const n = w.asked.length;
   await page.reload({ waitUntil: 'load' });
   await ready(page);
@@ -883,7 +981,7 @@ section('§6 · privacy — what is tracked or looked up is in the page\'s memor
 /** Finds each and presses `t` on its row; then the focus is nowhere. */
 const follow = async (page, ...ns) => {
   for (const n of ns) {
-    await page.fill(BOX, id(n));
+    await page.fill(BOX, start(id(n)));
     await page.press(BOX, 'Enter');
     await page.waitForFunction((r) => document.activeElement?.dataset.mmRow === r, id(n), { timeout: 3000 });
     await page.keyboard.press('t');
@@ -896,12 +994,12 @@ const follow = async (page, ...ns) => {
 /** Every label that is shown in the vessel: its number if it is a mark's, and its box in the vessel. */
 const labels = (page) => page.evaluate(() => {
   const v = document.querySelector('.mm-ves'), V = v.getBoundingClientRect();
-  return { w: v.clientWidth, h: v.clientHeight, all: [...v.querySelectorAll('.mm-vl')].filter((e) => getComputedStyle(e).visibility === 'visible').map((e) => { const r = e.getBoundingClientRect(); return { n: Number(e.dataset.mmMark ?? 0), t: e.textContent.trim(), x: r.left - V.left, y: r.top - V.top, r: r.right - V.left, b: r.bottom - V.top }; }) };
+  return { w: v.clientWidth, h: v.clientHeight, all: [...v.querySelectorAll('.mm-vl')].filter((e) => getComputedStyle(e).visibility === 'visible').map((e) => { const r = e.getBoundingClientRect(); return { n: Number(e.dataset.mmMark ?? 0), tag: Number(e.dataset.mmTag ?? 0), t: e.textContent.trim(), x: r.left - V.left, y: r.top - V.top, r: r.right - V.left, b: r.bottom - V.top }; }) };
 });
 /** What is wrong with them: out of the vessel, or on each other. */
 const crowd = ({ w, h, all }) => [
   ...all.filter((a) => a.x < 0 || a.y < 0 || a.r > w || a.b > h).map((a) => `${a.t} is out`),
-  ...all.flatMap((a, i) => all.slice(i + 1).filter((b) => (a.n || b.n) && a.x < b.r - 0.5 && b.x < a.r - 0.5 && a.y < b.b - 0.5 && b.y < a.b - 0.5).map((b) => `${a.t} on ${b.t}`)),
+  ...all.flatMap((a, i) => all.slice(i + 1).filter((b) => (a.n || b.n || a.tag || b.tag) && a.x < b.r - 0.5 && b.x < a.r - 0.5 && a.y < b.b - 0.5 && b.y < a.b - 0.5).map((b) => `${a.t} on ${b.t}`)),
 ];
 /** The painter's own dice (field.ts): where a cluster stands while nothing may move. */
 const homeOf = (txid, w, h) => {
@@ -928,6 +1026,12 @@ section('§7 · the marks — five tracked, at 1440, 1000 and 390 px, in three f
   R.ok(px.slice(0, 15).every(peach) && !px.slice(15).some(peach) && caret.every(peach), `${width} · block: the grains of the tracked ones are in the tracked colour and no others, with a caret level with each`, JSON.stringify([px, caret]));
   R.ok(num.map((l) => l.t).join() === '1,2,3,4,5' && num.every((l, i) => Math.abs((l.y + l.b) / 2 - rows[i]) < 30 && l.x >= f.w - 14) && crowd(b).length === 0, `${width} · block: each of the five has its number beside its row, off every other label, though three share a row`, JSON.stringify([crowd(b), num, rows]));
 
+  // the word is at the grains: no further from them than two lines of it, and never over those of a tracked one
+  const p = x.seat(1)[0] - x.seat(0)[0], runs = MARKED.map((n) => Array.from({ length: of(n).n }, (_, i) => x.seat(of(n).start + i))), at = b.all.filter((l) => l.tag);
+  const off = (l, run) => Math.min(...run.map(([gx, gy]) => Math.hypot(Math.max(l.x - gx - p / 2, 0, gx - p / 2 - l.r), Math.max(l.y - gy - p / 2, 0, gy - p / 2 - l.b))));
+  same([at.map((l) => l.t), at.filter((l) => off(l, runs[l.tag - 1]) > 44).map((l) => l.t), at.filter((l) => runs.some((run) => off(l, run) === 0)).map((l) => l.t)], [[1, 2, 3, 4, 5].map((n) => `tracked · ${n}`), [], []], `${width} · block: and the word beside each of the five, by its grains and over none of theirs`);
+  same(await holding(page), ['queued tracked · 5 true', 'projected 4 tracked true'], `${width}: in the ribbon the word is over the next block, which is to take four of them, and over the queue`);
+
   await pickFace(page, 'storm');
   await page.waitForTimeout(150);
   const homes = MARKED.map((n) => homeOf(id(n), f.w, f.h));
@@ -944,6 +1048,8 @@ section('§7 · the marks — five tracked, at 1440, 1000 and 390 px, in three f
   const [out, line] = cw > 9 ? [1, 2.5] : [0.5, 1.5];
   const edge = await pixels(page, [...MARKED, 30].flatMap((n) => { const [tx, ty, th] = tile(n); return [[tx + out, ty + th / 2], [tx + cw / 2, ty + out]]; }));
   R.ok(edge.slice(0, 10).every(peach) && !edge.slice(10).some(peach), `${width} · tiles: an outline round each, and round no other`, JSON.stringify(edge));
+  const words = await labels(page), named = words.all.filter((l) => l.tag), far = named.filter((l) => { const [tx, ty, th] = tile(MARKED[l.tag - 1]); return Math.hypot(Math.max(l.x - tx - cw, 0, tx - l.r), Math.max(l.y - ty - th, 0, ty - l.b)) > 44; });
+  same([named.map((l) => l.t), crowd(words), far.map((l) => l.t)], [[1, 2, 3, 4, 5].map((n) => `tracked · ${n}`), [], []], `${width} · tiles: the word beside each of the five, off every other label`);
   // the first three stand before the lip, so their colours are the tiers' own
   const inside = await pixels(page, MARKED.slice(0, 3).flatMap((n) => { const [tx, ty, th] = tile(n); return [line, line + 1, cw / 2].map((x) => [tx + x, ty + th / 2]); }));
   const own = (p, i) => RGB[Math.floor(i / 3)].every((v, k) => Math.abs(v - p[k]) < 12), dark = ([r, g, b]) => Math.max(r, g, b) < 40;
@@ -1171,7 +1277,7 @@ section('§9 · every state in its own words at 1440, 1000 and 390 px; type, con
   await page.waitForSelector(row(1));
   await page.click('[data-mm-try]');
   for (const k of [101, 103, 201]) await page.click(`${row(k)} [data-mm-act]`);
-  for (const x of [ON_CHAIN, NOWHERE]) { await find(page, w, x, x === NOWHERE ? NONE : (await text(page, '[data-mm-said]')) ?? ''); await page.waitForSelector('[data-mm-find-track]'); await page.click('[data-mm-find-track]'); }
+  for (const x of [ON_CHAIN, NOWHERE]) { await find(page, w, x, x === NOWHERE ? NONE : (await text(page, '[data-mm-said]')) ?? ''); if (x === NOWHERE) await page.click('[data-mm-find-track]'); }
   await page.hover(row(2));
   w.rows = QROWS.filter((r) => r.n !== 103);
   await page.waitForSelector('[data-mm-show]', { timeout: 6000 });
@@ -1390,7 +1496,7 @@ await sect(async () => {
   const foreign = urls.filter((u) => u.origin !== ORIGIN);
   R.ok(LOGS.length >= 26 && foreign.length === 0, `no request to another host across ${LOGS.length} loads`, [...new Set(foreign.map(String))].slice(0, 3).join(' '));
   const paths = [...new Set(urls.filter((u) => u.pathname.startsWith('/api/')).map((u) => (u.pathname + u.search).replace(/[0-9a-f]{64}$/, '<id>').replace(/\/\d+(?=\/weights$|$)/, '/<height>')))].sort();
-  same(paths, ['/api/coingecko?path=simple/price&ids=monero,bitcoin&vs_currencies=usd&include_24hr_change=true', '/api/feeds?src=blockattr', '/api/feeds?src=blockfees', '/api/feeds?src=blockrecord', '/api/feeds?src=chainrecord', '/api/feeds?src=poolrecord&res=1m', '/api/xmr/block/<height>', '/api/xmr/block/<height>/weights', '/api/xmr/block/<id>', '/api/xmr/blocks?limit=100', '/api/xmr/fees', '/api/xmr/mempool', '/api/xmr/mempool/queue', '/api/xmr/network', '/api/xmr/tip', '/api/xmr/tx/<id>'], 'and to this one the reads it always makes, one block or transaction by its id or height, what a block weighs that holds a tracked one, and nothing else');
+  same(paths, ['/api/coingecko?path=simple/price&ids=monero,bitcoin&vs_currencies=usd&include_24hr_change=true', '/api/feeds?src=blockattr', '/api/feeds?src=blockfees', '/api/feeds?src=blockrecord', '/api/feeds?src=chainrecord', '/api/feeds?src=poolrecord&res=1m', '/api/xmr/block/<height>', '/api/xmr/block/<height>/weights', '/api/xmr/block/<id>', '/api/xmr/blocks?limit=100', '/api/xmr/decoys/<id>', '/api/xmr/fees', '/api/xmr/mempool', '/api/xmr/mempool/queue', '/api/xmr/network', '/api/xmr/tip', '/api/xmr/tx/<id>'], 'and to this one the reads it always makes, one block or transaction by its id or height, the ages in the rings of one that is open, what a block weighs that holds a tracked one, and nothing else');
   // a lookup that the fixture answers with 404 or 500 is an entry of the browser's own; nothing else may be there
   const errs = LOGS.flatMap((l) => [...l.errors.map((e) => `pageerror ${e}`), ...l.console.filter((c) => c.type === 'error' && !(l.lookups && /^Failed to load resource: the server responded with a status of (404|500) /.test(c.text))).map((c) => `${c.text} ${c.url}`)]);
   R.ok(errs.length === 0, `no console error and no page error (${errs.length}) but the browser's own line for a lookup that got a 404 or a 500`, errs.slice(0, 3).join(' | '));

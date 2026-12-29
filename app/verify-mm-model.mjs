@@ -61,7 +61,7 @@ import {
 import {
   PAD, TILE_COLS,
   drawnSet, geometryOf, seatOf, strengthOf, txAtSeat, nextEndRows, labelTops, tileParts, flightList, layoutHash,
-  restWords, stateWord, figuresOf, faceLabel, pointWords, waitingSet, waitWords, waitOver, waitWord, joinSeat, markTops, placeBeside,
+  restWords, stateWord, figuresOf, faceLabel, pointWords, waitingSet, waitWords, waitOver, waitWord, joinSeat, markTops, placeBeside, placeAt, runBox,
 } from './src/moneromempool/field.ts';
 import {
   DEFAULT_SHAPE, MORE_ROWS, TX_SHAPES,
@@ -69,7 +69,7 @@ import {
 } from './src/moneromempool/list.ts';
 import {
   FIND_WARNING, FIND_WORDS,
-  readEntry, gaugeOf, failedWords, findHere, manyWords, noneHereWords, aheadWords, parseFoundBlock, parseChainTx, blockWords, pendingWords, chainWords,
+  readEntry, gaugeOf, failedWords, findHere, manyWords, noneHereWords, aheadWords, parseFoundBlock, parseChainTx, blockWords, pendingWords, chainWords, isUnlocked,
   laneAdd, laneSee, lastOf, askDue, laneState, lockDue, measuresOf, seenAt, sightedWords, railOf, laneNews, parseRings, parseWeights, weighedIn,
   blockFacts, confirmationsOf, droppedWords, fUTC, keepRead, lockWords, replaced,
 } from './src/moneromempool/track.ts';
@@ -893,6 +893,9 @@ R.group('26 · find — what an entry is, and what its answer says');
   same([parseFoundBlock(B, H), parseFoundBlock(B, 'cd'.repeat(32)), parseFoundBlock(null, H), parseFoundBlock({ ...B, height: 'x' }, H - 2)], [null, null, null, null], 'an answer about another block is no answer');
   const X = { txid: id(9).toUpperCase(), in_pool: false, confirmed: true, block_height: H - 2, blob_size: 1536, fee: 30_779_904, input_count: 2, output_count: 2, receive_time: T0 - 500, is_coinbase: false };
   const tx = (over = {}) => parseChainTx({ ...X, ...over }, id(9));
+  const free = (over, newest = H) => isUnlocked(tx(over), { newest, now: T0, unlock: CONF_UNLOCK });
+  same([free({ block_height: H - 8 }), free({ block_height: H - 9 }), free({ block_height: H - 9 }, null), free({ in_pool: true, confirmed: false, block_height: null }), free({ block_height: H - 58, unlock_time: H + 2 }), free({ block_height: H - 59, unlock_time: H + 1 }), free({ block_height: H - 400, unlock_time: T0 + 60 }), free({ block_height: H - 400, unlock_time: T0 - 60 })],
+    [false, true, false, false, false, true, false, true], 'one that is looked up is followed until it can be spent: ten confirmations, sixty for a miner\'s reward, or its own lock');
   same([chainWords(tx(), H), chainWords(tx({ is_coinbase: true, block_height: H }), H), chainWords(tx({ confirmed: false, in_pool: true, block_height: null, input_count: null, fee: null }), H)], ['mined in 3,799,998 · 3 confirmations · 2 in · 2 out · 1,536 B · 20,039 pcn/B', 'mined in 3,800,000 · 1 confirmation · 2 in · 2 out · 1,536 B · coinbase', "in the node's pool, but not in the list here · — in · 2 out · 1,536 B · — pcn/B"], 'a transaction from the chain in one line, in bytes and pcn/B');
   same([parseChainTx(X, id(8)), tx({ confirmed: false }), tx({ block_height: null }), parseChainTx({}, id(9)), parseChainTx([], id(9))], [null, null, null, null, null], 'an answer about another id, or one that says neither pool nor block, is no answer');
   same([pendingWords(id(102), plain), pendingWords(id(201), answerOf({ model: false })), pendingWords(id(999), plain)], ['pending · seat 8 · block +2 · 190,000 pcn/wt · 30,000 wt', 'pending · seat 11 · no model · 30,000 pcn/wt · 20,000 wt', null], 'a pending one in one line, with its seat, in weight and pcn/wt');
@@ -1027,6 +1030,13 @@ R.group('28 · the marks — where a number, a label and the rate line stand');
   for (const [x, y] of [[100, 100], [110, 104], [95, 98], [104, 101], [100, 103]]) { const p = placeBeside({ x, y }, 80, 16, taken, area); if (p) taken.push(p.box); }
   R.ok(taken.length === 5 && taken.every((a, i) => taken.every((b, j) => i === j || clear(a, b))), 'five rings on one spot: five labels, none over another', say(taken));
   R.ok(placeBeside({ x: 150, y: 100 }, 80, 16, [{ x: 175, y: 118, w: 20, h: 16 }], area, 1)?.k === 1 && placeBeside({ x: 150, y: 100 }, 80, 16, [], area, 1)?.k === 0, 'it goes back to a nearer place only when there is plenty of room, so it does not flutter');
+
+  // the word at a run of grains: every place of the run is in its box, and nothing else than the rows' ends
+  const g = { cols: 10, pitch: 4, fh: 200 }, run = (start, n) => { const b = runBox(g, { start, n }), at = Array.from({ length: n }, (_, i) => seatOf(g, start + i)); return [b.x - 8, b.w, b.h, at.every((q) => q.x > b.x && q.x < b.x + b.w && q.y > b.y && q.y < b.y + b.h)]; };
+  same([run(2, 3), run(8, 4), run(17, 5), run(5, 30), run(0, 10)], [[8, 12, 4, true], [32, 8, 8, true], [0, 12, 8, true], [0, 40, 16, true], [0, 40, 4, true]], 'what the grains of one cover: a part of a row, the ends of two at the right edge and at the left one, or whole rows');
+  const own = { x: 100, y: 100, w: 40, h: 8 }, at = (taken, o = own, w = 60) => { const b = placeAt(o, w, 16, taken, area); return b && [b.x, b.y]; };
+  const right = { x: 152, y: 90, w: 60, h: 30 }, left = { x: 26, y: 90, w: 62, h: 30 }, over = { x: 60, y: 60, w: 120, h: 38 };
+  same([at([]), at([right]), at([right, left]), at([right, left, over]), at([{ x: 0, y: 0, w: 400, h: 400 }]), at([], { ...own, x: 250 }), at([], own, 400)], [[144, 96], [36, 96], [90, 80], [90, 112], null, [186, 96], null], 'the word stands right of them, else left, over or under them, and nowhere when nothing that close is free');
 
   const d = drawnSet(answerOf({ rows: [row(1, 1, 3_000, 900), row(2, 1, 3_000, 500), row(3, 2, 3_000, 800), row(4, null, 3_000, 10)] }));
   same([{ rate: 600, block: 1 }, { rate: 500, block: 1 }, { rate: 100, block: 1 }, { rate: 900, block: 2 }, { rate: 5, block: 4 }, { rate: 5, block: null }].map((t) => joinSeat(d, t)), [30, 60, 60, 60, 90, 120], 'a tier joins before the first row that comes after it, by block and then by rate');

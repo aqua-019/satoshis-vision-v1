@@ -105,9 +105,9 @@ section('§1 · what opens it — each thing by mouse, by touch and by keyboard,
     return null;
   };
   const find = async () => {
-    await page.fill(BOX, id(102));
+    // the start of an id brings the row into view and gives it the focus; `open` is beside the answer
+    await page.fill(BOX, id(102).slice(0, 40));
     await page.press(BOX, 'Enter');
-    // it brings the row into view and gives it the focus; `open` is beside the answer
     await page.waitForFunction((r) => document.querySelector('[data-mm-find-open]') && document.activeElement === document.querySelector(r), row(102), { timeout: 3000 });
     await on('[data-mm-find-open]')();
   };
@@ -978,9 +978,9 @@ section(null, async () => {
   await press(page, FOUND);
   const head = (await shows(page, 'Mined'))[1], f = await facts(page);
   await answers(page, w, 1);
-  same([await text(page, '[data-mm-said]') === line, head, f.line, f.rate, f.lock, w.asked], [true, 'Mined', `2 of 10 · mined in ${fI(H - 1)} · 8 morespendable at 10`, '20,000 pcn/B', 'none', [`tx/${X}`, `block/${H}`, `block/${H}/weights`, `tx/${LISTED[0]}`, `decoys/${LISTED[0]}`, `tx/${LISTED[1]}`, `decoys/${LISTED[1]}`, `decoys/${X}`]], "what find found can be opened for as long as its line stands, however much was read since: it says what it was told, and only the ages in its rings are asked for, which nobody had asked before");
+  same([await text(page, '[data-mm-said]') === line, head, f.line, f.rate, f.lock, w.asked], [true, 'Mined tracked 1', `2 of 10 · mined in ${fI(H - 1)} · 8 morespendable at 10`, '20,000 pcn/B', 'none', [`tx/${X}`, `decoys/${X}`, `block/${H}`, `block/${H}/weights`, `tx/${LISTED[0]}`, `decoys/${LISTED[0]}`, `tx/${LISTED[1]}`, `decoys/${LISTED[1]}`]], "what find found can be opened for as long as its line stands, however much was read since: it says what it was told, and only the ages in its rings are asked for, which nobody had asked before");
   // one that find saw in the pool leaves it, and nobody follows it: then nobody has asked, and nobody knows
-  await find(page, id(102));
+  await find(page, id(102).slice(0, 40));
   w.rows = QROWS.filter((r) => r.n !== 102);
   await answers(page, w, 2);
   const n = w.asked.length;
@@ -1314,7 +1314,6 @@ section("§13 · one node's height, twelve too high — nothing is counted from 
   await find(X);
   const FOUND = `mined in ${fI(H)} · 1 confirmation · 2 in · 2 out · 2,348 B · 20,000 pcn/B`, LANE = `in ${fI(H)} · 1 of 10 · ~18 min to go`;
   const a = await told(page, '[data-mm-said][role="status"]', FOUND);
-  await page.click('[data-mm-find-track]');
   const b = await laneSays(page, 1, LANE);
   await page.click('[data-mm-lane-open]');
   await shows(page, 'Mined tracked 1');

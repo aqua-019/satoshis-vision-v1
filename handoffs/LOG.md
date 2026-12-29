@@ -1006,3 +1006,4 @@
 - XMRIRISH-20261227-85 · done · r1 — V7 goes live: every page and 21 simulators drawn anew, one navigation, the mempool explorer, the Tree, and an Updates page whose facts are checked once a day. The label counts releases from here on, and no number of a pull request is predicted any more.
 - XMRIRISH-20261228-86 · done · r2 — Home shows the code's last releases and merges as lights on one line, a storm behind the mempool's figures is as wild as the pool is full, and an address in capitals finds its page.
 - XMRIRISH-20261228-87 · done · r3 — Peers is nine galaxies round one clover: a click flies to each, and its pages stand round it as planets.
+- XMRIRISH-20261228-88 · done · r4 — A transaction that is looked up opens and is tracked by itself, and has the word TRACKED wherever it is on show.
