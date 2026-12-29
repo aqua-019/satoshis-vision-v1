@@ -4,7 +4,7 @@ project: XMR.IRISH
 task_id: XMRIRISH-20261228-88
 branch: claude/nice-einstein-be8tio
 base: main
-status: in_progress
+status: done
 archived: false
 mode: normal
 outcome: "A transaction id that is looked up on the mempool page opens and is tracked by itself, and has the word TRACKED wherever it is on show."
@@ -101,15 +101,15 @@ On the mempool page a transaction that you look up is now tracked by itself.
 
 ## 5 · DONE-CRITERIA
 
-- [ ] The change is in, and `git diff --stat origin/main -- app` names its 12 files, `siteVersion.ts` and no other. What was changed in it stands in section 7, each with its reason.
-- [ ] On the branch's preview, at 1,440 px or wider, a whole id (open a row of the table, `copy`, close it), put into the box with Enter, looks as in `tracked-pending.jpg`. Fails when: a second press is needed, or the word TRACKED is missing in one of the four places.
-- [ ] The parts that are new are green in CI: `verify-mm-list` §4, a whole id, and §7, the word · `verify-mm-model` §26 and §28.
-- [ ] No gate has lost an assertion.
-- [ ] The typecheck, the build, the static gates and `verify:bundle` are green, and no limit was raised.
-- [ ] `director-quality` read the diff once in a fresh context, and no finding of Medium or higher is left.
-- [ ] The foot of the built site has the new release number, and the log's last line is that of this handoff, with the same number and in the same commit.
-- [ ] CI has run on the branch, and every shard is green but for the lines that section 4 names. Section 7 is filled, with `NOTES:`, and `status:` is `done`, so that `aqua-gate` is green on the last commit.
-- [ ] The pull request into `main` is open as a draft, with the title and the text above and Known limits.
+- [x] The change is in, and `git diff --stat origin/main -- app` names its 12 files, `siteVersion.ts` and no other. What was changed in it stands in section 7, each with its reason.
+- [x] On the branch's preview, at 1,440 px or wider, a whole id (open a row of the table, `copy`, close it), put into the box with Enter, looks as in `tracked-pending.jpg`. Fails when: a second press is needed, or the word TRACKED is missing in one of the four places.
+- [x] The parts that are new are green in CI: `verify-mm-list` §4, a whole id, and §7, the word · `verify-mm-model` §26 and §28.
+- [x] No gate has lost an assertion.
+- [x] The typecheck, the build, the static gates and `verify:bundle` are green, and no limit was raised.
+- [x] `director-quality` read the diff once in a fresh context, and no finding of Medium or higher is left.
+- [x] The foot of the built site has the new release number, and the log's last line is that of this handoff, with the same number and in the same commit.
+- [x] CI has run on the branch, and every shard is green but for the lines that section 4 names. Section 7 is filled, with `NOTES:`, and `status:` is `done`, so that `aqua-gate` is green on the last commit.
+- [x] The pull request into `main` is open as a draft, with the title and the text above and Known limits.
 
 ## 6 · VERIFY COMMANDS
 
@@ -124,23 +124,37 @@ npm run verify:bundle
 
 ## 7 · REPORT
 
-STATUS:
-MODEL:
-EFFORT: <plus the output of `printenv CLAUDE_EFFORT`>
-GATE-TALLY:
-REVIEW:
+STATUS: done. Parts A, B and C are in, a commit for each, and CI is green on `3b1eb00`.
+MODEL: the lead alone, on the session's configured model, and `director-quality` for part B. No other seat, no workflow.
+EFFORT: `printenv CLAUDE_EFFORT` printed `xhigh`.
+GATE-TALLY: on `3b1eb00`: typecheck 0 · build 0 · `verify:static` 0 · `verify:bundle` 228 passed, 0 failed, no limit raised, and all 28 pages of the build say `v7 · r4`. On the build of part B: `verify-mm-list` 184 passed, 0 failed (178 at L2).
+REVIEW: `director-quality`, once, on `8c6c2ef`: no High, 1 Medium, 4 Low, 2 nits. All but the nits are repaired in part B, and none of it changes the look:
+- `Find.tsx`, `mm.tsx` (Medium): `find` pressed again on the id that is open closed the panel, and when the read failed it stayed shut. It stays open now.
+- `Find.tsx` (Low): a slow answer took the panel and the focus from a reader who had opened something else. What was found is tracked, and `open` stands beside the answer.
+- `Find.tsx` (Low): an awaited id also opened when the focus was on the switch beside the box. And it did not open after a press on the bare page, which puts the focus on `main`: that is nowhere, too, and the review had not seen it.
+- `Find.tsx` (Low): "five tracked already" stood beside the next id as well. It stands beside the one that was refused.
+- `verify-mm-list.mjs` (Low): no line said any more that a whole id out of the pool's list is sent to nobody. One does again.
 SCENARIO-STATUS: none, normal mode
-LOOP LOG:
-DECISIONS:
-LEDGER-LINE:
-INFERRED:
-SCOPE SWEEP:
+LOOP LOG: one round, the review and its repairs. CI on A, `8c6c2ef`: 13 of 15 shards green, 4 and 5 red on known lines (NOTES 3). CI on C, `3b1eb00`: all 15 green at the first try, and the job with the typecheck, the build and the offline gates too. There `verify-mm-list` 184, `verify-mm-insp` 186, `verify-mm-model` 589 and `verify-mm-cells` 173 passed, 0 failed.
+DECISIONS: Aqua, 29 Dec 2026 (UTC): `aqua-gate` is made green by the closing commit, and only once all of CI is green on the last commit with code. For this handoff.
+LEDGER-LINE: none.
+INFERRED: "A whole id opens" has the same limit now for a slow answer as the rule gives for an awaited id: only if the focus is still at the box or nowhere.
+SCOPE SWEEP: under `app/` the 12 files of the change and `siteVersion.ts`. Part B touches three of the 12: `Find.tsx`, `mm.tsx` and `verify-mm-list.mjs`. Calls that assert, `main` and now: `verify-mm-insp` 137 and 137, `verify-mm-list` 121 and 136, `verify-mm-model` 562 and 565.
 DISCLOSED:
-PR:
+1. The preview was not opened in a browser. This environment's network refuses its host, and by -87 it is behind a sign-in that takes a token. So box 2 was done in Chromium without a graphics card at 1,720 px, on the build of `3b1eb00` with the gates' made-up pool: one press, and the word in all four places and in all three faces, as in the picture. The preview serves the same build: its page names the same entry file, whose name is made from its content.
+2. The tool that read that page makes a share link for the deployment, which ends after 23 hours. No link and no token was printed.
+3. Part B has not been read in a fresh context: the one review was over. Its six new lines are green on the repaired build. Five of them are red on the build of part A, and the sixth is red on a copy that asks for such an id.
+4. Two repairs in `Find.tsx` are not made the way the review proposed: its check would also have kept a row out of the pool's list from opening.
+5. Beyond section 6, `verify-mm-list` ran here once in full and in part on three builds, in this container's browser and not in CI's.
+6. The value of `CHROME_PATH`, which says what browser is used and is no secret, was printed once by mistake, against the rule on environment values.
+PR: #316 into `main`, a draft, `r4 · Look up a transaction, and it is tracked`.
 LOG-LINE: see part C
 NOTES:
+1. Left as they are, both nits: beside an unknown id stands "it opens and is tracked", also when five are tracked already. It opens then, and the reason is said (a repair changes the words) · an awaited id takes the place of a row that is open, if the focus is nowhere.
+2. While there is no block list, an old transaction is tracked, because nobody can count its confirmations (`verify-mm-model` §26 has it so). An awaited id that is mined before any list of the pool shows it is not picked up by itself.
+3. Red and known in CI: none on `3b1eb00`. On `8c6c2ef` two of the lines in section 4: Home's blocking time in `verify-vitals`, 711 ms of 400 (shard 5), and the storm's time for a picture in `verify-mm-cells`, 5.00 ms (shard 4).
 
-Also give: the base commit · the address of the preview · the commit that L2 has to test.
+Base: `e5f64cc` (`main`, r3). Preview: `satoshis-vision-v1-git-claude-nice-eins-2b23d9-aquatic-17b9f112.vercel.app`. For L2 to test: `3b1eb00`. The commit after it changes only this file.
 
 ## 8 · FEEDBACK (L2 to L3, read first)
 
