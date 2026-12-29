@@ -52,8 +52,16 @@ const Row = React.memo(function Row({ id, n, weight, fee, rate, tier, io, age, l
   return (
     <div role="row" className="mm-tr" tabIndex={tab} data-mm-row={id} data-n={n}>
       <span role="gridcell" className="mm-c-id">
-        {n ? <b className="mm-n">{n} </b> : null}
-        <b>{id.slice(0, 10)}</b> … {id.slice(-6)}
+        {n ? (
+          <>
+            <b className="mm-n mm-tag">
+              <span>tracked </span>
+              {n}
+            </b>{" "}
+          </>
+        ) : null}
+        <b>{id.slice(0, 10)}</b>
+        <span className="mm-tail"> … {id.slice(-6)}</span>
       </span>
       <span role="gridcell" className="mm-c-wt">
         {weight === null ? DASH : fI(weight)}

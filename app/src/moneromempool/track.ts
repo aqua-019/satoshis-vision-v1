@@ -81,6 +81,8 @@ export const FIND_WORDS = {
   noBlock: "the node gave no block for this height",
   asking: "asking the node",
 };
+/** Beside `none`: what becomes of it without another press. */
+export const AWAITED_WORDS = "just sent? leave it here: it opens and is tracked as soon as it reaches the pool";
 /** Where a button beside it asks again. */
 export const READ_FAILED = "the read failed";
 /** A read that failed. `wait`: seconds until the same thing may be asked for again. */
@@ -569,10 +571,16 @@ const CENTURY_S = 36_525 * 86_400;
 /** What is left of a long lock. `about`: `~` before an estimate. */
 const longWait = (s: number, about = ""): string => (s > CENTURY_S ? "over 100 years" : about + fSpan(s));
 /** Confirmations until it can be spent: ten, or more under a lock of its own. A miner's reward has one of sixty. `height`: its block, or the one it is on its way into. */
-function needOf({ lock }: Tracked, height: number | null, now: number, unlock: number): number {
+function needOf({ lock }: { lock: number | null }, height: number | null, now: number, unlock: number): number {
   if (!lock || height === null) return unlock;
   if (lock < LOCK_IS_TIME) return Math.max(unlock, lock - height);
   return lock > now ? Infinity : unlock;
+}
+
+/** It has as many confirmations as unlock it: whoever looks it up wants to see it, and no longer waits for anything. */
+export function isUnlocked(tx: ChainTx, s: { newest: number | null; now: number; unlock: number }): boolean {
+  const conf = tx.height === null ? null : confirmationsOf(tx.height, s.newest);
+  return conf !== null && conf >= needOf(tx, tx.height, s.now, s.unlock);
 }
 
 /**

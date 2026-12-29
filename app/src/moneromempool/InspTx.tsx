@@ -149,7 +149,12 @@ export function InspTx({ id, from, sought, onSeek, f, titleId, onClose }: InspTx
       title={
         <>
           {titleOf(state, words)}
-          {n ? <span className="mm-voice"> tracked {n}</span> : null}
+          {n ? (
+            <>
+              {" "}
+              <span className="mm-tag">tracked {n}</span>
+            </>
+          ) : null}
         </>
       }
       onClose={onClose}

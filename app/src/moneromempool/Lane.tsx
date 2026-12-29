@@ -330,9 +330,9 @@ export function Lane({ follow, now, unlock, refS, answer, listAt, unlisted, held
         </ul>
       ) : (
         <p className="mm-le" data-mm-lane-empty="">
-          Nothing is tracked. Press <kbd>t</kbd> on a row of the table, use <b>track</b> in a row or in find&apos;s answer, or try one from the
-          pool. Up to five are followed here to ten confirmations and lit in the field. They are kept in this page&apos;s memory only: a reload
-          forgets them.
+          Nothing is tracked. Find a transaction by its whole id, press <kbd>t</kbd> on a row of the table, or try one from the pool. Up to
+          five are followed here to ten confirmations and lit in the field. They are kept in this page&apos;s memory only: a reload forgets
+          them.
         </p>
       )}
       <p className="sr-only" role="status" data-mm-news="">

@@ -385,6 +385,14 @@ function endStroke(el: HTMLElement) {
 }
 
 const and = (ns: readonly number[]): string => (ns.length < 2 ? ns.join() : `${ns.slice(0, -1).join(", ")} and ${ns[ns.length - 1]}`);
+const holding = (ns: readonly number[] | undefined): string => (ns ? `; holds tracked ${and(ns)}` : "");
+/** The word over a slab that holds what is tracked. Its button says the same. */
+const Held = ({ ns }: { ns: readonly number[] | undefined }) =>
+  ns ? (
+    <span className="mm-tag" data-mm-held={ns.join()} aria-hidden="true">
+      {ns.length > 2 ? `${ns.length} tracked` : `tracked · ${ns.join(", ")}`}
+    </span>
+  ) : null;
 
 /** What a slab opens. */
 const openOf = (it: Exclude<RibbonItem, { kind: "divider" }>): Open => (it.kind === "mined" ? { kind: "block", height: it.height } : { kind: "next", n: it.kind === "projected" ? 1 : 2 });
@@ -433,8 +441,8 @@ function Ribbon({
   unlock: number;
   medianAt: number | null;
   assumptionsId: string;
-  /** The numbers of the tracked transactions each block holds, by height. */
-  holds: ReadonlyMap<number, readonly number[]>;
+  /** The numbers of the tracked transactions each block holds, by height, and those on their way into the next one and into a later one. */
+  holds: ReadonlyMap<number | "projected" | "queued", readonly number[]>;
   /** The block find was asked for. A new object each time. */
   found: { height: number } | null;
   /** Who mined each block of the ribbon, by height. */
@@ -530,10 +538,12 @@ function Ribbon({
               onAnimationEnd={onEnd}
             >
               <Mined s={it} agg={agg} unlock={unlock} who={who} />
-              <Over {...over} label={`${it.label}; ${whoWords(who).label}${ns ? `; holds tracked ${and(ns)}` : ""}`} />
+              <Held ns={ns} />
+              <Over {...over} label={`${it.label}; ${whoWords(who).label}${holding(ns)}`} />
             </div>
           );
         }
+        const ns = holds.get(it.kind);
         if (it.kind === "projected") {
           return (
             <div
@@ -541,19 +551,22 @@ function Ribbon({
               className="mm-it"
               data-key={it.key}
               data-kind="projected"
+              data-holds={ns?.join()}
               role="listitem"
               title={it.title || undefined}
               onAnimationEnd={onEnd}
             >
               <Projected s={it} agg={agg} />
-              <Over {...over} label={it.label} describedby={it.state === "ok" ? assumptionsId : undefined} />
+              <Held ns={ns} />
+              <Over {...over} label={it.label + holding(ns)} describedby={it.state === "ok" ? assumptionsId : undefined} />
             </div>
           );
         }
         return (
-          <div key={it.key} className="mm-it" data-key={it.key} data-kind="queued" role="listitem" onAnimationEnd={onEnd}>
+          <div key={it.key} className="mm-it" data-key={it.key} data-kind="queued" data-holds={ns?.join()} role="listitem" onAnimationEnd={onEnd}>
             <Queued s={it} />
-            <Over {...over} label={it.label} />
+            <Held ns={ns} />
+            <Over {...over} label={it.label + holding(ns)} />
           </div>
         );
       })}
@@ -668,10 +681,13 @@ export default function MoneroMempool({ unlock }: { unlock: number }) {
   const gauge = sums || (sn.phase !== "loading" && !(data.blockWeightMedian > 0) ? "the median is not known" : "");
 
   const miners = new Map(data.blocks.slice(0, RIBBON_MINED).map((b) => [b.height, whoMined(reads.names, now, b.height, b.hash)]));
-  const inBlocks = follow.lane.flatMap((t) => (t.height === null ? [] : [[t.height, t.n] as const]));
+  const inBlocks = follow.lane.flatMap((t): (readonly [number | "projected" | "queued", number])[] => {
+    if (t.height !== null) return [[t.height, t.n]];
+    return answer && t.here && t.last ? [[t.last.row.block === 1 ? "projected" : "queued", t.n]] : [];
+  });
   const inBlocksSig = inBlocks.join(";");
   const holds = React.useMemo(() => {
-    const m = new Map<number, number[]>();
+    const m = new Map<number | "projected" | "queued", number[]>();
     for (const [h, n] of inBlocks) m.set(h, [...(m.get(h) ?? []), n]);
     return m;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- its signature says all of it
@@ -729,9 +745,11 @@ export default function MoneroMempool({ unlock }: { unlock: number }) {
           newest={newest}
           staleAt={blocksStaleAt}
           now={now}
+          unlock={unlock}
           look={look}
           follow={follow}
           about={about}
+          onAsk={inspected.close}
           onRow={onRow}
           onBlock={onBlock}
           onOpen={show}
