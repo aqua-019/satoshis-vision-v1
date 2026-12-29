@@ -749,7 +749,9 @@ export default function MoneroMempool({ unlock }: { unlock: number }) {
           look={look}
           follow={follow}
           about={about}
-          onAsk={inspected.close}
+          onAsk={(id) => {
+            if (id === null || id !== shown) inspected.close();
+          }}
           onRow={onRow}
           onBlock={onBlock}
           onOpen={show}

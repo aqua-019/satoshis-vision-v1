@@ -53,8 +53,8 @@ export interface FindProps {
   follow: Following;
   /** Set to the id or the height that the line is about: what was heard about it is kept while the line stands. */
   about: React.MutableRefObject<string | number | null>;
-  /** Another entry is looked up: what is open is not about it, and may lie over the answer. */
-  onAsk(): void;
+  /** An entry is looked up, a whole id or null for any other: what is open and not about it may lie over the answer. */
+  onAsk(id: string | null): void;
   /** A pending transaction was found by the start of its id: show its row. */
   onRow(id: string): void;
   /** A block was found: ring its slab. Null: ring none. */
@@ -122,9 +122,14 @@ export function Find({ answer, blocks, newest, staleAt, now, unlock, look, follo
     onBlock(null);
   };
 
-  const take = (id: string, followed: boolean) => {
+  /** The focus is at the box or nowhere: a press on the bare page puts it on what the box stands in. A reader who has gone on to something else stays there. */
+  const waiting = () => {
+    const at = document.activeElement;
+    return !at || at.contains(box.current) || !!at.closest(".mm-find, .mm-ans");
+  };
+  const take = (id: string, followed: boolean, opens = true) => {
     if (followed) follow.track(id, "find");
-    if (box.current) onOpen({ kind: "tx", id }, box.current);
+    if (opens && box.current) onOpen({ kind: "tx", id }, box.current);
   };
   /** An id that the node did not know may have been sent a moment ago. The pool's list, which the page reads anyway, may bring it. */
   const awaited = said?.id && !said.open ? said.id : null;
@@ -132,10 +137,7 @@ export function Find({ answer, blocks, newest, staleAt, now, unlock, look, follo
   React.useEffect(() => {
     if (!came || !awaited) return;
     setSaid({ words: () => pendingWords(awaited, answer) ?? "", newest: tip.current, at: nowS(), id: awaited, open: { kind: "tx", id: awaited } });
-    const at = document.activeElement;
-    // a reader who has gone on to something else on the page stays there
-    if (!at || at === document.body || at.closest(".mm-chr")) take(awaited, true);
-    else follow.track(awaited, "find");
+    take(awaited, true, waiting());
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when it comes
   }, [came]);
 
@@ -144,7 +146,7 @@ export function Find({ answer, blocks, newest, staleAt, now, unlock, look, follo
     // nothing new to say: after a word list the box is empty, and a second press must not take the notice away
     if (e.kind === "empty") return;
     clear();
-    onAsk();
+    onAsk(e.kind === "id" ? e.hex : null);
     const mine = turn.current;
     const live = () => turn.current === mine;
     const say = (words: string | Said["words"], more: Partial<Said> = {}) => {
@@ -198,7 +200,7 @@ export function Find({ answer, blocks, newest, staleAt, now, unlock, look, follo
         if (typeof tx === "object") {
           say((n) => chainWords(tx, n), { height: tx.height, id: e.hex, open: { kind: "tx", id: e.hex } });
           onBlock(tx.height);
-          return take(e.hex, !isUnlocked(tx, { newest: tip.current, now: nowS(), unlock }));
+          return take(e.hex, !isUnlocked(tx, { newest: tip.current, now: nowS(), unlock }), waiting());
         }
         if (tx === "failed") return say(failed(t));
         const b = await look.block(e.hex);
@@ -292,7 +294,7 @@ export function Find({ answer, blocks, newest, staleAt, now, unlock, look, follo
             open
           </button>
         ) : null}
-        {said?.id && follow.refused?.from === "find" ? (
+        {said?.id && follow.refused?.from === "find" && follow.refused.id === said.id ? (
           <span className="mm-note" data-mm-refused="find">
             {follow.refused.words}
           </span>

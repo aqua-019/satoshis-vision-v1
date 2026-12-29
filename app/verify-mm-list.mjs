@@ -621,6 +621,7 @@ section('§4 · a whole id — what it finds opens and is tracked without anothe
     await page.waitForTimeout(300);
     const twice = [...await opened(page), (await lane(page)).length];
     await page.keyboard.press('Escape');
+    same(w.asked.filter((a) => a.includes(id(102))), [], 'a whole id that the pool\'s list has: nobody is asked about it, neither when it is found nor for being open and tracked');
     const back = ['INPUT', true, true];
     same(twice, ['Pending tracked 2', 'tracked · 2', 'its heading', 2], 'a second press on the same id leaves it open and tracked once');
     same(got, [['Mined tracked 1', 'tracked · 1', 'its heading', 1], back, ['Pending tracked 2', 'tracked · 2', 'its heading', 2], back, ['Unlocked', 'track', 'its heading', 2], back],
@@ -641,10 +642,10 @@ section('§4 · a whole id — what it finds opens and is tracked without anothe
     const w = world({ known: KNOWN }), { ctx, page, log } = await open(w);
     log.lookups = true;
     await ready(page);
-    const late = async (n, gone) => {
+    const late = async (n, gone = null) => {
       await find(page, w, id(n), NONE);
       const first = [...await opened(page), (await lane(page)).length], asked = w.asked.length, waits = await text(page, '[data-mm-awaited]');
-      if (gone) await page.focus('[data-mm-shape]');
+      if (gone) await page.focus(gone);
       w.rows = [...(w.rows ?? QROWS), ...rowsOf(1, 2, n, 2_000, 150_000, 'normal')];
       await page.waitForFunction(() => /^pending/.test(document.querySelector('[data-mm-said]').textContent), null, { timeout: 8000 }).catch(() => {});
       return [waits, first, (await text(page, '[data-mm-said]')).split(' · ')[0], ...await opened(page), (await lane(page)).length, w.asked.slice(asked).filter((a) => /^(tx|block)\//.test(a) && a.includes(id(n)))];
@@ -652,7 +653,43 @@ section('§4 · a whole id — what it finds opens and is tracked without anothe
     const WAITS = 'just sent? leave it here: it opens and is tracked as soon as it reaches the pool';
     same(await late(900), [WAITS, ['shut', 'track anyway', 'INPUT', 0], 'pending', 'Pending tracked 1', 'tracked · 1', 'its heading', 1, []], 'an id that the node does not know: nothing opens. It comes into the pool by the next list, and opens and is tracked by itself, without another lookup');
     // it is still open when the next one is asked for, which is not about it
-    same(await late(901, true), [WAITS, ['shut', 'track anyway', 'INPUT', 1], 'pending', 'shut', 'tracked · 2', 'SELECT', 2, []], 'a reader who has gone on to something else by then keeps the focus: it is tracked, and does not open');
+    same(await late(901, '[data-mm-shape]'), [WAITS, ['shut', 'track anyway', 'INPUT', 1], 'pending', 'shut', 'tracked · 2', 'SELECT', 2, []], 'a reader who has gone on to something else by then keeps the focus: it is tracked, and does not open');
+    same(await late(902, '[data-mm-agg="mean"]'), [WAITS, ['shut', 'track anyway', 'INPUT', 2], 'pending', 'shut', 'tracked · 3', 'BUTTON', 3, []], 'the switch beside the box is something else, too');
+    same(await late(903, '#main'), [WAITS, ['shut', 'track anyway', 'INPUT', 3], 'pending', 'Pending tracked 4', 'tracked · 4', 'its heading', 4, []], 'and a press on the bare page, which puts the focus on the page itself, is not: it opens');
+    // five are tracked, and a sixth is refused; what was said of that one is not said of the next
+    const no = [], of = async () => no.push([...await opened(page), await text(page, '[data-mm-refused="find"]')]);
+    await find(page, w, id(1), 'pending · seat 1 · block +1 · 900,000 pcn/wt · 40,000 wt'); await of();
+    await find(page, w, id(2), 'pending · seat 2 · block +1 · 850,000 pcn/wt · 41,000 wt'); await of();
+    await find(page, w, ON_CHAIN, answerTo(ON_CHAIN)); await of();
+    same(no, [['Pending tracked 5', 'tracked · 5', 'its heading', null], ['Pending', 'track', 'its heading', full], ['Unlocked', 'track', 'its heading', null]], 'with five tracked a sixth opens, and the page says why it is not tracked. Beside an old one, found after it, it does not say so');
+    await ctx.close();
+  },
+  async () => {
+    // a node that is slow, and one that fails when it is asked again
+    const MINED = id(783), LINE = `mined in ${fI(H - 3)} · 4 confirmations · 2 in · 2 out · 2,348 B · 20,000 pcn/B`;
+    let give;
+    const w = world({ known: { ...KNOWN, [`tx/${MINED}`]: txIn(MINED, H - 3) }, wait: { [`tx/${MINED}`]: new Promise((r) => { give = r; }) } });
+    const { ctx, page, log } = await open(w);
+    log.lookups = true;
+    await ready(page);
+    await page.fill(BOX, MINED);
+    await page.press(BOX, 'Enter');
+    await told(page, '[data-mm-said][role="status"]', 'asking the node');
+    await page.focus(row(101));
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => document.activeElement?.matches('[data-mm-heading]'), null, { timeout: 3000 });
+    give();
+    const line = await told(page, '[data-mm-said][role="status"]', LINE);
+    await laneSays(page, 1, `in ${fI(H - 3)} · 4 of 10 · ~12 min to go`);
+    same([line, ...await opened(page), await page.$eval('[data-mm-insp]', (e, x) => e.textContent.includes(x), id(101)), (await lane(page)).length], [LINE, 'Pending', 'tracked · 1', 'its heading', true, 1], 'the answer comes when the reader has opened something else: that stays open and keeps the focus, and what was found is tracked, with `open` beside it');
+    await page.press(BOX, 'Enter');
+    await page.waitForFunction(() => /^Mined/.test(document.querySelector('[data-mm-heading]')?.textContent ?? ''), null, { timeout: 3000 }).catch(() => {});
+    const first = await opened(page);
+    w.known[`tx/${MINED}`] = 500;
+    await at(page, 20);
+    await page.press(BOX, 'Enter');
+    const failed = await told(page, '[data-mm-said][role="status"]', FAILED);
+    same([first, failed, await opened(page)], [['Mined tracked 1', 'tracked · 1', 'its heading'], FAILED, ['Mined tracked 1', '', 'INPUT']], 'pressed again on the id that is open, and the read fails this time: the line says so, and the panel keeps what it knows');
     await ctx.close();
   },
 );
